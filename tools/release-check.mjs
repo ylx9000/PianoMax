@@ -5,25 +5,23 @@
 //   1. module.prop defines version / versionCode
 //   2. update.json matches module.prop, locally and on raw.githubusercontent
 //   3. the zipUrl asset downloads and is compared with release/<version>.zip
-//      (a difference is a WARN: the local copy may simply be unpublished)
+//      (a difference is a WARN when the local copy has unpublished changes)
 //   4. every entry in the downloaded zip hashes to the bytes in the tag tree
-//   5. the remote tag equals the local tag, and no file shipped in the zip
-//      changed after it (comment-only edits do not count)
-//   6. the release body quotes the asset name, byte count and SHA-256 that the
-//      asset actually has
+//   5. the remote tag equals the local tag, and no shipped file changed
+//      semantically after it (comment-only edits are ignored)
+//   6. the release body quotes the asset name, byte count, and SHA-256
 //
 // Usage: node tools/release-check.mjs
-// Needs git and curl.exe on Windows.  Only public endpoints are read, plus an
-// optional token from git credential for the release body (check 6).
 
 import { readFileSync, existsSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { inflateRawSync } from "node:zlib";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const REPO = "ylx9000/PianoMax";
-const root = path.resolve(import.meta.dirname, "..");
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 let fails = 0;
 const ok = (m) => console.log("  OK   " + m);
 const bad = (m) => { console.log("  FAIL " + m); fails++; };
@@ -76,16 +74,13 @@ console.log("  下载 " + dl.length + " 字节  sha256=" + sha256(dl));
 const localZip = path.join(root, "release", "PianoMax-" + ver + ".zip");
 if (existsSync(localZip)) {
   const lz = readFileSync(localZip);
-  // 本地包是「下一次发版的候选」，线上包是「已经发出去的那一份」。
-  // 只要 tag 树与线上资产对得上（§4），两者不同只说明本地还有未发布的修改，
-  // 不是发布链路的错误，因此记为 WARN。
   if (sha256(lz) === sha256(dl)) ok("下载件 == 本地 release/PianoMax-" + ver + ".zip");
   else warn("本地包与线上资产不同（本地 " + lz.length + " B / " + sha256(lz).slice(0, 16) + "），说明当前工作树有未发布的改动");
 } else warn("本地没有 release/PianoMax-" + ver + ".zip，跳过比对");
 
 console.log("== 4. 资产内容 vs tag 树 ==");
 const entries = zipEntries(dl);
-console.log("  26 项检查（条目数 " + entries.length + "）");
+console.log("  条目数 " + entries.length);
 let diff = [];
 for (const e of entries) {
   try {
@@ -104,12 +99,8 @@ const localTag = execFileSync("git", ["-C", root, "rev-parse", ver + "^{}"], { e
 const head = execFileSync("git", ["-C", root, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
 console.log("  remote=" + remoteTag.slice(0, 7) + "  local=" + localTag.slice(0, 7) + "  HEAD=" + head.slice(0, 7));
 if (remoteTag === localTag) ok("远端 tag == 本地 tag"); else bad("远端 tag " + remoteTag.slice(0, 7) + " != 本地 " + localTag.slice(0, 7));
-// tag 不必等于 HEAD：之后只改文档的提交不该重新打 tag。
-// 真正要保证的是「装包的人拿到的就是最新代码」，所以判据是 tag 之后
-// 有没有改动**会打进 zip 的文件**，不是 module/ 整棵树。  build.mjs 会
-// 跳过 thermal/*/README.txt（那是给重建热表的人看的，不进包），拿整棵树
-// 比对会把一次纯说明文档的修正当成「需要发新版本」。
-// 被跳过的路径规则在这里镜像一份：新增跳过规则时两处一起改。
+
+// Ignore non-packaged files and comment-only diffs after the release tag.
 if (localTag === head) {
   ok("tag 指向 HEAD");
 } else {
@@ -120,9 +111,6 @@ if (localTag === head) {
     if (!drift.length) {
       ok("tag 之后的提交没有改动打包进 zip 的文件（仅文档/说明）");
     } else {
-      // 注释改动也会让 zip 字节变化，但它不改变设备上的行为，不该逼着发版。
-      // 判据和 tools/ci-check.mjs 语音一致：shell 去掉整行 #、html/js 去掉整行 //
-      // 之后若逐字节相同，就是纯注释。
       const body = (src, name) => src.split(/\r?\n/)
         .filter((l) => !(name.endsWith(".html") || name.endsWith(".js") ? /^\s*\/\//.test(l) : /^\s*#/.test(l)))
         .filter((l) => l.trim() !== "").join("\n");
@@ -154,9 +142,6 @@ else {
   else warn("正文里没找到 SHA-256 行");
 }
 
-// Release 正文用 token 查（git credential 里通常有）。
-// 没有 token 或限流就 warn 跳过。正文里的校验值是辅助信息，
-// 真正的判据是 §3/§4 的字节比对：包 == 本地、包 == tag 树。
 function readPageBody() {
   let tok = "";
   try {
@@ -167,7 +152,7 @@ function readPageBody() {
     });
     const m = out.match(/^password=(.*)$/m);
     if (m) tok = m[1].trim();
-  } catch { /* 没有凭据 */ }
+  } catch {}
   if (!tok) return null;
   try {
     const j = JSON.parse(

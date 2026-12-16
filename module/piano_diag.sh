@@ -1,15 +1,9 @@
 #!/system/bin/sh
-# PianoMax - one-shot diagnostic sweep
+# PianoMax - read-only 8-section diagnostic sweep
 # Copyright (C) 2026 ylx9000
 # Licensed under the PolyForm Noncommercial License 1.0.0.
-#
-# Answers the eight questions every support round starts with:
-# is the module alive, does it hold the lock alone, is the thermal table
-# ours, can anything override the ceiling, is the daemon fresh, and did
-# anything leave emulation or latch residue behind.  Read-only by design:
-# the only writes are inside /data/local/tmp/pianomax_diag, never sysfs.
 
-PM_DIR=${PM_DIR:-/data/adb/modules/pianomax}
+[ -n "${PM_DIR:-}" ] || PM_DIR=$(cd "$(dirname "$0")" 2>/dev/null && pwd)
 PM_DEBUG_TMP=/data/local/tmp/pianomax_diag
 OK=0; WARN=0; FAIL=0
 
@@ -27,19 +21,22 @@ else
     echo ""; echo "summary: ok=$OK warn=$WARN fail=$FAIL"; exit 1
 fi
 
+. "$PM_DIR/lib/common.sh" 2>/dev/null
+: "${PM_COMP:=diag}"
+
 hdr "2. guard instance & lock"
-# pgrep -f matches any cmdline containing the pattern, including transient
-# su/sh wrappers whose arguments merely quote the path -- every hit is
-# verified against /proc/<pid>/cmdline naming the real script before counting.
+# Verify /proc/<pid>/cmdline directly and skip our own process tree.
 GPIDS=""
-MYSELF=$
+MYSELF=$$
 for c in $(pgrep -f "$PM_DIR/guard.sh" 2>/dev/null); do
-    # Exclude our own process tree: transient pipeline children (the diag
-    # shell spawning this very probe) inherit the pattern in their cmdline
-    # and would otherwise be counted as a second guard (F3).
+    [ "$c" = "$MYSELF" ] && continue
     ppid=$(awk '/^PPid:/{print $2}' "/proc/$c/status" 2>/dev/null)
     case " $MYSELF $c " in *" $ppid "*) continue ;; esac
-    tr '\000' ' ' < "/proc/$c/cmdline" 2>/dev/null | grep -q "^sh $PM_DIR/guard.sh" && GPIDS="$GPIDS $c"
+    _cmd=$(tr '\000' ' ' < "/proc/$c/cmdline" 2>/dev/null)
+    case "$_cmd" in
+        sh*"$PM_DIR/guard.sh"*|/system/bin/sh*"$PM_DIR/guard.sh"*|/system/bin/mksh*"$PM_DIR/guard.sh"*|"$PM_DIR/guard.sh"*)
+            GPIDS="$GPIDS $c" ;;
+    esac
 done
 GPIDS=$(echo $GPIDS)
 LOCKPID=$(cat "$PM_DIR/.guard_lock/pid" 2>/dev/null)
@@ -54,22 +51,12 @@ elif [ "$N" -eq 1 ]; then
         say_fail "single guard pid $GPIDS but lock records $LOCKPID -- lock mismatch"
     fi
 else
-    say_fail "MULTIPLE guard instances: $(echo $GPIDS | tr '\n' ' ') (lock: ${LOCKPID:-none}) -- takeover sweep should have cleaned this"
+    say_fail "MULTIPLE guard instances: $(echo $GPIDS | tr '\n' ' ') (lock: ${LOCKPID:-none})"
 fi
 
 hdr "3. thermal table ownership"
-# The immutable bit belongs to this section because it is part of the claim
-# the module makes about this directory: cloud control cannot overwrite the
-# table.  chattr is absent on some toybox builds and every +i call in
-# thermal.sh is silenced, so without a check here the guarantee could be
-# missing on a device whose log still reads as if it held.
 if command -v chattr >/dev/null 2>&1; then
     if command -v lsattr >/dev/null 2>&1; then
-        # toybox and e2fsprogs both print the flags first, but the field
-        # widths are not guaranteed identical across vendor builds, so match
-        # the flag run rather than a fixed column: the immutable bit is the
-        # fifth character in the standard layout, and "no i anywhere before
-        # the path" is the answer that matters.
         _line=$(lsattr -d /data/vendor/thermal/config 2>/dev/null)
         case "$_line" in
             ????i*) say_ok "override dir carries the immutable bit (cloud control cannot overwrite it)" ;;
@@ -88,10 +75,6 @@ if [ -f "$PM_DIR/.thermal_mode" ]; then
     if [ -f /data/vendor/thermal/decrypt.txt ]; then
         SZ=$(stat -c %s /data/vendor/thermal/decrypt.txt 2>/dev/null)
         say_ok "decrypt.txt live, $SZ bytes"
-        # The stamp records what the module believes; this block reports what
-        # the guard is actually doing with it.  The two disagree in two real
-        # states -- daemon never re-read, or no install-time reference -- and
-        # in both the guard re-pins, so neither counts as "table in charge".
         if [ -f "$PM_DIR/.thermal_ts" ]; then
             TS_M=$(stat -c %Y "$PM_DIR/.thermal_ts" 2>/dev/null)
             DT_M=$(stat -c %Y /data/vendor/thermal/decrypt.txt 2>/dev/null)
@@ -110,11 +93,6 @@ if [ -f "$PM_DIR/.thermal_mode" ]; then
     else
         say_fail "stamp present but decrypt.txt missing -- daemon never reloaded; guard is re-pinning"
     fi
-    # Cross-check the deployed table bytes against the module copy.  The
-    # earlier version only printed the module-side md5, which could never fail
-    # -- a check that has no false branch is a decoration, not a diagnostic.
-    # What it should answer is: is the file the daemon is actually reading
-    # still byte-identical to the table this module shipped?
     if [ -f "$PM_DIR/thermal/$MODE/thermal-normal.conf" ]; then
         ENC=$(md5sum "$PM_DIR/thermal/$MODE/thermal-normal.conf" | cut -d' ' -f1)
         LIVE=$(md5sum /data/vendor/thermal/config/thermal-normal.conf 2>/dev/null | cut -d' ' -f1)
@@ -127,9 +105,6 @@ if [ -f "$PM_DIR/.thermal_mode" ]; then
         fi
     fi
 else
-    # No stamp means "never swapped" (stock table, re-pin mode) or "swap
-    # failed after copying" (our bytes sit in T_DIR and the guard is
-    # re-pinning over them).  Different problems -- look before labelling.
     _deployed=$(md5sum /data/vendor/thermal/config/thermal-normal.conf 2>/dev/null | cut -d' ' -f1)
     _ours=no
     if [ -n "$_deployed" ]; then
@@ -158,32 +133,26 @@ if [ "$A0" = "0" ] || [ -z "$A0" ]; then say_fail "policy0 scaling_max unreadabl
 HW0=$(cat "$CFG/policy0/cpuinfo_max_freq" 2>/dev/null)
 HW6=$(cat "$CFG/policy6/cpuinfo_max_freq" 2>/dev/null)
 echo "  hw tops: $HW0 / $HW6"
-if [ "$A0" -lt "$HW0" ] && [ ! -f "$PM_DIR/.thermal_mode" ]; then
+if [ -n "$A0" ] && [ -n "$HW0" ] && [ "$A0" -lt "$HW0" ] && [ ! -f "$PM_DIR/.thermal_mode" ]; then
     say_warn "ceiling below hw top without an owned table -- daemon or someone else is clamping"
 fi
-# Prime-pair clamp attribution.  The signature question: the preset pins 4320,
-# a detector app shows 3801 -- who wrote that number?  4320000 * 88% = 3801600,
-# our own stage 1, so the stage file is checked first; cpu_limits vs scaling
-# disagreement names the writer when it is not us.
-if [ -n "$HW6" ] && [ "$A6" -lt "$HW6" ]; then
+if [ -n "$A6" ] && [ -n "$HW6" ] && [ "$A6" -lt "$HW6" ]; then
     STV=$(cat "$PM_DIR/.stage" 2>/dev/null)
     ST6=$(echo $STV | cut -d' ' -f2)
-    LIM6=$(cat "$TM/cpu_limits" 2>/dev/null)
-    case "$ST6" in
-        "$A6") say_warn "prime clamped to $A6 kHz by OUR back-off (stage: $STV) -- not a fault, cools down automatically" ;;
-        *)
-            case "$LIM6" in
-                "$A6") say_warn "prime clamped to $A6 kHz via cpu_limits -- mi_thermald or cloud control is enforcing (scaling says $A6, limits say $LIM6)" ;;
-                *) say_warn "prime clamped to $A6 kHz, source unresolved (stage: ${STV:-none}, cpu_limits: ${LIM6:-unreadable})" ;;
-            esac ;;
+    TG6=$(cat "$PM_DIR/.target" 2>/dev/null | cut -d' ' -f2)
+    case "$A6" in
+        "$ST6") say_warn "prime clamped to $A6 kHz by OUR back-off (stage: $STV) -- not a fault, cools down automatically" ;;
+        "$TG6") say_ok "prime matches configured target $A6 kHz (preset/slider)" ;;
+        *)      say_warn "prime clamped to $A6 kHz (target=${TG6:-none}, stage=${STV:-none}) -- mi_thermald or cloud control is enforcing" ;;
     esac
 fi
-# freezer check: a frozen guard cannot hold anything
 DIAGPID=${LOCKPID:-$(echo $GPIDS | cut -d' ' -f1)}
 CG=""
 [ -n "$DIAGPID" ] && CG=$(grep '^0::' /proc/$DIAGPID/cgroup 2>/dev/null | cut -d: -f3)
-if [ "$CG" != "/" ]; then
-    say_warn "guard cgroup: $CG (not root -- Android freezer may freeze it, see .guard_freezer history)"
+if [ -z "$DIAGPID" ]; then
+    say_warn "guard cgroup: skipped (no guard pid)"
+elif [ "$CG" != "/" ]; then
+    say_warn "guard cgroup: $CG (not root -- Android freezer may freeze it)"
 else
     say_ok "guard in root cgroup (freezer-safe)"
 fi
@@ -191,25 +160,30 @@ FRZ=$(cat /sys/fs/cgroup/uid_0/cgroup.freeze 2>/dev/null)
 [ -n "$FRZ" ] && echo "  uid_0 cgroup.freeze=$FRZ"
 
 hdr "5. residue checks"
-# emul_temp is a DEVICE_ATTR_WO node (mode 0200, no show handler), so reading
-# it back is impossible by design -- not because the node disappears.  Residue
-# is therefore detected through the zone temperature: exactly 25000 is the
-# module signature, and the .spoof state file says which tier asked for it.
+# emul_temp is write-only (mode 0200), so emulation residue is detected via temp == 25000.
 EMU=0
 POLL=0
+PROTECTED_TOT=0
 for z in /sys/class/thermal/thermal_zone*; do
+    [ -d "$z" ] || continue
+    zn=${z##*/}; zn=${zn#thermal_zone}
+    zt=""; IFS= read -r zt < "$z/type" 2>/dev/null
+    prot=0
+    pm_zone_spoofable "$zn" "$zt" || { prot=1; PROTECTED_TOT=$((PROTECTED_TOT + 1)); }
     v=$(cat "$z/temp" 2>/dev/null)
     [ "$v" = "25000" ] || continue
     EMU=$((EMU+1))
-    case " 47 48 49 50 51 52 53 54 55 57 58 59 60 61 63 64 65 66 67 68 77 " in
-        *" ${z#/sys/class/thermal/thermal_zone} "*) POLL=$((POLL+1)); echo "  PROTECTED zone emulated: $z" ;;
-    esac
+    if [ "$prot" = "1" ]; then
+        POLL=$((POLL+1))
+        echo "  PROTECTED zone emulated: $z ($zt)"
+    fi
 done
-# Only the emul tiers can legitimately leave 25000 behind; lock and off both
-# promise zero zones, so any residue under those two is a real fault.
 case "$(cat "$PM_DIR/.spoof" 2>/dev/null)" in
     on|max|normal)
-        if [ "$EMU" -gt 0 ]; then
+        if [ "$(pm_zones_kernel)" = "yes" ]; then
+            [ "$EMU" -eq 0 ] && say_ok "temp spoof degraded to framework lock (kernel-governed preset, 0 zones at 25 C)" \
+                || say_fail "$EMU zone(s) emulated on kernel-governed preset"
+        elif [ "$EMU" -gt 0 ]; then
             say_ok "temp spoof active: $EMU zone(s) at 25 C"
         else
             say_warn "spoof tier is emul but no zone reads 25 C (between refreshes)"
@@ -218,22 +192,12 @@ case "$(cat "$PM_DIR/.spoof" 2>/dev/null)" in
         [ "$EMU" -eq 0 ] && say_ok "no temperature emulation residue" \
             || say_fail "$EMU zone(s) still emulated with the switch off" ;;
 esac
-# The check that must never pass: a protection-family zone reading the spoofed
-# value means the spoof reached somewhere it must not, whatever tier is active.
-[ "$POLL" -eq 0 ] && say_ok "protection family clean (0 of 21 zones emulated)" \
+[ "$POLL" -eq 0 ] && say_ok "protection family clean (0 of $PROTECTED_TOT zones emulated)" \
     || say_fail "$POLL protection zone(s) emulated -- spoof escaped its set"
 [ -d "$PM_DIR/.thermal_orig" ] && echo "  note: .thermal_orig snapshot exists (revert data available)"
 
 hdr "6. tripwire coverage"
-# Structural check, not a count.  disable_compute_zones switches the kernel
-# governor off for a set of zones; the guard's tripwire has to read that same
-# set.  When it did not, several thermal zones had the governor silenced, were
-# spoofed to 25 C, and were read by nothing -- three protective layers off at
-# once with no visible symptom.  The gap came from maintaining two hardcoded
-# lists; both sides now derive from PM_SILICON_ZONES, and this check proves it
-# on the device rather than in the source.
-. "$PM_DIR/lib/common.sh" 2>/dev/null
-: "${PM_COMP:=diag}"   # log v2: comp default only -- callers keep theirs
+pm_zone_cache_ok || pm_build_zone_cache
 OFFLIST=""; OFFN=0
 for z in /sys/class/thermal/thermal_zone*; do
     m=""; IFS= read -r m < "$z/mode" 2>/dev/null
@@ -255,9 +219,6 @@ else
 fi
 
 hdr "7. log summary"
-# Log v2 lines are "<date> <L> <comp> <evt> <msg>"; level is always field 3.
-# Counting by that field survives any message rewording -- the old
-# "wr miss|wr fail" grep went dark the moment the wording changed.
 LOGF="$PM_DIR/pianomax.log"
 if [ -f "$LOGF" ]; then
     NE=$(awk '$3 == "E"' "$LOGF" 2>/dev/null | wc -l)
@@ -273,9 +234,6 @@ echo "  --- last 5 lines ---"
 tail -5 "$LOGF" 2>/dev/null | sed 's/^/  /'
 
 hdr "8. state drift"
-# .target must equal the active preset's own row in presets.txt.  A
-# mismatch is the "UI shows one thing, the box runs another" class: a
-# slider write the user forgot, or a stage frozen into the wrong file.
 CUR=$(cat "$PM_DIR/.profile" 2>/dev/null)
 case "$CUR" in
     省电) PK=powersave ;; 均衡) PK=balanced ;; 性能) PK=performance ;;
@@ -294,8 +252,6 @@ if [ -n "$LINE" ] && [ -f "$PM_DIR/.target" ]; then
 else
     say_warn ".profile or .target missing (fresh install?)"
 fi
-# A back-off stage older than a day is stale: the guard clears it on the
-# first live reading, so a persistent .stage means no guard is running.
 [ -f "$PM_DIR/.stage" ] && say_warn ".stage present: $(cat "$PM_DIR/.stage") (active back-off)"
 
 echo ""

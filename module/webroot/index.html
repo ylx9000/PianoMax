@@ -22,15 +22,7 @@
   --shadow:0 1px 2px rgba(16,16,19,.06);
   --ease:cubic-bezier(.32,.72,0,1);
 }
-/* Dark tokens, applied in two situations:
-   1. html[data-theme="dark"] -- the user picked dark.
-   2. html[data-theme="auto"] inside a dark color-scheme -- the system is dark.
-   The second case has to live in CSS: the script that resolves "auto" into a
-   concrete theme runs at the end of the body, so without this rule a
-   dark-mode device painted the light palette first and then flipped, which
-   also meant neither brand logo was visible for that first frame (#brand
-   rules only match data-theme="dark").  Same declarations, duplicated by
-   necessity -- the selector list cannot share a block with a media query. */
+/* Duplicate dark tokens here so html[data-theme="auto"] paints dark before JS runs. */
 html[data-theme="dark"]{
   --bg:#0b0b0d; --surface:#141418; --surface-2:#101013; --field:#1c1c21;
   --fg:#f2f2f5; --fg-2:#a5a5b0; --fg-3:#6f6f7a;
@@ -102,9 +94,7 @@ header .grow{flex:1}
   transition:transform .12s var(--ease)}
 .verdict .act:active{transform:scale(.96)}
 .verdict .act[hidden]{display:none}
-  /* Four-tier selector for the spoof switch.  A checkbox cannot express this:
-     the tiers differ in how many sensors stop reporting, and that difference is
-     the whole point -- so it gets its own control with one button per tier. */
+  /* Four-tier selector for the temperature spoof switch. */
   .seg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
   .seg button{font:inherit;font-size:12.5px;font-weight:600;padding:9px 4px;border-radius:10px;
     border:1px solid var(--line);background:transparent;color:var(--fg-2);cursor:pointer;
@@ -127,8 +117,7 @@ nav button.on{background:var(--surface);color:var(--fg);font-weight:650;box-shad
 nav button:focus:not(:focus-visible){outline:none}
 section{display:none}
 section.on{display:block;animation:enter .22s var(--ease)}
-/* Hidden panels don't animate: contain skips layout+paint work for display:none
-   subtrees that JS would otherwise relayout every snapshot render. */
+/* Skip layout and animations on hidden panels. */
 section[hidden]{display:none}
 @keyframes enter{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -158,16 +147,14 @@ section[hidden]{display:none}
 .qbtn{flex:none;position:relative;width:20px;height:20px;margin-left:2px;border-radius:50%;border:1px solid var(--line);
   background:var(--surface-2);color:var(--fg-3);font-size:11.5px;line-height:1;padding:0;cursor:pointer;
   display:inline-flex;align-items:center;justify-content:center;transition:border-color .15s,color .15s}
-/* 18px 的圆钮在 WebView 里几乎点不中：负 inset 把热区扩到 ~30px */
+/* Expand touch hit target around the 20px button inside WebView. */
 .qbtn::after{content:"";position:absolute;inset:-5px}
 .qbtn:active{border-color:var(--accent);color:var(--accent)}
 .info-ov{position:fixed;inset:0;z-index:90;background:rgba(9,10,14,.46);
   -webkit-backdrop-filter:blur(10px) saturate(1.15);backdrop-filter:blur(10px) saturate(1.15);
   display:flex;align-items:flex-end;justify-content:center;opacity:0;
   transition:opacity .26s var(--ease);-webkit-tap-highlight-color:transparent}
-/* Author display:flex overrides the UA [hidden]{display:none}: without this
-   rule a closed sheet stayed on screen as an invisible full-screen layer and
-   swallowed every tap below it -- the "nothing in the UI is clickable" bug. */
+/* Keep hidden attribute stronger than display:flex so closed sheets never block taps. */
 .info-ov[hidden]{display:none}
 .info-ov.show{opacity:1}
 .info-card{background:var(--surface);border-radius:22px 22px 0 0;max-width:560px;width:100%;
@@ -340,10 +327,10 @@ select{border:1px solid var(--line);background:var(--surface);color:var(--fg);fo
           </div>
         </div>
       </div>
-        <div class="note">两条绊线彼此独立，默认值随档位变化（芯片 90-105 °C，机身 50-75 °C，见 README 档位表）。
-**越线后先降一档**维持运行，仍过热再降一档，级数用尽才整体还原并暂停。
-温度回落两分钟后逐级恢复，不需要手动干预。
-极限档满载时芯片结温将接近 105，触发属于保护机制生效而非故障。</div>
+        <div class="note">两条绊线彼此独立，默认值随档位变化（芯片 90–105 °C，机身 50–75 °C）。
+<b>越线后先降一档</b>维持运行，仍过热再降一档，级数用尽才整体还原并暂停。
+温度回落两分钟后逐级恢复，无需手动干预。
+极限档满载时芯片结温接近 105 °C 属正常现象，触发降档代表保护生效而非故障。</div>
     </div>
 
     <div class="group">
@@ -369,11 +356,11 @@ select{border:1px solid var(--line);background:var(--surface);color:var(--fg);fo
           <button type="button" data-tier="max" role="radio">极致</button>
         </div>
       </div>
-      <div class="note" id="spoofNote">把传感器读数报低来阻止系统降频，**四档按「蒙住多少传感器」分级，默认关闭**。
-<b>仅框架锁</b>：只把框架热状态锁为「正常」，内核温控不受影响，不损失任何真实读数——游戏内降画质判定走的是这一层。
-<b>普通</b>：额外把 CPU 与 GPU 簇共 28 个温区写成 25°C，DSP、存储、摄像头、视频与 PMIC 仍是真值。
-<b>极致</b>：48 个计算温区全部伪装，芯片绊线只剩 PMIC 8 区有效。
-任何档位下，电池、充电、BCL、PMIC 结温（69–76）与机身绊线那 10 个温区（57/58/59/60/63/64/65/66/67/68）都保持真实，硬件过温保护照常；开启 emul 的档位会同时把机身绊线收紧 3°C。高温环境请配合散热器。</div>
+      <div class="note" id="spoofNote">通过压低传感器或框架热状态读数来避免系统降频，<b>四档按遮蔽范围分级，默认关闭</b>。
+<b>仅框架锁</b>：仅把框架热状态锁为「正常」，内核温控与传感器读数保持真实，适合只屏蔽游戏内画质限制。
+<b>普通</b>：额外将 CPU 与 GPU 簇共 28 个温区设为 25 °C，DSP、存储、相机、视频与 PMIC 仍为真实读数。
+<b>极致</b>：48 个可伪装计算温区全部设为 25 °C，芯片绊线仅剩 8 个 PMIC 结温与电池有效。
+任何档位下，电池、充电、BCL、PMIC 结温（69–76）与机身绊线（57–60、63–68）均保持真实，硬件过温保护照常生效；开启内核伪装时机身绊线会自动收紧 3 °C。高温高负载建议配合散热器。</div>
     </div>
 
     <div class="group">
@@ -563,7 +550,7 @@ var PERF_PARAMS = [
 ];
 
 var MEM_PARAMS = [
-  { key: "min_free", label: "最小空闲内存", sub: "min_free_kbytes", step: 4096, min: 8192, max: 131072, live: "p_min_free", kind: "num", info: "内核为紧急分配预留的内存水位（KB），防杀后台的第一道防线。\n**调大**：更抗内存风暴，桌面被系统杀掉的风险降低。\n**代价**：直接可用的内存变少。\n这台机器出过 OOM 连环杀桌面的事故，别低于默认值。" },
+  { key: "min_free", label: "最小空闲内存", sub: "min_free_kbytes", step: 4096, min: 8192, max: 131072, live: "p_min_free", kind: "num", info: "内核为紧急分配预留的内存水位（KB），防杀后台的第一道防线。\n**调大**：更抗内存峰值冲击，降低桌面被系统回收的概率。\n**代价**：可直接分配的常规内存变少。\n8 GB 机型不建议低于默认值。" },
   { key: "extfrag", label: "碎片阈值", sub: "extfrag_threshold", step: 25, min: 0, max: 1000, live: "p_extfrag", kind: "num", info: "内存碎片到什么程度就触发整理（0-1000），卡顿和它有关。\n**调低**：更早整理碎片，大块内存分配更容易成功。\n**代价**：后台多花一点 CPU。\n配合「后台压缩」一起看，两个都是让大块分配不卡的手段。" },
   { key: "proact", label: "后台压缩", sub: "compaction_proactiveness", step: 5, min: 0, max: 100, live: "p_proact", kind: "num", info: "后台空闲时整理内存的积极程度（0-100）。\n**调高**：前台分配大块内存时的卡顿越少，游戏加载更稳。\n**调太高**：后台一直干活，常驻耗电。\n建议幅度 5-10 步地试，感知到卡顿再加。" },
   { key: "min_ttl", label: "MGLRU 最短驻留", sub: "min_ttl_ms", step: 100, min: 0, max: 5000, live: "p_min_ttl", kind: "num", info: "新调入的内存页在这个时间内保证不被回收（毫秒）。\n**调大**：游戏资源等缓存不被反复丢弃重读，切后台回来不重载。\n**内存紧张时调太大**：可回收页变少，反而更容易杀后台。\n保持默认即可，切换重载明显才加。" }
@@ -583,13 +570,12 @@ var WALT_PARAMS = [
 ];
 
 var SYS_PARAMS = [
-  { key: "watchdog", label: "看门狗超时", sub: "system_server 被杀阈值", step: 30000, min: 60000, max: 600000, live: "p_watchdog", kind: "num", info: "system_server 连续无响应多久判定系统僵死（毫秒）。\n超时意味着系统服务层卡死，**守护进程会记录现场**供排查。\n这是诊断开关不是性能开关：上次桌面风暴就靠它排除了模块嫌疑。\n保持默认，不需要动。" },
+  { key: "watchdog", label: "看门狗超时", sub: "system_server 被杀阈值", step: 30000, min: 60000, max: 600000, live: "p_watchdog", kind: "num", info: "system_server 连续无响应多久判定为系统僵死（毫秒）。\n仅用于辅助抓取卡死现场，不影响日常性能或温控。\n一般保持默认即可，无需手动调整。" },
   { key: "refresh", label: "刷新率", sub: "user_refresh_rate", step: 12, min: 60, max: 144, live: "p_refresh", kind: "num", info: "屏幕刷新率（Hz），144 只在支持的应用里生效。\n**省电选 60/120，流畅选 144**：系统灭屏或省电时会自动回落。\n写入系统设置数据库；部分 ROM 会在息屏时静默改回，属系统行为。" }
 ];
 
 // ---------- snapshot ----------
-// One process, one round trip. The previous page ran 28 exec() calls every three
-// seconds -- a measurable tax on the very thing it exists to tune.
+// Single-process batch snapshot to avoid per-widget exec overhead.
 var SNAP = {};
 
 function parseKV(text) {
@@ -602,9 +588,8 @@ function parseKV(text) {
   return out;
 }
 
-// mode: "full" pulls the slider values too (first paint of a session, and
-// after every write); "light" is the steady-state poll -- the shell side
-// skips the slider block, measured 800 ms -> 310 ms per poll on device.
+// "full" pulls slider nodes as well (initial paint and after writes);
+// "light" skips them for steady-state polling.
 function snapshot(mode) {
   var arg = mode === "light" ? " snapshot snapshot" : " full";
   return ksuExec("sh " + CTL + arg, mode === "light" ? 6000 : 12000).then(function (r) {
@@ -675,9 +660,7 @@ function headRow(p) {
   var row = el("div", "row");
   var txt = el("div", "txt");
   var t1 = el("div", "t1", p.label);
-  // "?" opens the long explanation in a modal instead of packing it into
-  // the always-visible subtitle -- the page stays scannable, the detail
-  // is one tap away (she asked for exactly this shape, 2026-10-22).
+  // Open detailed parameter help in a bottom sheet.
   if (p.info) {
     var q = el("button", "qbtn", "?");
     q.type = "button";
@@ -698,12 +681,7 @@ function headRow(p) {
 }
 
 // ---------- info modal ----------
-// One reusable overlay, pre-placed in the markup. The old version built it
-// on demand with a plain text dump; the rewrite renders a lead conclusion
-// plus bullet points and -- critically -- closes for real (see the
-// .info-ov[hidden] rule; without it the closed sheet swallowed every tap).
-// Body copy format: first line = conclusion, following lines = points,
-// **text** = emphasis. No library, no build step.
+// Body format: first line = lead summary, remaining lines = bullet points, **text** = bold.
 function openInfo(title, body) {
   var ov = document.getElementById("infoOverlay");
   if (!ov) return;
@@ -966,15 +944,8 @@ function render(d) {
       : "";
     setVerdict("hot", "过温降档中（" + String(d.hold).split(" ")[1] + "级）" + stTxt + "，温度回落会自动升回。");
   }
-  // Order matters: a spoofed device can still be approaching a tripwire on the
-  // chassis side, and that warning is more actionable than the degradation
-  // notice, so the temperature checks come first.  The spoof branch only
-  // labels the otherwise-calm case.
   else if (!isNaN(th) && th >= tripC - 8) setVerdict("hot", "芯片 " + th + " °C，绊线 " + tripC + " °C。");
   else if (!isNaN(ts) && ts >= tripS - 4) setVerdict("hot", "机身 " + ts + " °C，绊线 " + tripS + " °C。");
-  // status.sh emits off / lock / normal / max -- never "on".  Comparing
-  // against "on" made this branch dead: a device with 28 zones pinned at
-  // 25 °C still showed "正常运行".
   else if (d.spoof && d.spoof !== "off" && d.spoof !== "-") setVerdict("spoofed");
   else if (d.guard === "down") setVerdict("dead");
   else {
@@ -982,18 +953,10 @@ function render(d) {
     var g0 = parseInt(d.p_target ? d.p_target.split(" ")[0] : "3532800", 10);
     var g6 = parseInt(d.p_target ? d.p_target.split(" ")[1] : "4320000", 10);
     if ((!isNaN(t0) && t0 < g0) || (!isNaN(t6) && t6 < g6)) {
-      // p_target and max0/max6 are kHz (scaling_max_freq units): divide by
-      // 1e6 for GHz.  The old /1000 produced MHz labelled "GHz", so the
-      // mismatch banner on the extreme preset read "设定 3532.80 GHz".
       setVerdict("nocpu", "设定 " + (g0 / 1000000).toFixed(2) + " / " + (g6 / 1000000).toFixed(2) +
         " GHz，实际上限 " + (t0 / 1000000).toFixed(2) + " / " + (t6 / 1000000).toFixed(2) + " GHz。");
     } else if (!isNaN(t6) && !isNaN(c6) && c6 < t6 - 200000 && String(d.hold || "").indexOf("backoff") !== 0) {
-      // Scaling says the preset ceiling is in force and no stage is active,
-      // yet the prime cluster runs far below it.  That is thermal pressure
-      // (kernel cpufreq cooling / mi_thermald) clamping inside our ceiling --
-      // measured on 2026-10-25: silicon 89.9 C, prime pinned at 3.8 GHz
-      // while every node we own read the full 4.32.  Saying "on" here is
-      // what made the WebUI and detector apps disagree.
+      // Prime clock throttled below our ceiling by kernel thermal cooling.
       setVerdict("hot", "内核热限正在压大核（当前 " + (c6 / 1000000).toFixed(2) + " / 上限 " + (t6 / 1000000).toFixed(2) + " GHz），降温后自动恢复。");
     } else {
       setVerdict("on");
@@ -1035,12 +998,7 @@ function render(d) {
   var ovLocked = String(d.override || "").indexOf("true") !== -1;
   var seg = document.getElementById("spoofSeg");
   if (seg) {
-    // The kernel-governed preset cannot carry an emul tier at all -- apply.sh
-    // degrades it to lock -- so offering normal/max there would be a lie.
-    // Strictly "kernel": a missing/empty zones key (older module on
-    // device) must NOT enable the kernel restrictions, because disabling
-    // the emul buttons on a module that does support them is worse than
-    // offering them to a kernel-governed preset for one refresh.
+    // Only disable emul tiers when zones is explicitly "kernel".
     var kernelPreset = d.zones === "kernel";
     for (var si = 0; si < seg.children.length; si++) {
       var btn = seg.children[si];
@@ -1082,7 +1040,10 @@ function render(d) {
 
   var tc = document.getElementById("tempCard");
   if (tc) {
+    var cpuTxt = showT(d.t_cpu), gpuTxt = showT(d.t_gpu);
     updateValCard(tc, [
+      ["CPU 结温", cpuTxt === "\u2014" ? "\u2014" : cpuTxt + " \u00b0C"],
+      ["GPU 温度", gpuTxt === "\u2014" ? "\u2014" : gpuTxt + " \u00b0C"],
       ["芯片最高", d.t_hot, "\u00b0C"],
       ["机身最高", d.t_skin, "\u00b0C"],
       ["电池", d.t_batt, "\u00b0C"],
@@ -1111,20 +1072,8 @@ function render(d) {
       ["调度器", d.gov || "-"],
       ["温区", (zonesOff + " / " + zonesTotal) + " 已停用"],
       ["GPU 热限档", d.tp === undefined ? "-" : ("thermal_pwrlevel = " + d.tp)],
-      // gpu is the live clock (idle-locked, identical on every preset) and
-      // gpu_hw is the hardware maximum (constant).  Only gpu_cap shows what a
-      // preset switch did to the GPU, so it gets its own row.
-      // gpu_cap / gpu_hw are kHz (kgsl ladder units): /1e6 gives GHz.  The
-      // old label said "MHz" while the value was already in GHz, so this row
-      // displayed "1.1 MHz" on a 1100 MHz ceiling.
       ["GPU 上限", (d.gpu_cap ? (parseInt(d.gpu_cap, 10) / 1000000).toFixed(2) + " GHz" : "-") + (d.gpu_lvl !== undefined ? "（档位 " + d.gpu_lvl + "）" : "")],
       ["GPU 硬顶", d.gpu_hw ? (parseInt(d.gpu_hw, 10) / 1000000).toFixed(2) + " GHz" : "-"],
-      // dev diagnostics surfaced from the guard's own state files (d_* keys),
-      // so a trip decision can be checked against the UI without adb.
-      // .stage holds the staged ceiling (two frequencies), not an ordinal:
-      // the guard writes "$NA $NB" (guard.sh:403/443/483).
-      // .stage holds kHz values ($NA $NB from the ladder): /1e6 for GHz.
-      // The old /1000 printed MHz digits under a "GHz" label.
       ["降档目标", (d.p_stage === undefined || d.p_stage === "-") ? "无" : d.p_stage.split(" ").map(function (x) { return (parseInt(x, 10) / 1000000).toFixed(2); }).join(" / ") + " GHz"],
       ["温度绊线", d.d_trip ? d.d_trip.replace(" ", " / ") + " mC" : "-"],
       ["伪装档位", d.d_spoof_tier || "-"]
@@ -1133,9 +1082,7 @@ function render(d) {
 }
 
 // ---------- incremental list cards ----------
-// tempCard / memLive / runCard were cleared and rebuilt from 3-10 DOM rows on
-// every snapshot. Only the value text ever changes: keep the rows and swap
-// the .val text node, so a refresh moves no layout node at all.
+// Reuse existing rows and only update .val text to avoid full DOM rebuilds on poll.
 function updateValCard(host, rows) {
   if (host._rows === undefined) {
     host._rows = [];
@@ -1154,6 +1101,7 @@ function updateValCard(host, rows) {
       host.appendChild(row);
       host._rows[i] = row;
     }
+    if (row.hidden) row.hidden = false;
     var text = r.length > 1 ? ((r[1] === undefined || r[1] === "" ? "-" : r[1]) + (r[2] ? " " + r[2] : "")) : r[1];
     if (row._val && row._val.textContent !== text) row._val.textContent = text;
   }
@@ -1161,12 +1109,7 @@ function updateValCard(host, rows) {
 }
 
 // ---------- refresh loop ----------
-// Adaptive cadence.  A fixed three-second timer spends a growing share of the
-// page's time waiting on a shell that costs 140-560 ms depending on the
-// device's load: on a busy box the poll lands before the previous snapshot
-// has finished and the UI feels stuck.  The next poll is scheduled from when
-// the last one STARTED, not from when it finished, and a slow sample drops
-// the cadence instead of stacking up.
+// Backs off from 3 s to 5 s if consecutive shell polls run slowly.
 var refreshing = false;
 var refreshT = null;
 var tickMs = 3000;
@@ -1259,12 +1202,8 @@ try {
 } catch (e) {}
 
 // ---------- presets ----------
-// Four bundles.  Each one writes the same files the sliders write, so a
-// preset and a manual edit never disagree about what is in force.
-// Button label shape: "小核G/大核G · DDR"。  Two numbers, not one -- the old
-// single "3.53G" was the LITTLE-cluster ceiling and read as if the extreme
-// preset capped the whole SoC there, hiding the 4.32 GHz prime pair the
-// preset actually pins.  Both numbers come straight from presets.txt.
+// Four presets write the same state files as the manual sliders.
+// Subtitle format: "littleG/primeG · DDR_MHz".
 var PROFILES = [
   { k: "powersave",   n: "省电", d: "1.56/1.96G · 1353" },
   { k: "balanced",    n: "均衡", d: "2.40/2.84G · 3187" },
@@ -1272,14 +1211,8 @@ var PROFILES = [
   { k: "extreme",     n: "极限", d: "3.53/4.32G · 4761" }
 ];
 
-// Pull the preset table from the module and rewrite the labels.  The
-// built-in PROFILES stay as the fallback: an older control.sh that has no
-// presets command, or a failed exec, must not blank the buttons.
+// Sync preset labels from presets.txt; built-in PROFILES remains the fallback.
 function refreshProfiles() {
-  // The presets pull is async: ksuExec resolves through the KSU bridge and
-  // buildProfiles re-renders on arrival.  The previous code called an
-  // undefined exec() -- the ReferenceError was swallowed by this very
-  // try/catch and the UI silently kept the hardcoded labels forever.
   ksuExec("sh " + CTL + " presets", 8000).then(function (r) {
     var out = (r && r.stdout) || "";
     if (!out || out.indexOf("|") < 0) return;
@@ -1290,10 +1223,6 @@ function refreshProfiles() {
       var t = PROFILES.find(function (x) { return x.k === p[0]; });
       if (!t) return;
       if (p[1]) t.n = p[1];
-      // Same shape the built-in rows use: little/prime GHz pair, integer DDR
-      // MHz.  p[2] is cpu0 (little), p[3] is cpu6 (prime), p[5] is DDR in kHz
-      // so /1000 gives MHz (4761000 -> "4761").  The old label divided DDR by
-      // 1e6 too, which rendered the extreme button as "3.53G · 5".
       var g0 = (Number(p[2]) / 1000000).toFixed(2);
       var g6 = (Number(p[3]) / 1000000).toFixed(2);
       var mhz = Math.round(Number(p[5]) / 1000).toString();
@@ -1305,21 +1234,11 @@ function refreshProfiles() {
 
 var profBusy = false;
 var _profSig = "";
-var _profBuilt = false;
 function buildProfiles() {
-  // Rebuild ONLY when the profile data actually changed: render() calls this
-  // every snapshot, and a blind rebuild replaced the buttons under the
-  // user's finger -- taps landed on a node that was detached microseconds
-  // later (the "nothing in the UI is clickable" regression, 2026-10-22).
-  // Signature check: built once at load, rebuilt once when the real preset
-  // table arrives, untouched otherwise. The common path (nothing changed)
-  // is the one render() hits every snapshot: bail before building the
-  // signature string at all.
-  if (_profBuilt && _profSig === null) return;
+  // Rebuild only when preset labels change so polling never detaches buttons mid-tap.
   var sig = PROFILES.map(function (p) { return p.k + "\u0001" + p.n + "\u0001" + p.d; }).join("\u0002");
-  if (sig === _profSig) { _profBuilt = true; return; }
+  if (sig === _profSig) return;
   _profSig = sig;
-  _profBuilt = true;
   var row = document.getElementById("profRow");
   if (!row) return;
   while (row.firstChild) row.removeChild(row.firstChild);
@@ -1386,7 +1305,7 @@ document.getElementById("vAct").addEventListener("click", function () {
     } else {
       toast(cmd.indexOf("restore") !== -1 ? "已还原并关闭，可随时重新开启" : "已重新应用全部参数", false);
     }
-    refresh(500);
+    refresh(500, "full");
   });
 });
 
@@ -1509,13 +1428,7 @@ var TIER_TOAST = {
 
 // ---------- actions ----------
 // ---------- log viewer ----------
-// 200 lines, level filter, optional live tail. The module log now carries
-// a parseable shape (alive/launcher pin/ui-action/trip/... prefixes), so
-// the viewer can slice it without touching the shell side.
-// Log v2 line shape: "<date> <L> <comp> <evt> <msg> [k=v ...]".  The level
-// and component are positional fields, so filtering is a field test, not a
-// keyword guessing game -- the old regex table silently missed every message
-// whose wording changed.
+// Parse v2 lines: "<date> <L> <comp> <evt> <msg> [k=v ...]".
 var LOG_FIELD_RE = /^\d{2}-\d{2} \d{2}:\d{2}:\d{2} ([ENWDI]) (\S+) (\S+) /;
 var LOG_FILTERS = [
   { k: "all",    label: "全部",   f: null },
@@ -1525,7 +1438,7 @@ var LOG_FILTERS = [
   { k: "apply",  label: "应用",   f: function (lv, comp, evt) { return evt.indexOf("apply_") === 0 || evt === "zones" || evt === "zone_protect" || evt === "spoof" || evt === "target_set" || evt === "governor_set"; } },
   { k: "therm",  label: "热表",   f: function (lv, comp, evt) { return comp === "thermal"; } },
   { k: "spoof",  label: "伪装",   f: function (lv, comp, evt) { return evt.indexOf("spoof") === 0; } },
-  { k: "state",  label: "状态",   f: function (lv, comp, evt) { return evt === "alive" || evt === "up" || evt === "repin" || evt === "gpu_latch" || evt === "cpu" || evt === "bus" || evt === "gpu"; } },
+  { k: "state",  label: "状态",   f: function (lv, comp, evt) { return evt === "alive" || evt === "up" || evt === "repin" || evt === "gpu_latch" || evt === "gpu_prewarm" || evt === "gpu_ladder" || evt === "watchdog" || evt === "boot_completed"; } },
 ];
 var logFilter = "all";
 var logLive = false;
@@ -1593,10 +1506,7 @@ document.getElementById("btnLog").addEventListener("click", function () {
   document.getElementById("logFilterBar").hidden = false;
 });
 
-// Restore needs a confirmation, but window.confirm depends on the embedded
-// WebView implementing onJsConfirm -- if the manager swallows it the button
-// would be a silent dead zone. Inline two-tap arming instead: first tap arms
-// (visual + text change), tapping again within 3 s runs the restore.
+// Two-tap inline arming avoids relying on WebView window.confirm().
 (function () {
   var btn = document.getElementById("btnRestore");
   var armed = false, armT = null;
@@ -1618,12 +1528,13 @@ document.getElementById("btnLog").addEventListener("click", function () {
     btn.disabled = true;
     ksuExec("sh " + CTL + " restore", 20000).then(function (r) {
       btn.disabled = false;
-      if (r.errno !== 0) {
-        toast((r.stderr || "还原失败").slice(0, 60), true);
+      var out = (r.stdout || "").trim();
+      if (r.errno !== 0 || out.indexOf("err:") === 0) {
+        toast(describeErr(out, r.stderr), true);
       } else {
         toast("已还原出厂值", false);
       }
-      refresh(900);
+      refresh(900, "full");
     });
   });
 })();

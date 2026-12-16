@@ -1,7 +1,6 @@
 name: ci
 
-# Runs the same check script available locally (node tools/ci-check.mjs)
-# on every push to main and every pull request targeting main.
+# Run shell syntax, LF line-ending, and zip integrity checks on push/PR to main.
 on:
   push:
     branches: [main]
@@ -28,14 +27,10 @@ jobs:
         with:
           node-version: "24"
 
-      # shell 语法、全仓 LF、打包产物自洽一次跑完。
-      # 打包走的是 build.mjs 本身，它在 Linux 上坏了这里立刻变红。
       - name: 语法 / 换行 / 打包自洽
         run: node tools/ci-check.mjs
 
-      # 再用系统 unzip 过一遍：ci-check 自己解 ZIP 结构查 CRC 与反斜杠，
-      # 但「别的解压器能不能读」是另一件事，两条都要绿。
-      # 必须逐个测：unzip -t a.zip b.zip 会把 b.zip 当成 a.zip 的成员名去匹配。
+      # Test each archive individually so unzip -t treats all paths as archives.
       - name: unzip -t 完整性测试
         run: |
           set -euo pipefail

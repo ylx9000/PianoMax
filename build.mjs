@@ -1,20 +1,12 @@
 #!/usr/bin/env node
 // Build release/PianoMax-<version>.zip from module/.
-//
-// Written by hand rather than with Compress-Archive or .NET's
-// CreateFromDirectory: both write Windows separators into entry names, and
-// Android's unzip then materialises them as single files literally called
-// "lib\apply.sh".  Entries here always use forward slashes and carry a unix
-// 0755 mode, which is what KernelSU expects for a module root.
+// Uses forward-slash entry names and unix 0755 mode expected by KernelSU.
 
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 
-// Resolve the repo root from this file's own location.  fileURLToPath rather
-// than URL.pathname: pathname is percent-encoded, so a checkout path holding a
-// space or a non-ASCII character yields a path that does not exist.
 const root = path.dirname(fileURLToPath(import.meta.url));
 const modDir = path.join(root, "module");
 
@@ -26,8 +18,6 @@ function walk(dir, rel) {
   const out = [];
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     if (e.name.startsWith(".") || e.name.startsWith("_")) continue;
-    // Production notes stay out of the shipped module: the thermal variant
-    // directories carry a README for whoever rebuilds the tables.
     if (rel === "thermal" && e.name === "README.txt") continue;
     if (rel && rel.startsWith("thermal/") && e.name === "README.txt") continue;
     const p = path.join(dir, e.name);
@@ -38,9 +28,7 @@ function walk(dir, rel) {
   return out;
 }
 
-// The preset table is the single source of truth for every number the module
-// writes.  A malformed row would end up in sysfs on a user's device, so the
-// build refuses to ship rather than packaging data nobody has read.
+// Validate presets.txt before packaging.
 {
   const KEYS = ["powersave", "balanced", "performance", "extreme"];
   const raw = fs.readFileSync(path.join(modDir, "presets.txt"), "utf8");
@@ -65,12 +53,7 @@ function walk(dir, rel) {
 
 const files = walk(modDir, "");
 
-// Regression lint.  A doubled dollar in a shell source is load-bearing
-// ($$ is the pid), and more than one editor pipeline has silently folded it
-// into a single dollar while saving -- which turns /proc/$$/cgroup into
-// /proc/$/cgroup, a path that does not exist, reads empty, and switches a
-// guard branch off without any visible symptom.  That exact corruption
-// shipped twice.  Fail the build instead of trusting the editor.
+// Guard against collapsed "$$" in shell scripts (e.g. /proc/$/ or VAR=$).
 {
   const SHELL = /\.sh$/;
   const bad = [];
@@ -78,30 +61,17 @@ const files = walk(modDir, "");
     if (!SHELL.test(f.name)) continue;
     const text = f.data.toString("utf8");
     text.split(/\r?\n/).forEach((line, i) => {
-      // /proc/$/... is never valid: the pid expansion needs either a literal
-      // $$ or a named variable.  Same for "$/".
-      if (/\/proc\/\$\//.test(line)) bad.push(f.name + ":" + (i + 1) + ": " + line.trim());
+      if (/\/proc\/\$\//.test(line) || /^\s*[A-Za-z_][A-Za-z0-9_]*=\$($|\s)/.test(line)) {
+        bad.push(f.name + ":" + (i + 1) + ": " + line.trim());
+      }
     });
   }
   if (bad.length) {
-    console.error("FATAL: a doubled dollar was folded to a single dollar (\$\$ -> \$) in:");
+    console.error("FATAL: suspected collapsed $$ in:");
     for (const b of bad) console.error("  " + b);
     process.exit(1);
   }
 }
-
-// Single-source lint.  The zone family has to come from PM_SILICON_ZONES and
-// the thresholds from PM_TRIP, or the copies drift: the silicon tripwire was
-// hardcoded in two places and covered 36 of the 57 zones the module disables,
-// leaving 22 sensors (ddr, camera, video, the DSP clusters) with their
-// governor switched off and nothing reading them.  A new hardcoded zone list
-// in a runtime script is the same bug waiting to happen.
-// Note on scope: a "no hardcoded zone family" lint was written here and
-// removed.  Three attempts in a row misread ordinary numeric lines -- CPU
-// index loops, u16 padding, bitfield rows -- and a check that cries wolf is
-// worse than no check.  The gap it was meant to catch is closed structurally
-// instead: the family lives in lib/common.sh and every consumer reads it from
-// there, including status.sh's cluster maxima.
 
 const table = (() => {
   const t = new Int32Array(256);
@@ -154,7 +124,7 @@ for (const f of files) {
   central.push(ch, nb);
 
   offset += lh.length + nb.length + comp.length;
-}
+};
 
 const cd = Buffer.concat(central);
 const end = Buffer.alloc(22);
@@ -168,10 +138,5 @@ fs.mkdirSync(path.join(root, "release"), { recursive: true });
 const blob = Buffer.concat([...chunks, cd, end]);
 const out = path.join(root, "release", "PianoMax-" + ver + ".zip");
 fs.writeFileSync(out, blob);
-// Local convenience copy with a version-free name.  No link on GitHub uses
-// it: update.json and the README badge both point at the versioned asset,
-// because /releases/latest/download/PianoMax.zip only resolves while the
-// *latest* release happens to carry an asset with that exact name -- the
-// beta.5 release does not, so that URL 404s.
 fs.writeFileSync(path.join(root, "release", "PianoMax.zip"), blob);
 console.log("built " + path.relative(root, out) + " (" + fs.statSync(out).size + " bytes, " + files.length + " entries)");

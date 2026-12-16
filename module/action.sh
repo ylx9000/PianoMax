@@ -1,18 +1,12 @@
 #!/system/bin/sh
-# PianoMax - the button on the module card
+# PianoMax - module card action button
 # Copyright (C) 2026 ylx9000
 # Licensed under the PolyForm Noncommercial License 1.0.0.
-#
-# KernelSU shows whatever this prints after the user taps the action button.
-# Wide CJK glyphs cannot be aligned with an ASCII border, so the card is open
-# on the right rather than drawn as a box.
 
 . "$(dirname "$0")/lib/common.sh"
-PM_COMP=ui   # log v2: RFC5424 APP-NAME equivalent, one per entry script
+PM_COMP=ui
 . "$(dirname "$0")/lib/apply.sh"
 
-# The card button writes every node apply.sh knows; on a foreign device
-# that is exactly what must not happen.
 if [ "$(getprop ro.product.device)" != "piano" ]; then
     echo "PianoMax: unsupported device $(getprop ro.product.device)"
     exit 1
@@ -33,9 +27,7 @@ card() {
     t1=$(pm_cat /sys/class/thermal/thermal_zone13/temp); pm_num "$t1" || t1=0
     t2=$(pm_cat /sys/class/thermal/thermal_zone23/temp); pm_num "$t2" || t2=0
     t3=$(pm_cat /sys/class/power_supply/battery/temp);   pm_num "$t3" || t3=0
-    # Spoofed clusters report "-" rather than the emulated 25°, matching the
-    # contract status.sh uses.  Battery reads true on every tier: it is in the
-    # protected family.
+    # Report "-" when clusters are spoofed instead of printing the 25 C placeholder.
     SPOOFED=$(cat "$PM_DIR/.spoof" 2>/dev/null)
     case "$SPOOFED" in
         on|max|normal) CV="-"; GV="-" ;;
@@ -49,15 +41,10 @@ card() {
     echo " ----------------------------------------"
 }
 
-# Same gate as profile.sh: the values these scripts write are piano's
-# cpufreq ladder, and a foreign device would take them literally -- the
-# install-time check cannot cover a manual su call from another machine.
-[ "$(getprop ro.product.device)" = "piano" ] || { echo "unsupported device: $(getprop ro.product.device)"; exit 1; }
-
 if [ -f "$PM_OFF" ]; then
     rm -f "$PM_OFF"
     n=$(pm_apply_all)
-    pm_guard_start >/dev/null 2>&1
+    PM_GUARD_APPLIED=1 pm_guard_start >/dev/null 2>&1
     card "已开启" "全部参数已应用到设备"
 else
     touch "$PM_OFF"

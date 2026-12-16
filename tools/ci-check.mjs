@@ -1,18 +1,11 @@
 #!/usr/bin/env node
-// Repository checks: shell syntax, line endings, packaging consistency.
+// Repository checks: shell syntax, LF line endings, and zip integrity.
 //
-// The same script runs on local Windows and on the GitHub Actions Ubuntu
-// runner, so every CI failure reproduces locally.
-//
-// 用法：
-//   node tools/ci-check.mjs          # 三项全跑
-//   node tools/ci-check.mjs --sh     # 只查 shell 语法
-//   node tools/ci-check.mjs --lf     # 只查换行
-//   node tools/ci-check.mjs --build  # 只打包并核对产物
-//
-// 依赖：git（取文件清单）、sh（语法检查）、node。
-// 打包核对不依赖 unzip 命令：zip 的 CRC 与长度由本脚本自己解出来验，
-// 比 unzip -t 多查一项「条目名有没有反斜杠」。
+// Usage:
+//   node tools/ci-check.mjs          # run all checks
+//   node tools/ci-check.mjs --sh     # shell syntax only
+//   node tools/ci-check.mjs --lf     # LF line endings only
+//   node tools/ci-check.mjs --build  # package and verify zip only
 
 import { readFileSync, readdirSync, existsSync, statSync } from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -35,9 +28,7 @@ function git(listArgs) {
 }
 const tracked = () => git(["ls-files", "-z"]).split("\0").filter(Boolean);
 
-// ---- 1. shell 语法 ------------------------------------------------
-// 模块脚本在设备上跑的是 mksh/toybox，这里用 POSIX sh 做语法检查。
-// 两者语法重叠度足够高，而 POSIX sh 更严；能过它就不会在设备上崩在解析阶段。
+// ---- 1. shell syntax ----
 function findSh() {
   const cands = [];
   if (process.env.SH) cands.push(process.env.SH);
@@ -71,9 +62,7 @@ function checkShell() {
   if (n === scripts.length) ok(n + " 个脚本全部通过 sh -n（" + sh + "）");
 }
 
-// ---- 2. 换行 ------------------------------------------------------
-// 脚本一旦带 CRLF，落到 Android 上 sh 会在每行末尾多一个 \r，
-// 表现为 not found 且行号对不上，是最难现场排查的一类故障。
+// ---- 2. line endings ----
 const TEXT = /\.(sh|prop|txt|json|md|html|mjs|js|yml|yaml|cfg)$/;
 function checkLf() {
   console.log("== 2. 换行（全仓 LF）==");
@@ -93,8 +82,8 @@ function checkLf() {
   if (n + missing === files.length && missing === 0) ok(n + " 个文本文件全部是 LF");
 }
 
-// ---- 3. 打包 ------------------------------------------------------
-// 复刻 build.mjs 的 skip 规则：新增跳过规则时两处一起改，否则这里会误报。
+// ---- 3. build & archive verification ----
+// Keep skip rules aligned with build.mjs.
 function walk(dir, rel, out) {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     if (e.name.startsWith(".") || e.name.startsWith("_")) continue;
@@ -123,7 +112,6 @@ function crc32(b) {
   return (c ^ -1) >>> 0;
 }
 
-// 解出中央目录并逐条目验 CRC，等价于 unzip -t 但能拿到条目名做额外检查。
 function inspectZip(b) {
   let eocd = -1;
   for (let i = b.length - 22; i >= 0; i--) { if (b.readUInt32LE(i) === 0x06054b50) { eocd = i; break; } }
@@ -187,9 +175,6 @@ function checkBuild() {
 
   console.log("  产物 " + path.relative(root, zipPath) + "  " + statSync(zipPath).size + " 字节  sha256=" + sha256(blob));
 
-  // 再交给系统 unzip 过一遍。上面的 CRC 校验已经证明了压缩数据完好，
-  // 但「别的解压器能不能读」是另一件事，CI 里也有独立的一步做这个。
-  // Windows 上通常没有 unzip，只有 Git for Windows 自带一份，找不到就跳过。
   const unz = findUnzip();
   if (!unz) { console.log("  SKIP 本机没有 unzip，跳过 unzip -t（CI 上会跑）"); return; }
   try {

@@ -32,7 +32,7 @@
 
 <div align="center">
 
-[![Download](https://img.shields.io/badge/Download-PianoMax--v1.0.0--beta.6.zip-2ea44f?style=for-the-badge&logo=github)](https://github.com/ylx9000/PianoMax/releases/download/v1.0.0-beta.6/PianoMax-v1.0.0-beta.6.zip)
+[![Download](https://img.shields.io/badge/Download-PianoMax--v1.0.0--beta.7.zip-2ea44f?style=for-the-badge&logo=github)](https://github.com/ylx9000/PianoMax/releases/download/v1.0.0-beta.7/PianoMax-v1.0.0-beta.7.zip)
 
 </div>
 
