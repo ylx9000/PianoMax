@@ -6,11 +6,13 @@
 
 PianoMax is a frequency scaling module for KernelSU on the Xiaomi Pad 8 Pro (codename piano, model 25091RP04C, SoC SM8750P).
 
-Profiles adjust CPU, GPU and memory bus settings. Balanced is the default. Performance modes can replace a thermal table and disable selected kernel controls. Optional temperature overrides can hide heat from the system and apps. Keep them off.
+Each preset sets CPU / GPU caps and DDR / LLCC targets. A fresh install starts on Balanced with kernel thermal control. On the supported build, Performance and Extreme also replace `thermal-normal.conf` and disable the kernel governors for selected compute zones. The running `mi_thermald` service now reads a different table.
+
+Temperature spoofing has four tiers (Off / Lock only / Normal / Max) and defaults to Off. Even Lock only changes the thermal status reported to apps. Normal and Max also fix some sensor readings at 25 °C. The guard keeps separate CPU and GPU inputs, but other processes can still see the emulated values. See the README section on temperature spoofing.
 
 ## What that means
 
-Thermal protection depends on valid sensors, firmware and the running guard. Hardware protection and recovery cannot be guaranteed. This beta has only been tested on simulated devices.
+Stock thermal control lowers clock speeds as the chip heats up. With a different table or some kernel governors disabled, a workload that would normally throttle can keep running at high clocks.
 
 Three direct consequences:
 
@@ -18,11 +20,11 @@ Three direct consequences:
 2. **Power draw rises significantly.** Battery life shrinks, and a non-stock charger may not keep up, which shows up as repeated charge interruptions or stutter.
 3. **There is a hardware risk in extreme cases.** Long-term operation at high temperature and power accelerates battery ageing and can, in principle, permanently damage the SoC or its power delivery.
 
-The module ships with temperature tripwires (90-105 °C depending on the preset): when the hottest sensor crosses one, the daemon stages down and eventually restores every parameter and pauses. That is a **software** protection. It assumes the system is still healthy enough to run. If the system hangs, the kernel panics, or the daemon is killed, that protection does not apply.
+The module has two tripwires (90–105 °C for silicon and 50–75 °C for skin, depending on the preset). The guard steps down at either threshold and attempts to restore recorded values if the device overheats severely. This is **software protection**. A hang, kernel panic, dead guard or inaccurate sensor can prevent it from acting in time.
 
 ## What is not covered
 
-**Stability.** This is a beta, verified on one device and one system build (HyperOS 3 / OS3.0.309.0.WPYCNXM). Other system builds, other devices and other kernels may behave unexpectedly.
+**Stability.** Earlier measurements came from one Xiaomi Pad 8 Pro running HyperOS 3 (`OS3.0.309.0.WPYCNXM`). Tests for `beta.8` used simulated nodes and a mock WebUI bridge. This build has yet to be tested on the tablet. A matching firmware version alone cannot guarantee stability.
 
 **Data and system state.** The module changes system-level scheduler and memory parameters. A crash under these settings can lose unsaved data, and a power cut can leave the module's own state files out of step with the device.
 
@@ -42,7 +44,7 @@ The module ships with temperature tripwires (90-105 °C depending on the preset)
 3. **No system access at all:** flash the stock `init_boot` image in fastboot to remove KernelSU and all modules.
 4. **Recovery available:** delete `/data/adb/modules/pianomax`.
 
-Disabling or deleting the module can skip recovery. When possible turn it off in the WebUI first and verify the result. Keep recovery data in /data/adb/.pianomax.
+If Android still runs, switch the module off in the WebUI and check that it restored your settings. Disabling or deleting the module can skip restoration. If you see `restore_failed` in the log, keep the backups under `/data/adb/.pianomax/` and check which item failed before retrying.
 
 ## Liability
 

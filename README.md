@@ -20,11 +20,14 @@
 
 </div>
 
-- **四个档位**提供不同的 CPU、GPU 和总线目标，新装默认均衡，由系统管理温控。
-- **温度保护**检查实际读数，守护重启后保留降档与冷却状态。WebUI 区分目标上限、实际读数和操作失败。
+- **省电 / 均衡 / 性能 / 极限**四个档位。新装默认**均衡**，小核 `2.40 GHz`、大核 `2.84 GHz`、GPU `660 MHz`，软温控交还内核。
+- **芯片 / 机身独立双绊线**，任一侧越线即降档。两边都降下来并保持两分钟，才往回升一级。降档期间重启守护，接着上次的级数走。
+- **五页签原生 WebUI** 支持单独调节 CPU / GPU、内存与调度参数。写入后回读实际值，温度伪装另分四档，默认关闭。
 
 > [!WARNING]
-> 仅适用于小米平板 8 Pro（piano），Android 16 / HyperOS 3，KernelSU。本版仅通过模拟设备测试，刷入前请先读[风险说明](DISCLAIMER.md)，确认具备恢复能力。升级前先用旧版恢复参数并核对系统设置，安装后重启并检查 WebUI。
+> 仅支持小米平板 8 Pro（`piano` / SM8750P，Android 16 / HyperOS 3，KernelSU）。`beta.8` 跑过模拟节点与 WebUI 回归测试，尚未上机实测。刷入前请读[免责声明](DISCLAIMER.md)。
+>
+> **升级提示**　先在旧版 WebUI 里关掉总开关，确认还原后再覆盖刷入，重启后核对档位与软温控。从最早的 `v1.0.0-beta` 升级请先移除旧版再装本版。
 
 ## 下载与安装
 
@@ -63,7 +66,7 @@ KernelSU 管理器 → 模块 → 从本地安装 → 选择下载到的 zip（�
 
 ## 四个档位
 
-切档会重置档位目标。手动修改的 CPU 上限和绊线保存在本地，重新应用会读取这些值。系统可能进一步降低上限。
+每次切档一并换掉 CPU / GPU 上限、DDR / LLCC 频率、两条绊线与软温控设置。手调过的 CPU 上限与绊线在「重新应用」时保留，再切一次档位才写回表里的值。
 
 | 档位 | 小核 | 大核 | GPU 上限 | DDR | LLCC | 芯片绊线 | 机身绊线 | 软温控 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -72,16 +75,9 @@ KernelSU 管理器 → 模块 → 从本地安装 → 选择下载到的 zip（�
 | 性能 | 3072000 | 3513600 | 832 MHz | 4224000 | 1066000 | 105 °C | 62 °C | 模块接管 |
 | 极限 | 3532800 | 4320000 | 1100 MHz | 4761000 | 1211000 | 105 °C | 75 °C | 模块接管 |
 
-[beta.7 历史实测与技术说明（仅适用于旧版）](https://github.com/ylx9000/PianoMax/blob/v1.0.0-beta.7/README.md)
-
-### 保护与恢复
-
-- 性能和极限档在 OS3.0.309.0.WPYCNXM 上请求模块热表，其他固件退回系统温控。模块只管理 thermal-normal.conf，持久恢复数据位于 /data/adb/.pianomax。检测到服务重载也不能证明当前场景使用哪张表。
-- 温度越线后，守护依次尝试基准上限的 88% 和 78%，向下对齐到可用频点。严重越线、关键组失联、频点缺失或降档失败可直接触发恢复。每次恢复都需要连续 120 秒的有效冷却。保护期间拒绝切档和手动调参。
-- GPU 遵循系统冷却限制。瞬时频率随负载变化。温度伪装会影响系统或应用判断，建议保持关闭。可用温区取决于 ROM，内核伪装会把机身有效绊线收紧 3°C。
-- 关闭时恢复已记录的系统设置和本次开机保存的节点原值。恢复未完成时请查看日志并重试，卸载前先关闭并核对结果。旧版无法提供安装前的快照。避免与其他调度和温控模块混用。
-
-### 命令示例
+- **省电 / 均衡**默认交还内核。**性能 / 极限**仅在 `OS3.0.309.0.WPYCNXM` 上默认接管，其他系统版本照样可以切档，软温控仍交给系统。
+- GPU 一列为**上限值**。空载降至低频属正常按需调频行为，实际硬顶看系统页的 `max_gpuclk`。
+- 命令行以切到均衡档为例，另外三档把 `balanced` 换成 `powersave` / `performance` / `extreme`。最后一条会还原并关闭模块。
 
 ```sh
 su -c "sh /data/adb/modules/pianomax/profile.sh list"
@@ -90,17 +86,150 @@ su -c "sh /data/adb/modules/pianomax/tune.sh status"
 su -c "sh /data/adb/modules/pianomax/tune.sh restore"
 ```
 
-## 本地验证
+## 与其他模块同装（重要）
 
-使用 Node.js 24、Python 3、Git 和 unzip。WebUI 测试还需要 Playwright 和 Chromium。发布完成后，获取对应标签并登录 GitHub CLI，再运行 release-check。
+**建议将 PianoMax 作为唯一的性能模块使用。** 两个模块都写同一个节点，WebUI 刚回读到的值，下一秒就可能被另一个守护改掉。关闭时也只能还原到 PianoMax 第一次写这个节点之前的值。
+
+| 冲突模块类型 | 典型改动 | 冲突表现 |
+| --- | --- | --- |
+| 性能守护类（各类「游戏加速」「性能模式」模块） | 改写 `scaling_max_freq` 或 `cpu_limits` | 一边抬升一边压低，两簇上限来回跳 |
+| 温控屏蔽类 | 将电池 / 充电 / BCL 温区设为 `disabled` | 这些温区不在 PianoMax 的接管范围内，关掉本模块也不会替它们还原 |
+| `mi_thermald` 灭杀类 | 终止 `mi_thermald` 或以空脚本替换 | 模块无法确认热表重载，守护会尝试重启服务并还原参数 |
+| GPU 锁频类 | 写 `max_pwrlevel` 或冷却设备 | 设定档位、实际硬顶与瞬时频率对不上 |
+| 调度器调参类（sched / walt / uclamp） | 写入同名节点 | 双方 WebUI 都可能显示上一次写入的旧值 |
+| 内存参数类（min_free_kbytes / LRU 调优） | 写入同一批 `/proc` 节点 | 最终值取决于模块启动顺序 |
+
+确需共存时，请先在对方模块中关闭频率 / 温控部分，仅保留不重叠的功能。
+
+## 常见问题
+
+- **续航影响多大？** 本版还没有同机同负载的对照数据。建议先用均衡档，按需升档。
+- **性能档选上了，为什么软温控还是「交还内核」？** 先看系统版本。热表跟着固件走，`ro.build.version.incremental` 对不上时不换表。手动打开接管会返回 `err:unsupported_rom`。
+- **为什么 GPU 显示 389 MHz？** 先分清当前频率与上限。均衡档空载跑在 389 MHz，上限仍可能是 660 MHz。判断有没有被热限压住，还要看 `thermal_pwrlevel` 与 `max_gpuclk`。
+- **已经低于绊线，怎么还不能切档？** 以均衡档为例，芯片从 100 °C 降到 99 °C 还不够。普通降档后要降到 92 °C 及以下，机身同时降到 50 °C 及以下，连续保持两分钟才回升一级。中途再热起来，从头计时。
+- **关掉总开关提示 `err:restore_failed` 怎么办？** 在日志里找 `restore_failed`，核对失败的节点或热表，再重试还原。先别删 `/data/adb/.pianomax/`，原热表和刷新率等设置还在里面。
+
+## 已知限制
+
+- `beta.8` 不再清除 GPU 的热锁存。系统压低的 CPU / GPU 上限可以低于档位值，极限档同样如此。
+- 芯片、机身两条绊线都靠守护进程读温度。系统卡死或守护停跑期间，这两条绊线都不起作用。
+- 8 GB 内存运行重度内存测试仍可能触发内核 OOM。后台进程会优先被系统回收。本模块不修改桌面与 SystemUI 的 `oom_score_adj`，桌面是否被回收由系统默认机制决定。
+- 满频功耗显著上升，建议使用原装充电器。
+
+---
+
+<details>
+<summary>展开技术原理与实测细节（参数规格、上限维持、热表替换、温度伪装、GPU 锁存与模块结构）</summary>
+
+### 参数
+
+| 单元 | 值 | 说明 |
+| --- | --- | --- |
+| CPU 小核 | 3532800 kHz | policy0，6 核，16 档 |
+| CPU 大核 | 4320000 kHz | policy6，2 核，16 档 |
+| GPU | 1100 MHz | 还受 `thermal_pwrlevel` 限制 |
+| DDR | 4761000 kHz | memlat 投票 |
+| LLCC | 1211000 kHz | memlat 与 bwmon 投票 |
+
+### 上限是怎么维持的
+
+1. **切档。** `profile.sh` 读 `presets.txt`，把两簇频率对齐到内核给出的频点，写入 `.target`。总开关关闭时只存参数。
+2. **应用。** `lib/apply.sh` 写两簇的 `scaling_max_freq` 与 GPU 的 `max_pwrlevel`。本版取消了旧版的 `cpu_limits` 回顶与 GPU 解锁存。
+3. **守护。** `guard.sh` 约每秒读一次两簇上限。以均衡档大核 `2841600` 为例，读到 `3513600` 就往下写，读到 `2400000` 则保留。这里比的是 `scaling_max_freq`，空载时的 `scaling_cur_freq` 不参与判断。
+4. **还原。** 本次开机写过的节点原值记在 `/dev/.pianomax-values/`。刷新率等 `settings` 项与热表另存到 `/data/adb/.pianomax/`，还原成功后清掉对应记录。
+
+### 热表替换
+
+`mi_thermald` 读取哪张表还取决于场景。旧版实测切入游戏场景时读的是 `thermal-cgame.conf`，切回默认场景才读 `thermal-normal.conf`。本版只占后者一个文件位。
+
+| 项 | 值 |
+| --- | --- |
+| 固件 | `OS3.0.309.0.WPYCNXM`（兼容去掉 `OS` 前缀的读数） |
+| 模块内 | `thermal/{balanced,performance,extreme}/thermal-normal.conf` |
+| 部署位置 | `/data/vendor/thermal/config/thermal-normal.conf` |
+| 备份位置 | `/data/adb/.pianomax/thermal/` |
+| 重载 | `setprop ctl.restart mi_thermald` |
+
+- **为什么还有均衡表？** 均衡档默认不换表。适配固件上手动打开软温控接管才用到它，省电档不提供这项操作。
+- **怎么确认重载？** 写入后逐字节比对文件，轮询 `decrypt.txt` 的修改时间与大小，另查 `init.svc.mi_thermald` 是否为 `running`。这能看出守护有没有重载，单凭这一项还看不出当前场景用的是哪张表。
+- **原位置没文件怎么办？** 首次换表时记 `absent`，还原时移除模块自己的表。原位置有其他表则事先备份，核对 SHA-256 后还原。中途被别处换过的文件保留。
+
+### 温度策略
+
+| 组 | 传感器 | 绊线（按档位） |
+| --- | --- | --- |
+| 芯片 | CPU 各簇、GPU、可识别的 PMIC 结温 | 90 / 100 / 105 / 105 °C |
+| 机身 | 温区 `57 58 59 60 63 64 65 66 67 68` 中的有效读数 | 50 / 55 / 62 / 75 °C |
+
+- **降档。** 任一组触线，两簇上限先取各自基准的 88%，向下对齐到可用频点。过了 15 秒仍越线，再取基准的 78%。第二级仍越线就尝试整体还原。
+- **直接还原。** 任一组高出绊线 3 °C 及以上、CPU / GPU / 机身缺一组有效输入，或降档写入、回读失败，都可以跳过前两级。
+- **回升。** 降档后芯片 / 机身分别要比绊线低至少 8 / 5 °C，连续保持 120 秒升一级。整体还原后要求低至少 15 / 8 °C，连续保持 120 秒才重新应用。读数失效或采样中断超过 3 秒，冷却重新计时。
+
+### 温度伪装（默认关闭 · 四档）
+
+| 档位 | 框架层 | 内核层 |
+| --- | --- | --- |
+| 关闭 | 解除本模块的框架锁 | 清除本模块写过的伪装 |
+| 仅框架锁 | `cmd thermalservice override-status 0` | 不写 `emul_temp` |
+| 普通 | 同上 | 可伪装的 CPU / GPU 温区写 25 °C |
+| 极致 | 同上 | 扩大到其余允许伪装的计算温区 |
+
+- **为什么不再写死 28 / 48 个？** 每次按温区 `type` 筛选，机身温区与留给 CPU / GPU 采样的温区跳过。电池、充电、BCL、PMIC 与无法识别的类型均不列入伪装范围。实际数量随固件而变。
+- **副作用。** 框架锁会影响应用读到的热状态。普通 / 极致还会影响读取 `thermal_zone*/temp` 的进程，两档都将机身绊线收紧 3 °C。交还内核时清掉这两档设置。建议保持关闭，详见[免责声明](DISCLAIMER.md)。
+
+### GPU 锁存机制（旧版实测）
+
+```text
+/sys/class/thermal/cooling_device37  type=gpu  cur_state=4   # 本机 37；36 是 panel0-backlight。编号跨内核不稳定，务必按 type 查找
+  → thermal_pwrlevel=4
+  → max_gpuclk=832000000
+```
+
+上面是[旧版实测](https://github.com/ylx9000/PianoMax/blob/v1.0.0-beta.7/README.md)时的一组读数。`cooling_device` 编号跨内核会变，须按 `type=gpu` 找。此时即便选的是极限档，实际硬顶也只有 832 MHz。本版保留系统写下的 `cur_state`。
+
+### WebUI 控制面与开发布局
+
+- `control.sh snapshot` 取回状态，`control.sh set` 逐项校验并回读。平时走轻量轮询，首次打开和写入后才拉全量快照。输入框没改值就点到别处，不会下发 `set`。
+- 本地使用 Node.js 24、Python 3、Git 与 `unzip`。WebUI 回归测试另需 Playwright / Chromium，发布后核对线上包需先登录 GitHub CLI 并取回对应 tag。
 
 ```sh
-node tools/ci-check.mjs
-python3 tests/runtime.py
-node tests/web.cjs
-node tools/release-gate.mjs v1.0.0-beta.8
-node tools/release-check.mjs
+bash build.sh                              # 打包到 release/PianoMax-<version>.zip
+node tools/ci-check.mjs                    # sh -n、LF、打包清单与 zip 自检
+python3 tests/runtime.py                   # 模拟设备节点
+node tests/web.cjs                         # WebUI 回归测试
+node tools/release-gate.mjs v1.0.0-beta.8  # 发版前核对版本号与下载地址
+node tools/release-check.mjs               # 发布后比对本地包 / tag / 线上资产
 ```
+
+```text
+module/
+  module.prop
+  banner.png          模块卡片的横幅图
+  post-fs-data.sh     清理上次开机的状态缓存
+  service.sh          开机后应用一次
+  boot-completed.sh   守护进程自愈
+  tune.sh             apply / restore / status 入口
+  restore.sh          逐项还原记录的原值
+  guard.sh            守护进程
+  status.sh           一次取回全部状态
+  piano_diag.sh       一键体检（只读，八节诊断）
+  action.sh           模块卡片的按钮
+  uninstall.sh
+  customize.sh
+  lib/common.sh       路径、日志、写入计数
+  lib/safety.sh       写锁、温区分类、降档与回升判定
+  lib/apply.sh        全部调参写入（tune 与 guard 共用一份）
+  lib/thermal.sh      热表备份、替换与重载
+  lib/export.sh       状态导出
+  profile.sh          预设切换
+  presets.txt         四个预设的唯一真值表
+  thermal/            各预设的热表（balanced / performance / extreme）
+  webroot/
+    index.html
+    control.sh        WebUI 的唯一控制面
+```
+
+</details>
 
 ## 许可
 

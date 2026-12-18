@@ -4,13 +4,28 @@
 
 ## v1.0.0-beta.8 - 2026-12-18
 
-- 新安装默认均衡，省电与均衡档使用系统温控。性能和极限档仅在识别到 OS3.0.309.0.WPYCNXM 时请求模块热表。取消启动阶段 GPU 热限清除，尊重系统施加的更低上限。
-- 保护期间拒绝普通调参和切档，守护重启后保留冷却状态。严重过温、关键温度输入失效或无法降档时尝试恢复，连续有效冷却 120 秒后才允许恢复性能。
-- 仅替换 thermal-normal.conf，校验活动文件备份和重载结果。恢复失败保留重试依据。取消主动清缓存和强制内存整理。
-- WebUI 修复未编辑也提交、温度小数被改成上限、GPU 单位、空闲误判热限、守护离线提示和总开关状态错位。
-- 发布包按清单构建并包含许可证。CI 增加模拟设备回归测试。
+递增 `versionCode` 至 9，新装默认档位由极限改为均衡。由旧版升级请先关闭总开关并核对还原结果，详见[升级说明](release/RELEASE-NOTES-beta.8.md#升级说明)。
 
-测试范围与升级步骤见 [beta.8 发布说明](release/RELEASE-NOTES-beta.8.md)。
+### 新增
+
+- **`lib/safety.sh`** 集中处理写锁、档位参数校验、温区分类、降档与回升判定，`guard.sh` / `tune.sh` / `profile.sh` 与 `webroot/control.sh` 共用
+- **`tests/runtime.py` & `tests/web.cjs`** 增加模拟设备与 WebUI 回归测试，前者随 CI 与发布流程运行，后者在本地通过 Playwright 调用 Chromium
+
+### 修复
+
+- **`guard.sh`** 降档时先写 `.stage` / `.level` 再改两簇上限，重启后读回降档级数。修复无效采样、间隔过长及再次越线仍累计冷却时长的问题
+- **`profile.sh` & `tune.sh` & `webroot/control.sh`** 切档、开关、手动写入与守护共用 `.writer`，保护期间拒绝切档与手调，关闭再开启保留 `.tripped`
+- **`lib/thermal.sh`** 换表前备份并校验原位置的 `thermal-normal.conf`，原文件缺失时单独标记。还原不再清理同目录下的其他场景表，重载未确认时保留备份
+- **`restore.sh`** 按首次写入前记录的值逐项还原。`settings` 中原先不存在的键改用 `settings delete`，还原失败保留 `.restore_pending` 与对应原值
+- **`boot-completed.sh` & `service.sh`** 看门狗同时核对守护进程与 `.heartbeat`，避免进程还在、主循环已停时误判为正常
+- **`webroot/index.html`** 修复输入框失焦重复下发、绊线小数被写成上限、GPU 频率单位换算、空载误报热限及过温还原期间总开关显示错误
+
+### 变更
+
+- **`presets.txt` & `lib/apply.sh`** 均衡档的 `zones` 由 `module` 改为 `kernel`，性能 / 极限档仅在 `OS3.0.309.0.WPYCNXM` 上默认换表。取消一次性写入 `drop_caches` / `compact_memory`
+- **`post-fs-data.sh` & `guard.sh`** 移除开机 GPU 写入与运行时解除 GPU 锁存的操作，CPU 上限低于目标时不再每秒回顶
+- **`lib/safety.sh` & `lib/apply.sh`** 按温区 `type` 筛选可接管的计算温区，内核层温度伪装保留 CPU / GPU 实温输入。降档上限按基准值的 88% / 78% 向下取频点
+- **`build.mjs` & `tools/ci-check.mjs`** 按 `tools/package-files.json` 收录 28 个文件（含 `LICENSE`），逐项核对路径、权限与文件内容
 
 ## v1.0.0-beta.7 - 2026-12-16
 

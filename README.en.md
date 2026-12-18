@@ -20,11 +20,14 @@
 
 </div>
 
-- **Four profiles** with separate CPU, GPU and bus targets. Fresh installs start on Balanced under system thermal control.
-- **Temperature supervision** checks live readings and records protection state across restarts. The WebUI distinguishes targets, observed limits and failures.
+- **Four presets** cover Power save / Balanced / Performance / Extreme. Fresh installs start on **Balanced**, with CPU caps of `2.40 GHz` and `2.84 GHz`, a `660 MHz` GPU cap and kernel thermal control.
+- **Independent silicon and skin tripwires** step the CPU caps down when either threshold is reached. Both readings must stay cool for two minutes to climb one step. The guard remembers its step across restarts.
+- **Five-tab WebUI** with per-setting adjustments, live read-back and four separate temperature spoofing tiers (off by default).
 
 > [!WARNING]
-> For Xiaomi Pad 8 Pro (piano), Android 16 / HyperOS 3 with KernelSU. This beta has been tested with simulated devices only. Read [the risks](DISCLAIMER.en.md) first. Before upgrading from older builds, restore settings in the old version and verify your system settings. After flashing, reboot and check the WebUI. Keep a recovery path available.
+> Only the Xiaomi Pad 8 Pro (`piano` / SM8750P, Android 16 / HyperOS 3, KernelSU) is supported. Tests for `beta.8` used simulated nodes and a mock WebUI bridge. This build still needs testing on the tablet. Read the [disclaimer](DISCLAIMER.en.md) before flashing.
+>
+> **Upgrading?** Turn off the master switch in the old WebUI and check that the settings were restored before flashing over it. Reboot and check the preset and thermal mode. If coming from the original `v1.0.0-beta`, remove that build in KernelSU Manager first.
 
 ## Download & Install
 
@@ -63,7 +66,7 @@ Open from the KernelSU module card. Five tabs (**performance, thermal, memory, s
 
 ## The Four Presets
 
-Switching profiles replaces stored targets. Effective limits can be lower under system control.
+Switching presets replaces the CPU / GPU caps, DDR / LLCC targets, both tripwires and the thermal mode. Re-applying keeps your manual CPU caps and tripwires. Switching presets loads the table values again.
 
 | Preset | LITTLE | Prime | GPU cap | DDR | LLCC | Silicon trip | Skin trip | Soft thermal |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -72,16 +75,9 @@ Switching profiles replaces stored targets. Effective limits can be lower under 
 | 性能 (performance) | 3072000 | 3513600 | 832 MHz | 4224000 | 1066000 | 105 °C | 62 °C | module |
 | 极限 (extreme) | 3532800 | 4320000 | 1100 MHz | 4761000 | 1211000 | 105 °C | 75 °C | module |
 
-[Historical measurements and design notes for beta.7](https://github.com/ylx9000/PianoMax/blob/v1.0.0-beta.7/README.en.md)
-
-### Protection and restore
-
-- Performance and Extreme request a custom thermal table only on OS3.0.309.0.WPYCNXM. Other firmware uses system control. The module only manages thermal-normal.conf and keeps recovery data in /data/adb/.pianomax. A reload signal cannot prove which scene is active.
-- On threshold crossing the guard requests lower CPU ceilings, first 88% and then 78% of the target, rounded down. A severe excursion, missing critical readings, unavailable frequency steps or failed limits can trigger immediate rollback. Each recovery requires 120 seconds of continuous valid cooling. Writes are blocked during protection.
-- GPU cooling limits are respected. Real clocks vary with workload. The optional temperature override can distort readings. Keep it off. Eligible sensors depend on the ROM. Emulation reduces the effective skin threshold by 3 °C.
-- Restore reapplies saved settings and kernel values recorded during this boot. An incomplete restore needs a retry. Avoid other tuning modules. Before uninstalling, turn PianoMax off and verify system settings. Old versions cannot supply a snapshot of the original values.
-
-### Example commands
+- **Power save / Balanced** default to kernel thermal control. **Performance / Extreme** use the module tables by default only on `OS3.0.309.0.WPYCNXM`. Other builds keep system thermal control when you switch presets.
+- The GPU column is a **cap**. Idle clocks drop on demand. Check `max_gpuclk` on the System tab for the effective ceiling.
+- The example below selects Balanced. Substitute `powersave`, `performance` or `extreme` for the other presets. The last command restores saved values and switches the module off.
 
 ```sh
 su -c "sh /data/adb/modules/pianomax/profile.sh list"
@@ -90,17 +86,150 @@ su -c "sh /data/adb/modules/pianomax/tune.sh status"
 su -c "sh /data/adb/modules/pianomax/tune.sh restore"
 ```
 
-## Local validation
+## Living with Other Modules (Important)
 
-Use Node.js 24, Python 3, Git and unzip. The WebUI test also needs Playwright and Chromium. Run release-check only after publication, with the release tag fetched and GitHub CLI authenticated.
+**Use PianoMax as your only performance module.** Another daemon can overwrite a node immediately after the WebUI reads it back. On restore, PianoMax can only put back the value it saw before its own first write.
+
+| Conflicting module type | Typical change | Symptom |
+| --- | --- | --- |
+| Performance daemons and game boosters | Write `scaling_max_freq` or `cpu_limits` | The two daemons keep moving the ceiling in opposite directions |
+| Thermal masking scripts | Disable battery / charger / BCL zones | PianoMax leaves these zones alone and cannot undo another script’s changes |
+| `mi_thermald` killers | Kill or replace the service | Reload verification fails and the guard attempts to restart the service and restore settings |
+| GPU clock lockers | Write `max_pwrlevel` or cooling devices | The preset, effective cap and current clock can all disagree |
+| Scheduler modules (sched / walt / uclamp) | Write the same nodes | Both UIs can show stale values |
+| Memory tuning (min_free_kbytes / LRU) | Write the same `/proc` nodes | The result depends on boot order |
+
+If coexistence is unavoidable, disable the frequency and thermal portions of the other module first.
+
+## FAQ
+
+- **Battery life?** There are no comparable on-device runs for this build yet. Start with Balanced and step up as needed.
+- **Why is thermal control still with the kernel on Performance?** Check `ro.build.version.incremental`. On an unrecognised build the module skips the table swap. A manual takeover returns `err:unsupported_rom`.
+- **Why does the GPU show 389 MHz?** On Balanced the GPU can idle at 389 MHz with a 660 MHz cap. Check `thermal_pwrlevel` and `max_gpuclk` for thermal limits.
+- **Why can’t I switch presets after the temperature drops below the tripwire?** On Balanced, dropping from 100 °C to 99 °C is only the start. After a normal step down, silicon must stay at or below 92 °C and skin at or below 50 °C for two minutes to climb one step. If either rises above that, the timer starts over.
+- **What if switching off returns `err:restore_failed`?** Look for `restore_failed` in the log, check the affected node or thermal table and retry. Keep `/data/adb/.pianomax/` intact for the original table and saved settings.
+
+## Known Limitations
+
+- `beta.8` leaves the GPU thermal latch alone. System limits can bring either CPU or GPU caps below the preset, even on Extreme.
+- Both tripwires rely on the guard reading sensors. Neither works while the system hangs or the guard is down.
+- Heavy memory stress can still trigger kernel OOM on the 8 GB model. Background processes are reclaimed first. This module does not rewrite the launcher's or SystemUI's `oom_score_adj`, so the system's own adj calculation decides whether the launcher survives.
+- Full-speed power draw is significantly higher; use the original charger.
+
+---
+
+<details>
+<summary>Technical Architecture & Measurements (Specs, CPU Caps, Thermal Table Swap, Spoofing, GPU Latch, Layout)</summary>
+
+### Specification
+
+| Unit | Value | Note |
+| --- | --- | --- |
+| CPU LITTLE | 3532800 kHz | policy0, 6 cores, 16 OPPs |
+| CPU prime | 4320000 kHz | policy6, 2 cores, 16 OPPs |
+| GPU | 1100 MHz | subject to `thermal_pwrlevel` |
+| DDR | 4761000 kHz | memlat votes |
+| LLCC | 1211000 kHz | memlat and bwmon votes |
+
+### How the Guard Maintains CPU Caps
+
+1. **Preset switch.** `profile.sh` reads `presets.txt`, snaps each cluster to the nearest available frequency and saves both to `.target`. With the master switch off it only saves the settings.
+2. **Apply.** `lib/apply.sh` writes `scaling_max_freq` on both clusters and `max_pwrlevel` on the GPU. This build drops the old `cpu_limits` writes and GPU unlatching.
+3. **Guard.** `guard.sh` checks both ceilings roughly once a second. With Balanced targeting `2841600` on the prime cluster, the guard lowers `3513600` and leaves `2400000` alone. It checks `scaling_max_freq`. Idle `scaling_cur_freq` readings play no part.
+4. **Restore.** Original node values for this boot live in `/dev/.pianomax-values/`. Persistent `settings` keys and the thermal table go under `/data/adb/.pianomax/`. Successful restores clear the corresponding records.
+
+### Thermal Table Swap
+
+The active scenario determines which table `mi_thermald` reads. Previous on-device tests saw `thermal-cgame.conf` loaded for games and `thermal-normal.conf` on return to the default scenario. PianoMax replaces only the latter.
+
+| Item | Value |
+| --- | --- |
+| Build | `OS3.0.309.0.WPYCNXM` (also recognised without the `OS` prefix) |
+| Module source | `thermal/{balanced,performance,extreme}/thermal-normal.conf` |
+| Destination | `/data/vendor/thermal/config/thermal-normal.conf` |
+| Backup | `/data/adb/.pianomax/thermal/` |
+| Reload | `setprop ctl.restart mi_thermald` |
+
+- **Why ship a Balanced table?** On the supported build you can opt into module control on Balanced. Power save has no such option.
+- **How is a reload checked?** The module compares the installed file byte for byte, polls the timestamp and size of `decrypt.txt` and checks that `init.svc.mi_thermald` reports `running`. A reload alone cannot tell you which scenario is active.
+- **What if the destination was empty?** The first swap records `absent` and restore removes the module’s own table. An existing third-party file is backed up and checked against SHA-256 before restore. If another writer replaces the table in the meantime, that replacement stays in place.
+
+### Temperature Policy
+
+| Group | Sensors | Tripwire by preset |
+| --- | --- | --- |
+| Silicon | CPU clusters, GPU, recognised PMIC junction sensors | 90 / 100 / 105 / 105 °C |
+| Skin | Valid readings from zones `57 58 59 60 63 64 65 66 67 68` | 50 / 55 / 62 / 75 °C |
+
+- **Step down.** At either tripwire each cluster drops to 88% of its base cap, rounded down to an available frequency. After 15 seconds above the threshold the next step is 78% of the base. A further hot sample at step two triggers a restore attempt.
+- **Immediate restore.** Overshooting either tripwire by at least 3 °C, losing valid CPU, GPU or skin input, or failing to write or verify a lower cap can skip both steps.
+- **Recovery.** Silicon and skin must stay at least 8 / 5 °C below their respective tripwires for 120 seconds to climb one step. After a full restore, re-applying requires margins of 15 / 8 °C for 120 seconds. Invalid samples or a gap longer than 3 seconds reset the timer.
+
+### Temperature Spoof (Default Off · Four Tiers)
+
+| Tier | Framework | Kernel |
+| --- | --- | --- |
+| Off | Release the module’s override | Clear emulation set by the module |
+| Lock only | `cmd thermalservice override-status 0` | Leave `emul_temp` alone |
+| Normal | Same override | Report 25 °C on eligible CPU / GPU zones |
+| Max | Same override | Extend to the remaining eligible compute zones |
+
+- **What happened to the 28 / 48 counts?** The module checks each zone’s `type` and reserves skin zones and independent CPU / GPU inputs. Battery, charger, BCL, PMIC and unrecognised types are excluded. The count varies with firmware.
+- **Side effects.** A framework override changes the thermal status apps see. Normal and Max also affect processes reading `thermal_zone*/temp` and lower the skin tripwire by 3 °C. Returning to kernel control clears those two tiers. Leave spoofing off and read the [disclaimer](DISCLAIMER.en.md).
+
+### GPU Latch Mechanism (Earlier Measurements)
+
+```text
+/sys/class/thermal/cooling_device37  type=gpu  cur_state=4
+  → thermal_pwrlevel=4
+  → max_gpuclk=832000000
+```
+
+These [earlier readings](https://github.com/ylx9000/PianoMax/blob/v1.0.0-beta.7/README.en.md) show a ceiling of 832 MHz even if Extreme is selected. Find the device by `type=gpu` as numbers vary across kernels. This build leaves `cur_state` under system control.
+
+### WebUI Control Surface & Development Layout
+
+- `control.sh snapshot` collects state. `control.sh set` validates and reads back each write. The WebUI polls a light snapshot and requests a full refresh on first load and after writes. Leaving an untouched input sends no `set` request.
+- Local checks use Node.js 24, Python 3, Git and `unzip`. WebUI tests also need Playwright and Chromium. Fetch the tag and sign into GitHub CLI before checking the published asset.
 
 ```sh
-node tools/ci-check.mjs
-python3 tests/runtime.py
-node tests/web.cjs
-node tools/release-gate.mjs v1.0.0-beta.8
-node tools/release-check.mjs
+bash build.sh                              # build release/PianoMax-<version>.zip
+node tools/ci-check.mjs                    # sh -n, LF, manifest and zip checks
+python3 tests/runtime.py                   # simulated nodes
+node tests/web.cjs                         # WebUI regression tests
+node tools/release-gate.mjs v1.0.0-beta.8  # check versions and download URL
+node tools/release-check.mjs               # compare local zip, tag and published asset
 ```
+
+```text
+module/
+  module.prop
+  banner.png          module card banner
+  post-fs-data.sh     clear stale boot state
+  service.sh          one-shot apply after boot
+  boot-completed.sh   daemon self-heal
+  tune.sh             apply / restore / status entry
+  restore.sh          restore recorded values
+  guard.sh            resident daemon
+  status.sh           single-shot status collector
+  piano_diag.sh       one-shot health check (read-only, eight sections)
+  action.sh           module card button
+  uninstall.sh
+  customize.sh
+  lib/common.sh       paths, logging, write counters
+  lib/safety.sh       writer lock, zone checks and thermal decisions
+  lib/apply.sh        every tunable write (shared by tune and guard)
+  lib/thermal.sh      table backup, swap and reload
+  lib/export.sh       status export
+  profile.sh          preset switching
+  presets.txt         single source of truth for the four presets
+  thermal/            per-preset tables (balanced / performance / extreme)
+  webroot/
+    index.html
+    control.sh        the WebUI's only control surface
+```
+
+</details>
 
 ## License
 
