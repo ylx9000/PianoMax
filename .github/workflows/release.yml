@@ -41,14 +41,15 @@ jobs:
         run: node tools/release-gate.mjs "$TAG"
 
       - name: 语法 / 换行 / 打包自洽
-        run: node tools/ci-check.mjs
+        run: |
+          node tools/ci-check.mjs
+          python3 tests/runtime.py
 
       - name: 构建并计算校验值
         env:
           TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
         run: |
           set -euo pipefail
-          node build.mjs
           ASSET="release/PianoMax-${TAG}.zip"
           test -f "$ASSET"
           unzip -t "$ASSET"
@@ -68,10 +69,8 @@ jobs:
           set -euo pipefail
           BASE="release/PianoMax-${TAG}.zip"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            if gh release download "$TAG" --pattern "PianoMax-${TAG}.zip" --dir "$RUNNER_TEMP/live" --clobber; then
-              echo "::notice::用线上已上传的资产算校验值"
-              BASE="$RUNNER_TEMP/live/PianoMax-${TAG}.zip"
-            fi
+            gh release download "$TAG" --pattern "PianoMax-${TAG}.zip" --dir "$RUNNER_TEMP/live" --clobber
+            BASE="$RUNNER_TEMP/live/PianoMax-${TAG}.zip"
           fi
           node tools/make-release-body.mjs "$TAG" --asset "$BASE" --out "$RUNNER_TEMP/body.md"
 
@@ -83,8 +82,8 @@ jobs:
           set -euo pipefail
           ASSET="release/PianoMax-${TAG}.zip"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "::notice::Release $TAG 已存在，只更新正文与 Latest 标记，不覆盖已上传的资产"
-            gh release edit "$TAG" --title "PianoMax $TAG" --notes-file "$RUNNER_TEMP/body.md" --latest
+            echo "::notice::Release $TAG 已存在，只更新正文，不覆盖已上传的资产"
+            gh release edit "$TAG" --title "PianoMax $TAG" --notes-file "$RUNNER_TEMP/body.md"
           else
             gh release create "$TAG" "$ASSET" \
               --title "PianoMax $TAG" \

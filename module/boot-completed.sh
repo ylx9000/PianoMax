@@ -7,24 +7,23 @@
 PM_COMP=boot
 
 [ -f "$PM_DIR/disable" ] && exit 0
-[ -f "$PM_OFF" ] && exit 0
 [ "$(getprop ro.product.device)" = "piano" ] || exit 0
 
 sleep 30
 pm_logd "boot_completed: check"
 
-if ! pm_guard_pid >/dev/null 2>&1; then
+if pm_guard_up && ! pm_guard_healthy >/dev/null 2>&1 && [ ! -L "$PM_DIR/.writer" ]; then
     pm_logw "boot_completed: guard missing, restarting"
     pm_guard_start >/dev/null 2>&1
 fi
 
 (
     while true; do
-        sleep 300
+        sleep 30
         [ -f "$PM_DIR/guard.sh" ] || exit 0
         [ -f "$PM_DIR/disable" ] && exit 0
         [ -f "$PM_OFF" ] && continue
-        if ! pm_guard_pid >/dev/null 2>&1; then
+        if pm_guard_up && ! pm_guard_healthy >/dev/null 2>&1 && [ ! -L "$PM_DIR/.writer" ]; then
             pm_logw "watchdog: guard gone, restarting"
             pm_guard_start >/dev/null 2>&1
         fi

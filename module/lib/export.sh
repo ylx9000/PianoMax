@@ -55,9 +55,10 @@ zip_member() {
 }
 
 pm_export_run() {
+    pm_enter export
     out="$PM_DIR/exports"
     mkdir -p "$out" || return 1
-    name="pianomax-config-$(date +%Y%m%d-%H%M%S)"
+    name="pianomax-config-$(date +%Y%m%d-%H%M%S)-$$"
     kv="$out/$name.txt"
     {
         echo "# PianoMax configuration export"
@@ -74,6 +75,13 @@ pm_export_run() {
         echo ""
         sh "$PM_DIR/profile.sh" list
     } > "$kv" 2>/dev/null
+    [ -s "$kv" ] || return 1
+    # Apply the same retention limit even when ZIP support is unavailable.
+    _n=0
+    for f in $(ls -t "$out"/pianomax-config-*.txt 2>/dev/null); do
+        _n=$((_n+1))
+        [ "$_n" -le 6 ] || rm -f "$f" "${f%.txt}.zip"
+    done
     echo "export: $kv"
 
     pm_crc32_available || { pm_logw "export: no crc32 applet, kv text only"; return 2; }
@@ -119,14 +127,7 @@ pm_export_run() {
         echo "export: zip container failed validation; the kv text above is the export"
         return 3
     fi
-    # Keep the six newest exports.
-    _n=0
-    for f in $(ls -t "$out"/pianomax-config-*.zip 2>/dev/null); do
-        _n=$((_n + 1))
-        [ "$_n" -le 6 ] && continue
-        rm -f "$f" "${f%.zip}.txt" 2>/dev/null
-    done
-    unset _n
+
 }
 
 case "${0##*/}" in

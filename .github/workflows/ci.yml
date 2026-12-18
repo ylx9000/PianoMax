@@ -28,7 +28,9 @@ jobs:
           node-version: "24"
 
       - name: 语法 / 换行 / 打包自洽
-        run: node tools/ci-check.mjs
+        run: |
+          node tools/ci-check.mjs
+          python3 tests/runtime.py
 
       # Test each archive individually so unzip -t treats all paths as archives.
       - name: unzip -t 完整性测试

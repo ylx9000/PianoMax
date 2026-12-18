@@ -248,7 +248,7 @@ select{border:1px solid var(--line);background:var(--surface);color:var(--fg);fo
   <div class="group" style="margin-bottom:12px">
     <div class="card">
       <div class="row">
-        <div class="txt"><div class="t1">模块总开关</div><div class="t2" id="swDesc">应用全部参数，或还原出厂值</div></div>
+        <div class="txt"><div class="t1">模块总开关</div><div class="t2" id="swDesc">应用全部参数，或还原原值</div></div>
         <label class="sw"><input type="checkbox" id="swMaster" aria-label="模块总开关"><span class="track"></span><span class="knob"></span></label>
       </div>
     </div>
@@ -356,11 +356,7 @@ select{border:1px solid var(--line);background:var(--surface);color:var(--fg);fo
           <button type="button" data-tier="max" role="radio">极致</button>
         </div>
       </div>
-      <div class="note" id="spoofNote">通过压低传感器或框架热状态读数来避免系统降频，<b>四档按遮蔽范围分级，默认关闭</b>。
-<b>仅框架锁</b>：仅把框架热状态锁为「正常」，内核温控与传感器读数保持真实，适合只屏蔽游戏内画质限制。
-<b>普通</b>：额外将 CPU 与 GPU 簇共 28 个温区设为 25 °C，DSP、存储、相机、视频与 PMIC 仍为真实读数。
-<b>极致</b>：48 个可伪装计算温区全部设为 25 °C，芯片绊线仅剩 8 个 PMIC 结温与电池有效。
-任何档位下，电池、充电、BCL、PMIC 结温（69–76）与机身绊线（57–60、63–68）均保持真实，硬件过温保护照常生效；开启内核伪装时机身绊线会自动收紧 3 °C。高温高负载建议配合散热器。</div>
+      <div class="note" id="spoofNote">默认关闭。仅框架锁会改变系统热状态报告。普通和极致只对已识别的部分温区生效，保留独立测温输入并收紧机身绊线 3 °C。可用数量取决于系统版本。温度伪装会影响其他应用和系统判断，建议保持关闭。</div>
     </div>
 
     <div class="group">
@@ -407,7 +403,7 @@ select{border:1px solid var(--line);background:var(--surface);color:var(--fg);fo
           <button class="btn ghost" id="btnLog">查看模块日志</button>
         </div>
         <div class="row" style="display:block;padding:0 15px 12px">
-          <button class="btn ghost" id="btnRestore">还原全部出厂值</button>
+          <button class="btn ghost" id="btnRestore">恢复已记录的原值</button>
         </div>
       </div>
       <div class="logbar" id="logFilterBar" hidden></div>
@@ -539,12 +535,12 @@ var TRIP_ROWS = [];
 // live     which snapshot key reads it back
 // kind     num | sel | sw
 var PERF_PARAMS = [
-  { key: "cpu_max0", label: "小核上限", sub: "cpu0-5", step: 67200, min: 556800, max: 3532800, live: "max0", kind: "num", info: "这里是 6 个小核允许跑到的最高频率，调低更省电、发热更小。\n**每秒强制生效**：系统或温控把它压下去，守护进程会立刻拉回来。\n温度越过芯片绊线时，守护进程会按档位主动下调它降温。\n数值单位是 kHz，3532800 即 3.53 GHz。" },
-  { key: "cpu_max6", label: "大核上限", sub: "cpu6-7", step: 67200, min: 1017600, max: 4320000, live: "max6", kind: "num", info: "两个大核的性能天花板，游戏主要吃这里，4320000 即 4.32 GHz 满血。\n**与小核同一套机制**：守护进程每秒把它顶回设定值。\n过温降档时大核降得更深（88% → 78%），先保住温度再保性能。\n日常不必拉满：中等值发热明显更低，性能差异多数场景感知不到。" },
-  { key: "gov", label: "调度器", sub: "两簇同时生效", kind: "sel", live: "gov", options: ["performance", "walt", "schedutil", "powersave"], info: "决定 CPU 频率跟得多快、多激进，保持默认 walt 即可。\n**walt**：按负载窗口预测提频，游戏跟手，选它。\n**performance**：恒定最高频，只适合锁频测试，日常空耗电。\n**schedutil**：按利用率线性给频，更省电但提频慢半拍。\n守护进程每秒把这里的值写回，防止系统服务改掉。" },
+  { key: "cpu_max0", label: "小核上限", sub: "cpu0-5", step: 67200, min: 556800, max: 3532800, live: "max0", kind: "num", info: "这里是 6 个小核允许跑到的最高频率，调低更省电、发热更小。\n系统可根据温度下调上限。\n温度越过芯片绊线时，守护进程会按档位主动下调它降温。\n数值单位是 kHz，3532800 即 3.53 GHz。" },
+  { key: "cpu_max6", label: "大核上限", sub: "cpu6-7", step: 67200, min: 1017600, max: 4320000, live: "max6", kind: "num", info: "两个大核的性能天花板，游戏主要吃这里，4320000 即 4.32 GHz 满血。\n实际频率随系统策略变化。\n过温降档时大核降得更深（88% → 78%），先保住温度再保性能。\n日常不必拉满：中等值发热明显更低，性能差异多数场景感知不到。" },
+  { key: "gov", label: "调度器", sub: "两簇同时生效", kind: "sel", live: "gov", options: ["performance", "walt", "schedutil", "powersave"], info: "决定 CPU 频率跟得多快、多激进，保持默认 walt 即可。\n**walt**：按负载窗口预测提频，游戏跟手，选它。\n**performance**：恒定最高频，只适合锁频测试，日常空耗电。\n**schedutil**：按利用率线性给频，更省电但提频慢半拍。\n以回读为准。" },
   { key: "gpu_lvl", label: "GPU 性能档位", sub: "0 = 1100 MHz，数字越大上限越低", step: 1, min: 0, max: 12, live: "gpu_lvl", kind: "num", info: "GPU 最高能用到第几档，0 档 = 1100 MHz 满血，共 13 档。\n**0 是最快档**，数字越大上限越低；游戏保持 0。\n温控事件后驱动会偷偷压档，守护进程检测到就锁回 0。\n日常可调到 1-2 档，肉眼几乎看不出差别，发热小一截。" },
   { key: "gpu_idle", label: "GPU 空闲计时", sub: "越大越不容易降频", step: 1000000, min: 80, max: 10000000, live: "p_gpu_idle", kind: "num", info: "GPU 空闲多久后才允许降频（微秒），帧率抖动时加大它。\n**调大**：渲染间隙不掉频，帧生成更稳，代价是更耗电。\n**调小**：更省电，但场景切换时帧率容易抖。\n默认值是厂商折中；游戏掉帧先动它，再动 GPU 档位。" },
-  { key: "gpu_ifpc", label: "帧压缩 IFPC", sub: "关闭可省一帧延迟", kind: "sw", live: "p_gpu_ifpc", info: "画面变化不大时 GPU 跳过部分渲染来省电，**关掉能省一帧延迟**。\n关：每帧全功率渲染，触控到画面快一帧，功耗明显更高。\n开：日常省电，操作延迟感知不到。\n结论：玩低延迟游戏关，平时开。" },
+  { key: "gpu_ifpc", label: "GPU 空闲省电 IFPC", sub: "控制帧间低功耗状态", kind: "sw", live: "p_gpu_ifpc", info: "允许 GPU 在帧间进入低功耗状态。实际功耗及唤醒延迟因负载而异。" },
   { key: "ddr", label: "DDR 下限", sub: "prime 投票", step: 100000, min: 547000, max: 4761000, live: "p_ddr", kind: "num", info: "内存带宽的保底频率，大核满频时数据喂不饱就动这里。\n**调高**：CPU 满频时数据通道不堵，重载性能更稳，更耗电。\n**调低**：省电，轻负载无感，重载会卡带宽。\n4761000 是 LPDDR5X 规格上限；与 LLCC 下限一起调。" },
   { key: "llcc", label: "LLCC 下限", sub: "prime 投票", step: 50000, min: 350000, max: 1211000, live: "p_llcc", kind: "num", info: "CPU/GPU 与内存之间最后一级缓存的保底频率。\n**它决定数据搬运效率**，是 DDR 的上游，两个通常一起调。\n调高：重载数据链路全速，性能稳。\n调低：省电优先，与 DDR 下限保持同方向即可。" }
 ];
@@ -604,6 +600,15 @@ function snapshot(mode) {
 function describeErr(out, stderr) {
   var code = String(out || "").replace("err:", "");
   var map = {
+    busy: "有其他操作正在执行，请稍后重试",
+    guard: "守护进程不可用，请检查状态",
+    unsupported_rom: "当前系统或预设不支持热表接管",
+    disabled: "模块已禁用",
+    cooling: "保护中，等待有效温度持续回落后再调整",
+    config: "配置保存失败",
+    apply_failed: "应用失败，已进入保护状态",
+    restore_failed: "恢复未完成，请检查日志并重试",
+    table_failed: "热表未确认生效，已请求恢复",
     unknown_key: "未知参数",
     not_a_number: "不是有效数字",
     out_of_range: "超出允许范围",
@@ -624,6 +629,10 @@ function describeErr(out, stderr) {
   return line || ("写入失败 " + (code || ""));
 }
 
+function writeCommand(cmd, ms) {
+  return serial(function () { return ksuExec(cmd, ms); });
+}
+
 function setValue(key, value) {
   return serial(function () {
     return ksuExec("sh " + CTL + " set " + key + " " + value, 12000).then(function (r) {
@@ -634,6 +643,7 @@ function setValue(key, value) {
       if (out.indexOf("warn:clamped:") === 0) {
         return { ok: true, msg: "内核只接受 " + out.split(":")[2] };
       }
+      if (out.indexOf("ok:") !== 0) return { ok: false, msg: "写入结果未确认" };
       return { ok: true, msg: "" };
     });
   });
@@ -729,6 +739,13 @@ function fmtRich(s) {
   });
 })();
 
+function integerInput(raw, min, max) {
+  var s = String(raw).trim();
+  if (/^\d+$/.test(s) && Number(s) >= min && Number(s) <= max) return Number(s);
+  toast("请输入 " + min + " 到 " + max + " 之间的整数", true);
+  return NaN;
+}
+
 function buildNum(p) {
   var row = headRow(p);
   var box = el("div", "step");
@@ -754,7 +771,7 @@ function buildNum(p) {
   }
 
   function nudge(d) {
-    var cur = parseInt(String(input.value).replace(/[^0-9]/g, ""), 10);
+    var cur = parseInt(input.value, 10);
     if (isNaN(cur)) {
       var live = parseInt(SNAP[p.live], 10);
       cur = isNaN(live) ? p.min : live;
@@ -767,14 +784,15 @@ function buildNum(p) {
   minus.addEventListener("click", function () { nudge(-1); });
   plus.addEventListener("click", function () { nudge(1); });
 
-  input.addEventListener("focus", function () { row._dirty = true; });
+  input.addEventListener("focus", function () { row._initial = input.value; row._dirty = true; });
   input.addEventListener("input", function () { row._dirty = true; });
   input.addEventListener("keydown", function (e) {
     if (e.key === "Enter") { e.preventDefault(); input.blur(); }
   });
   input.addEventListener("blur", function () {
     row._dirty = false;
-    var raw = parseInt(String(input.value).replace(/[^0-9]/g, ""), 10);
+    if (input.value === row._initial) return;
+    var raw = integerInput(input.value, p.min, p.max);
     if (isNaN(raw)) { restore(row); return; }
     var v = clamp(raw);
     input.value = String(v);
@@ -804,6 +822,7 @@ function commit(row, value) {
 
 function restore(row) {
   var v = SNAP[row._p.live];
+  if (SNAP.p_target && /^cpu_max/.test(row._p.key)) v = SNAP.p_target.split(" ")[row._p.key === "cpu_max0" ? 0 : 1];
   if (v !== undefined && v !== "" && row._input) row._input.value = fmtNum(v);
 }
 
@@ -828,7 +847,7 @@ function buildSel(p) {
   row._sel = sel;
   sel.addEventListener("change", function () {
     setValue(p.key, sel.value).then(function (res) {
-      if (!res.ok) { toast(res.msg, true); markRow(row, "miss", "未写入"); return; }
+      if (!res.ok) { toast(res.msg, true); markRow(row, "miss", "未写入"); refresh(0, "full"); return; }
       markRow(row, "ok", "已生效");
     });
   });
@@ -870,16 +889,16 @@ function makeRows(list, host) {
 var VERDICTS = {
   on:       { cls: "",     title: "正常运行", desc: "频率上限保持设定值，守护进程运行中。" },
   hot:      { cls: "warn", title: "接近绊线", desc: "温度接近绊线，越线后将自动降档而非整体还原。" },
-  tripped:  { cls: "bad",  title: "过温还原", desc: "降档级数用尽，已全部还原，守护进程待温度回落。" },
-  off:      { cls: "",     title: "已关闭",     desc: "参数已还原为出厂值。" },
+  tripped:  { cls: "bad",  title: "过温还原", desc: "保护已触发，等待连续有效降温。" },
+  off:      { cls: "",     title: "已关闭",     desc: "参数已还原为原值。" },
   disabled: { cls: "bad",  title: "模块已禁用", desc: "请在 KernelSU 管理器中启用本模块。" },
   dead:     { cls: "bad",  title: "守护未运行", desc: "守护进程不在，频率将被系统逐步压回。" },
-  nocpu:    { cls: "warn", title: "上限未生效", desc: "实际上限低于设定值，正在被系统调整。" },
+  nocpu:    { cls: "warn", title: "部分参数未生效", desc: "实际上限低于设定值，正在被系统调整。" },
   // The spoof blinds exactly the sensors the module's own tripwire reads, so
   // the chip side of the protection story is off while it is on.  That has to
   // be visible without opening the thermal tab, otherwise the top of the page
   // keeps saying "running normally" about a device whose chip is unobserved.
-  spoofed:  { cls: "warn", title: "保护降级中", desc: "温度伪装已开启：芯片绊线停摆，只剩机身绊线与硬件温区。" }
+  spoofed:  { cls: "warn", title: "保护降级中", desc: "热状态显示可能偏离真实温度，请留意独立传感器与机身读数。" }
 };
 
 function setVerdict(key, override) {
@@ -901,10 +920,15 @@ function setVerdict(key, override) {
 
 // ---------- render ----------
 function render(d) {
-  SNAP = d;
+  if (!d.state || !d.guard || !d.max0 || !d.max6 || !d.t_hot || !d.t_skin) {
+    setVerdict("dead", "状态不完整，请检查设备节点。");
+    return;
+  }
+  SNAP = Object.assign({}, SNAP, d);
+  d = SNAP;
   if (!window._presetsPulled) { window._presetsPulled = true; refreshProfiles(); }
   buildProfiles();
-  markProfile({ "省电":"省电", "均衡":"均衡", "性能":"性能", "极限":"极限" }[d.profile] || "极限");
+  markProfile({ "省电":"省电", "均衡":"均衡", "性能":"性能", "极限":"极限" }[d.profile] || "均衡");
 
   setText("ver", d.version || "");
   var up = d.state === "on";
@@ -927,11 +951,14 @@ function render(d) {
 
   // verdict
   var tripC = parseInt(d.trip_c, 10) || 105;
-  var tripS = parseInt(d.trip_s, 10) || 60;
+  var tripS = parseInt(d.effective_trip_s || d.trip_s, 10) || 60;
   var ts = parseInt(d.t_skin, 10);
-  if (d.state === "disabled") setVerdict("disabled");
+  if (d.restore_pending === "1") setVerdict("tripped", "恢复未完成，请重试并检查日志。");
+  else if (d.state === "disabled") setVerdict("disabled");
   else if (d.state === "off") setVerdict("off");
-  // hold = on|hot|cool|tripped <which>; the guard writes it into .state.
+  else if (!d.guard || d.guard === "down") setVerdict("dead");
+  else if (d.thermald !== "running" || !d.max0 || !d.max6 || !th || !ts)
+    setVerdict("dead", "温控服务或关键读数不可用，无法确认状态。");
   else if (String(d.hold || "").indexOf("tripped") === 0) setVerdict("tripped");
   else if (String(d.hold || "").indexOf("backoff") === 0) {
     // Name the enforced ceiling, not just the stage ordinal: the extreme
@@ -947,7 +974,7 @@ function render(d) {
   else if (!isNaN(th) && th >= tripC - 8) setVerdict("hot", "芯片 " + th + " °C，绊线 " + tripC + " °C。");
   else if (!isNaN(ts) && ts >= tripS - 4) setVerdict("hot", "机身 " + ts + " °C，绊线 " + tripS + " °C。");
   else if (d.spoof && d.spoof !== "off" && d.spoof !== "-") setVerdict("spoofed");
-  else if (d.guard === "down") setVerdict("dead");
+  else if (Number(d.failures) > 0) setVerdict("nocpu", "部分参数未生效，请查看日志。");
   else {
     var t0 = parseInt(d.max0, 10), t6 = parseInt(d.max6, 10);
     var g0 = parseInt(d.p_target ? d.p_target.split(" ")[0] : "3532800", 10);
@@ -955,9 +982,6 @@ function render(d) {
     if ((!isNaN(t0) && t0 < g0) || (!isNaN(t6) && t6 < g6)) {
       setVerdict("nocpu", "设定 " + (g0 / 1000000).toFixed(2) + " / " + (g6 / 1000000).toFixed(2) +
         " GHz，实际上限 " + (t0 / 1000000).toFixed(2) + " / " + (t6 / 1000000).toFixed(2) + " GHz。");
-    } else if (!isNaN(t6) && !isNaN(c6) && c6 < t6 - 200000 && String(d.hold || "").indexOf("backoff") !== 0) {
-      // Prime clock throttled below our ceiling by kernel thermal cooling.
-      setVerdict("hot", "内核热限正在压大核（当前 " + (c6 / 1000000).toFixed(2) + " / 上限 " + (t6 / 1000000).toFixed(2) + " GHz），降温后自动恢复。");
     } else {
       setVerdict("on");
     }
@@ -967,6 +991,9 @@ function render(d) {
   ROWS.forEach(function (row) {
     var p = row._p;
     var raw = d[p.live];
+    if (d.p_target && (p.key === "cpu_max0" || p.key === "cpu_max6")) {
+      raw = d.p_target.split(" ")[p.key === "cpu_max0" ? 0 : 1];
+    }
     if (row._input && !row._dirty && raw !== undefined && raw !== "") {
       row._input.value = fmtNum(raw);
     }
@@ -982,12 +1009,12 @@ function render(d) {
   var zonesOff = parseInt(d.zone_off, 10) || 0;
   var zonesOn = parseInt(d.zone_on, 10) || 0;
   var zonesTotal = zonesOff + zonesOn;
-  var zonesDisabled = zonesOff > zonesOn;
+  var zonesDisabled = up && d.zones === "module" && !!d.table && zonesOff > 0 && !/^tripped/.test(d.hold || "");
   document.getElementById("swZones").checked = zonesDisabled;
   setText("zoneSub", "已停用 " + zonesOff + " / " + zonesTotal + " 个温区");
   setText("zoneNote", zonesDisabled
-    ? "计算温区已停用，内核不再因这些读数降频。电池、充电、BCL 电流与 PMIC 结温仍全部保留。"
-    : "计算温区已恢复，系统按自身曲线降频。");
+    ? "仅接管已识别的计算温区，实际状态以节点回读为准。"
+    : "未确认模块接管，查看温区数量及热表状态。");
 
   // Spoof tier reflects the live state, not just the mode file: control.sh
   // reports off / lock / normal / max and the count it actually reaches.
@@ -1010,7 +1037,7 @@ function render(d) {
       var dis = kernelPreset && isEmul;
       if (btn.disabled !== dis) {
         btn.disabled = dis;
-        btn.title = dis ? "省电档把温控交还内核，只能选关闭或仅框架锁" : "";
+        btn.title = dis ? "系统温控下仅可选择关闭或仅框架锁" : "";
       }
     }
   }
@@ -1019,7 +1046,7 @@ function render(d) {
     subText = "仅框架锁 · 不损失任何传感器读数 · 框架锁" + (ovLocked ? "已上" : "未上");
   } else if (tier === "normal" || tier === "max") {
     subText = "生效中 " + spoofN + " / " + spoofCap + " 个温区 · 芯片绊线" +
-      (tier === "max" ? "仅剩 PMIC" : "部分有效") + " · 框架锁" + (ovLocked ? "已上" : "未上");
+      (tier === "max" ? "依赖保留读数" : "部分有效") + " · 框架锁" + (ovLocked ? "已上" : "未上");
   } else {
     subText = "未启用";
   }
@@ -1068,12 +1095,13 @@ function render(d) {
     updateValCard(rc, [
       ["状态", d.state === "on" ? "已开启" : (d.state === "off" ? "已关闭" : "被禁用")],
       ["守护进程", d.guard === "down" ? "已停止" : "运行中 (pid " + d.guard + ")"],
+      ["热表", d.table || "未确认接管"],
       ["mi_thermald", d.thermald === "running" ? "运行中" : "已停止"],
       ["调度器", d.gov || "-"],
       ["温区", (zonesOff + " / " + zonesTotal) + " 已停用"],
       ["GPU 热限档", d.tp === undefined ? "-" : ("thermal_pwrlevel = " + d.tp)],
-      ["GPU 上限", (d.gpu_cap ? (parseInt(d.gpu_cap, 10) / 1000000).toFixed(2) + " GHz" : "-") + (d.gpu_lvl !== undefined ? "（档位 " + d.gpu_lvl + "）" : "")],
-      ["GPU 硬顶", d.gpu_hw ? (parseInt(d.gpu_hw, 10) / 1000000).toFixed(2) + " GHz" : "-"],
+      ["GPU 上限", (d.gpu_cap ? (parseInt(d.gpu_cap, 10) / 1000000000).toFixed(2) + " GHz" : "-") + (d.gpu_lvl !== undefined ? "（档位 " + d.gpu_lvl + "）" : "")],
+      ["GPU 硬顶", d.gpu_hw ? (parseInt(d.gpu_hw, 10) / 1000000000).toFixed(2) + " GHz" : "-"],
       ["降档目标", (d.p_stage === undefined || d.p_stage === "-") ? "无" : d.p_stage.split(" ").map(function (x) { return (parseInt(x, 10) / 1000000).toFixed(2); }).join(" / ") + " GHz"],
       ["温度绊线", d.d_trip ? d.d_trip.replace(" ", " / ") + " mC" : "-"],
       ["伪装档位", d.d_spoof_tier || "-"]
@@ -1132,12 +1160,14 @@ function doRefresh() {
   // Steady-state polls run the light snapshot; the slider block is only
   // needed after a write or on the first paint, and both of those paths call
   // refresh(delay, "full") explicitly.
-  snapshot(pollMode).then(function (r) {
-    pollMode = "light";
+  var current = pollMode;
+  pollMode = "light";
+  snapshot(current).then(function (r) {
     refreshing = false;
     var took = Date.now() - started;
     if (!r.ok) {
       setVerdict("dead", r.err || "读取状态失败");
+      pollMode = "full";
       tickMs = 6000;
       refresh(6000);
       return;
@@ -1153,7 +1183,7 @@ function doRefresh() {
       slowTicks = 0;
       if (tickMs > 3000) tickMs = 3000;
     }
-    refresh(tickMs);
+    refresh(pollMode === "full" ? 0 : tickMs);
   });
 }
 
@@ -1268,12 +1298,12 @@ function pickProfile(key, label, btn) {
   var all = document.querySelectorAll("#profRow button");
   Array.prototype.forEach.call(all, function (b) { b.disabled = true; });
   toast("正在切换到" + label + "…", false);
-  ksuExec("sh " + PROFILE + " " + key, 30000).then(function (r) {
+  writeCommand("sh " + PROFILE + " " + key, 30000).then(function (r) {
     profBusy = false;
     Array.prototype.forEach.call(all, function (b) { b.disabled = false; });
     var out = String(r.stdout || "").trim();
     if (r.errno !== 0 || out.indexOf("ok:") !== 0) {
-      toast((out || r.stderr || "切换失败").slice(0, 60), true);
+      toast(out.indexOf("warn:partial") === 0 ? "已切档，部分参数未生效" : describeErr(out, r.stderr), true);
       refresh(300);
       return;
     }
@@ -1297,10 +1327,10 @@ document.getElementById("vAct").addEventListener("click", function () {
   var cmd = (SNAP && String(SNAP.hold || "").indexOf("tripped") === 0)
     ? "sh " + CTL + " restore"
     : "sh " + CTL + " apply";
-  ksuExec(cmd, 25000).then(function (r) {
+  writeCommand(cmd, 25000).then(function (r) {
     var out = (r.stdout || "").trim();
     act._busy = false;
-    if (r.errno !== 0 || (out.indexOf("ok:") !== 0 && out.indexOf("restore done") === -1)) {
+    if (r.errno !== 0 || out.indexOf("ok:") !== 0) {
       toast(describeErr(out, r.stderr), true);
     } else {
       toast(cmd.indexOf("restore") !== -1 ? "已还原并关闭，可随时重新开启" : "已重新应用全部参数", false);
@@ -1318,20 +1348,21 @@ document.getElementById("swMaster").addEventListener("change", function (e) {
   masterBusy = true;
   bw.disabled = true;
   document.getElementById("swDesc").textContent = want ? "正在应用…" : "正在还原…";
-  toast(want ? "正在应用全部参数…" : "正在还原出厂值…", false);
-  ksuExec("sh " + CTL + " toggle", 25000).then(function (r) {
+  toast(want ? "正在应用全部参数…" : "正在还原原值…", false);
+  writeCommand("sh " + CTL + (want ? " on" : " off"), 30000).then(function (r) {
     var out = (r.stdout || "").trim();
-    var ok = r.errno === 0 && out.indexOf("ok:") === 0;
+    var ok = r.errno === 0 && out === (want ? "ok:on" : "ok:off");
     masterBusy = false;
     bw.disabled = false;
     if (!ok) {
-      toast(describeErr(out, r.stderr), true);
+      toast(out.indexOf("warn:partial") === 0 ? "部分参数未生效，请查看日志" : describeErr(out, r.stderr), true);
+      refresh(300, "full");
       bw.checked = !want;
-      document.getElementById("swDesc").textContent = "应用到设备，或还原出厂值";
+      document.getElementById("swDesc").textContent = "应用到设备，或还原原值";
       return;
     }
-    document.getElementById("swDesc").textContent = want ? "已应用到设备" : "已还原出厂值";
-    toast(want ? "已开启" : "已关闭，参数已还原为出厂值", false);
+    document.getElementById("swDesc").textContent = want ? "已应用到设备" : "已还原原值";
+    toast(want ? "已开启" : "已关闭，参数已还原为原值", false);
     refresh(600, "full");
   });
 });
@@ -1355,8 +1386,8 @@ document.getElementById("swZones").addEventListener("change", function (e) {
 var TIER_TOAST = {
   off:    "温度伪装已关闭，全部温区恢复真实读数",
   lock:   "仅框架锁：系统看到热状态正常，内核温控不受影响",
-  normal: "普通伪装：CPU 与 GPU 共 28 个温区读 25°C，其余保持真实",
-  max:    "极致伪装：48 个计算温区全部读 25°C，芯片绊线只剩 PMIC"
+  normal: "普通伪装已请求，请核对有效数量",
+  max:    "极致伪装已请求，部分温度不可观测"
 };
 (function () {
   var seg = document.getElementById("spoofSeg");
@@ -1408,16 +1439,17 @@ var TIER_TOAST = {
   btns.forEach(function (b) {
     b.addEventListener("click", function () {
       var d = parseInt(b.getAttribute("data-d"), 10);
-      var cur = parseInt(String(input.value).replace(/[^0-9]/g, ""), 10);
+      var cur = parseInt(input.value, 10);
       if (isNaN(cur)) cur = cfg.def;
       push(clamp(cur + d));
     });
   });
 
-  input.addEventListener("focus", function () { row._dirty = true; });
+  input.addEventListener("focus", function () { row._initial = input.value; row._dirty = true; });
   input.addEventListener("blur", function () {
     row._dirty = false;
-    var v = parseInt(String(input.value).replace(/[^0-9]/g, ""), 10);
+    if (input.value === row._initial) return;
+    var v = integerInput(input.value, cfg.min, cfg.max);
     if (isNaN(v)) { redraw(); return; }
     push(clamp(v));
   });
@@ -1433,7 +1465,7 @@ var LOG_FIELD_RE = /^\d{2}-\d{2} \d{2}:\d{2}:\d{2} ([ENWDI]) (\S+) (\S+) /;
 var LOG_FILTERS = [
   { k: "all",    label: "全部",   f: null },
   { k: "warn",   label: "异常",   f: function (lv, comp) { return lv === "E" || lv === "W"; } },
-  { k: "trip",   label: "降档",   f: function (lv, comp, evt) { return evt === "trip" || evt === "trip_hold" || evt === "recover" || evt === "rearm" || evt === "outage" || evt === "stage_reset"; } },
+  { k: "trip",   label: "降档",   f: function (lv, comp, evt) { return evt === "stage" || evt === "trip" || evt === "trip_hold" || evt === "recover" || evt === "rearm" || evt === "outage" || evt === "stage_reset"; } },
   { k: "action", label: "操作",   f: function (lv, comp, evt) { return comp === "ui" && lv !== "D"; } },
   { k: "apply",  label: "应用",   f: function (lv, comp, evt) { return evt.indexOf("apply_") === 0 || evt === "zones" || evt === "zone_protect" || evt === "spoof" || evt === "target_set" || evt === "governor_set"; } },
   { k: "therm",  label: "热表",   f: function (lv, comp, evt) { return comp === "thermal"; } },
@@ -1459,8 +1491,12 @@ function renderLog(text) {
   box.scrollTop = box.scrollHeight;
 }
 
+var pullingLog = false;
 function pullLog() {
+  if (document.hidden || pullingLog) return;
+  pullingLog = true;
   ksuExec("tail -n 200 " + MOD + "/pianomax.log 2>/dev/null", 8000).then(function (r) {
+    pullingLog = false;
     renderLog((r.stdout || "").trim());
   });
 }
@@ -1513,7 +1549,7 @@ document.getElementById("btnLog").addEventListener("click", function () {
   function disarm() {
     armed = false;
     clearTimeout(armT);
-    btn.textContent = "还原全部出厂值";
+    btn.textContent = "恢复已记录的原值";
     btn.classList.remove("danger-arm");
   }
   btn.addEventListener("click", function () {
@@ -1526,13 +1562,13 @@ document.getElementById("btnLog").addEventListener("click", function () {
     }
     disarm();
     btn.disabled = true;
-    ksuExec("sh " + CTL + " restore", 20000).then(function (r) {
+    writeCommand("sh " + CTL + " restore", 20000).then(function (r) {
       btn.disabled = false;
       var out = (r.stdout || "").trim();
-      if (r.errno !== 0 || out.indexOf("err:") === 0) {
+      if (r.errno !== 0 || out !== "ok:off") {
         toast(describeErr(out, r.stderr), true);
       } else {
-        toast("已还原出厂值", false);
+        toast("已还原原值", false);
       }
       refresh(900, "full");
     });
@@ -1574,8 +1610,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
   ROWS = [].concat(cpuRows, gpuRows, busRows, memRows, schedRows, waltRows, sysRows);
 
-  document.getElementById("cpuNote").textContent =
-    "CPU 上限经 cpu_limits 命令通道写入；直接写 scaling_max_freq 会在两秒内被 mi_thermald 覆盖。守护进程每秒检查并恢复被压下的值。";
+  document.getElementById("cpuNote").textContent = "输入框显示目标上限。系统温控或模块降档可能降低实际上限，瞬时频率随负载变化。";
+
 
   refresh(0);
 });

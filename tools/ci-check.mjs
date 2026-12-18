@@ -7,7 +7,7 @@
 //   node tools/ci-check.mjs --lf     # LF line endings only
 //   node tools/ci-check.mjs --build  # package and verify zip only
 
-import { readFileSync, readdirSync, existsSync, statSync } from "node:fs";
+import { readFileSync, existsSync, statSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { inflateRawSync } from "node:zlib";
@@ -16,6 +16,10 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
+if (args.some(arg => !["--sh","--lf","--build"].includes(arg))) {
+  console.error("Expected --sh, --lf or --build");
+  process.exit(2);
+}
 const run = (flag) => args.length === 0 || args.includes(flag);
 
 let fails = 0;
@@ -63,7 +67,7 @@ function checkShell() {
 }
 
 // ---- 2. line endings ----
-const TEXT = /\.(sh|prop|txt|json|md|html|mjs|js|yml|yaml|cfg)$/;
+const TEXT = /\.(sh|prop|txt|json|md|py|cjs|html|mjs|js|yml|yaml|cfg)$/;
 function checkLf() {
   console.log("== 2. 换行（全仓 LF）==");
   const files = tracked().filter((f) => TEXT.test(f));
@@ -74,6 +78,7 @@ function checkLf() {
     if (!existsSync(p)) { bad(f + " 已被 git 跟踪但工作树里不存在"); missing++; continue; }
     const b = readFileSync(p);
     const i = b.indexOf(13);
+    if (b.length && b.at(-1) !== 10) bad(f + " 缺少行末换行");
     if (i >= 0) {
       const line = b.slice(0, i).split(10).length;
       bad(f + ":" + line + " 是 CRLF（本仓库所有文本文件必须是 LF）");
@@ -83,20 +88,6 @@ function checkLf() {
 }
 
 // ---- 3. build & archive verification ----
-// Keep skip rules aligned with build.mjs.
-function walk(dir, rel, out) {
-  for (const e of readdirSync(dir, { withFileTypes: true })) {
-    if (e.name.startsWith(".") || e.name.startsWith("_")) continue;
-    if (rel === "thermal" && e.name === "README.txt") continue;
-    if (rel && rel.startsWith("thermal/") && e.name === "README.txt") continue;
-    const p = path.join(dir, e.name);
-    const r = rel ? rel + "/" + e.name : e.name;
-    if (e.isDirectory()) walk(p, r, out);
-    else out.push({ name: r, data: readFileSync(p) });
-  }
-  return out;
-}
-
 const CRC_TABLE = (() => {
   const t = new Int32Array(256);
   for (let n = 0; n < 256; n++) {
@@ -132,7 +123,7 @@ function inspectZip(b) {
     const ds = lho + 30 + b.readUInt16LE(lho + 26) + b.readUInt16LE(lho + 28);
     const raw = b.slice(ds, ds + csize);
     const data = method === 0 ? raw : inflateRawSync(raw);
-    out.push({ name, size: data.length, usize, crcWant, crcGot: crc32(data), sha: sha256(data) });
+    out.push({ name, mode:(b.readUInt32LE(off + 38) >>> 16) & 0o777, size: data.length, usize, crcWant, crcGot: crc32(data), sha: sha256(data) });
     off += 46 + nlen + elen + clen;
   }
   return out;
@@ -154,6 +145,9 @@ function checkBuild() {
   try { entries = inspectZip(blob); }
   catch (e) { bad("zip 结构损坏: " + e.message); return; }
 
+  for (const e of entries) {
+    if (e.mode !== (e.name.endsWith(".sh") ? 0o755 : 0o644)) bad("权限错误 " + e.name);
+  }
   const broken = entries.filter((e) => e.crcGot !== e.crcWant || e.size !== e.usize);
   if (broken.length) bad("CRC/长度校验失败: " + broken.map((e) => e.name).join(", "));
   else ok(entries.length + " 个条目 CRC 与长度全部校验通过");
@@ -162,7 +156,10 @@ function checkBuild() {
   if (bs.length) bad("条目名里有反斜杠，Android 上会解成怪文件名: " + bs.map((e) => e.name).join(", "));
   else ok("条目名全部是正斜杠");
 
-  const want = walk(path.join(root, "module"), "", []);
+  const want = tracked().filter(f => f.startsWith("module/") && !f.endsWith("/README.txt"))
+    .map(f => ({name: f.slice(7), data: readFileSync(path.join(root,f))}));
+  want.push({ name: "LICENSE", data: readFileSync(path.join(root, "LICENSE")) });
+  if (entries.length !== new Set(entries.map(e => e.name)).size) bad("zip 重复文件名");
   const wantMap = new Map(want.map((f) => [f.name, sha256(f.data)]));
   const gotMap = new Map(entries.map((e) => [e.name, e.sha]));
   const missing = [...wantMap.keys()].filter((n) => !gotMap.has(n));
@@ -171,7 +168,7 @@ function checkBuild() {
   if (missing.length) bad("zip 少了文件: " + missing.join(", "));
   if (extra.length) bad("zip 多了文件: " + extra.join(", "));
   if (differ.length) bad("内容不一致: " + differ.join(", "));
-  if (!missing.length && !extra.length && !differ.length) ok("zip 内 " + want.length + " 个文件与 module/ 工作树逐字节相同");
+  if (!missing.length && !extra.length && !differ.length) ok("zip 内 " + want.length + " 个文件与发布清单逐字节相同");
 
   console.log("  产物 " + path.relative(root, zipPath) + "  " + statSync(zipPath).size + " 字节  sha256=" + sha256(blob));
 

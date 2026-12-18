@@ -41,14 +41,11 @@ card() {
     echo " ----------------------------------------"
 }
 
-if [ -f "$PM_OFF" ]; then
-    rm -f "$PM_OFF"
-    n=$(pm_apply_all)
-    PM_GUARD_APPLIED=1 pm_guard_start >/dev/null 2>&1
-    card "已开启" "全部参数已应用到设备"
-else
-    touch "$PM_OFF"
-    pm_guard_stop
-    sh "$PM_DIR/restore.sh" >/dev/null 2>&1
-    card "已关闭" "全部参数已还原为出厂值"
-fi
+if [ -f "$PM_OFF" ]; then op=on; else op=off; fi
+reply=$(sh "$PM_DIR/tune.sh" "$op")
+case "$reply" in
+    ok:on) card "已开启" "" ;;
+    ok:off) card "已关闭" "已恢复记录的原值" ;;
+    warn:*) card "部分参数未生效" "$reply" ;;
+    *) card "操作未完成" "$reply"; exit 1 ;;
+esac

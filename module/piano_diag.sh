@@ -42,7 +42,9 @@ GPIDS=$(echo $GPIDS)
 LOCKPID=$(cat "$PM_DIR/.guard_lock/pid" 2>/dev/null)
 N=$(echo $GPIDS | wc -w)
 [ -z "$GPIDS" ] && N=0
-if [ "$N" -eq 0 ]; then
+if [ -f "$PM_OFF" ] || [ -f "$PM_DIR/disable" ]; then
+    say_ok "guard not required while disabled"
+elif [ "$N" -eq 0 ]; then
     say_fail "no guard running (lock pid: ${LOCKPID:-none})"
 elif [ "$N" -eq 1 ]; then
     if [ "$GPIDS" = "$LOCKPID" ]; then
@@ -55,20 +57,7 @@ else
 fi
 
 hdr "3. thermal table ownership"
-if command -v chattr >/dev/null 2>&1; then
-    if command -v lsattr >/dev/null 2>&1; then
-        _line=$(lsattr -d /data/vendor/thermal/config 2>/dev/null)
-        case "$_line" in
-            ????i*) say_ok "override dir carries the immutable bit (cloud control cannot overwrite it)" ;;
-            "")     say_warn "lsattr returned nothing for the override dir -- cannot confirm the immutable bit" ;;
-            *)      say_warn "override dir is NOT immutable (lsattr: $_line) -- joyose/powerkeeper can rewrite the table" ;;
-        esac
-    else
-        say_warn "lsattr missing -- cannot confirm the immutable bit (chattr present)"
-    fi
-else
-    say_warn "chattr missing on this ROM -- the table cannot be pinned; cloud control may overwrite it"
-fi
+[ ! -f "$PM_DIR/.restore_pending" ] || say_fail "restore pending, retry restore"
 if [ -f "$PM_DIR/.thermal_mode" ]; then
     MODE=$(cat "$PM_DIR/.thermal_mode")
     say_ok "thermal stamp present: $MODE"
@@ -80,18 +69,18 @@ if [ -f "$PM_DIR/.thermal_mode" ]; then
             DT_M=$(stat -c %Y /data/vendor/thermal/decrypt.txt 2>/dev/null)
             if [ -n "$TS_M" ] && [ -n "$DT_M" ]; then
                 if [ "$DT_M" -ge "$TS_M" ]; then
-                    say_ok "table in charge ($MODE) -- guard handed the ceiling to the daemon"
+                    say_ok "reload timestamp consistent ($MODE), active scene unconfirmed"
                 else
-                    say_warn "table installed but daemon did not re-read -- guard is re-pinning instead (ceiling still held)"
+                    say_warn "table installed but daemon did not re-read -- check current policy"
                 fi
             else
-                say_warn "install-time reference unreadable -- guard is re-pinning instead (ceiling still held)"
+                say_warn "install-time reference unreadable -- check current policy"
             fi
         else
-            say_warn "no .thermal_ts reference -- guard is re-pinning instead (ceiling still held)"
+            say_warn "no .thermal_ts reference -- check current policy"
         fi
     else
-        say_fail "stamp present but decrypt.txt missing -- daemon never reloaded; guard is re-pinning"
+        say_fail "stamp present but decrypt.txt missing -- daemon never reloaded; check live state"
     fi
     if [ -f "$PM_DIR/thermal/$MODE/thermal-normal.conf" ]; then
         ENC=$(md5sum "$PM_DIR/thermal/$MODE/thermal-normal.conf" | cut -d' ' -f1)
@@ -114,9 +103,9 @@ else
         done
     fi
     if [ "$_ours" = "yes" ]; then
-        say_warn "no stamp but OUR table is deployed -- swap failed after the copy; guard is re-pinning (ceiling still held). Re-select the preset to repair"
+        say_warn "no stamp but OUR table is deployed -- swap failed after the copy; check live state. Re-select the preset to repair"
     else
-        say_ok "no table deployed -- running in re-pin mode on the stock table"
+        say_ok "no table deployed -- system policy"
     fi
 fi
 THERM=$(getprop init.svc.mi_thermald)
@@ -171,7 +160,7 @@ for z in /sys/class/thermal/thermal_zone*; do
     prot=0
     pm_zone_spoofable "$zn" "$zt" || { prot=1; PROTECTED_TOT=$((PROTECTED_TOT + 1)); }
     v=$(cat "$z/temp" 2>/dev/null)
-    [ "$v" = "25000" ] || continue
+    [ "$v" = "25000" ] && [ -f "$PM_SAVED/emulated/$zn" ] || continue
     EMU=$((EMU+1))
     if [ "$prot" = "1" ]; then
         POLL=$((POLL+1))
@@ -237,7 +226,7 @@ hdr "8. state drift"
 CUR=$(cat "$PM_DIR/.profile" 2>/dev/null)
 case "$CUR" in
     省电) PK=powersave ;; 均衡) PK=balanced ;; 性能) PK=performance ;;
-    *) PK=extreme ;;
+    极限) PK=extreme ;; *) PK=balanced ;;
 esac
 LINE=$(grep "^$PK	" "$PM_DIR/presets.txt" 2>/dev/null | head -n 1)
 if [ -n "$LINE" ] && [ -f "$PM_DIR/.target" ]; then

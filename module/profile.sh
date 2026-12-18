@@ -30,19 +30,10 @@ snap_bus() {
     [ -n "$best" ] && echo "$best" || echo "$want"
 }
 
-# Fallback values mirror presets.txt when that file is missing.
 preset_line() {
-    if [ -f "$PM_DIR/presets.txt" ]; then
-        line=$(grep "^$1	" "$PM_DIR/presets.txt" 2>/dev/null | head -n 1)
-        [ -n "$line" ] && { echo "$line" | cut -f2-10; return 0; }
-    fi
-    case "$1" in
-        powersave)   echo "省电 1555200 1958400 10 1353000  533000  90000  50000 kernel" ;;
-        balanced)    echo "均衡 2400000 2841600  6 3187000  933000 100000  55000 module" ;;
-        performance) echo "性能 3072000 3513600  4 4224000 1066000 105000  62000 module" ;;
-        extreme)     echo "极限 3532800 4320000  0 4761000 1211000 105000  75000 module" ;;
-        *) return 1 ;;
-    esac
+    line=$(grep "^$1	" "$PM_DIR/presets.txt" | head -n 1)
+    [ -n "$line" ] || return 1
+    echo "$line" | cut -f2-10
 }
 
 canon_key() {
@@ -59,7 +50,7 @@ show() {
     n=$(pm_profile_name)
     case "$n" in
         省电) k=powersave ;; 均衡) k=balanced ;; 性能) k=performance ;; 极限) k=extreme ;;
-        *) k=extreme ;;
+        *) k=balanced ;;
     esac
     set -- $(preset_line "$k")
     printf '%s|%s|%s|%s|%s|%s|%s|%s|%s\n' "$1" "$2" "$3" "$4" "$5" "$6" "$7" "$8" "$9"
@@ -91,29 +82,14 @@ case "$1" in
         ddr=$(snap_bus "$BUS/DDR" "$ddr")
         llcc=$(snap_bus "$BUS/LLCC" "$llcc")
 
-        echo "$c0 $c6" > "$PM_TARGET"
-        echo "$tc $ts" > "$PM_TRIP"
-        echo "$gl" > "$PM_GPU"
-        echo "$ddr $llcc" > "$PM_BUS"
-        echo "$zn" > "$PM_ZONES"
-        rm -f "$PM_STAGE" "$PM_DIR/.tripped"
-        # Write .profile last so a concurrent guard tick never pairs the new name with old targets.
-        echo "$name" > "$PM_PROFILE"
-
-        if [ -f "$PM_OFF" ]; then
-            echo "ok:$name $c0/$c6 gpu$gl ddr$ddr llcc$llcc trip$tc/$ts $zn (switched_off)"
-            exit 0
+        pm_enter profile
+        # When leaving module control, undo the old profile's optional tweaks.
+        if [ ! -f "$PM_OFF" ] && [ "$zn" = kernel ] && [ "$(pm_zones_kernel)" = no ]; then
+            sh "$PM_DIR/restore.sh" >/dev/null || { echo err:restore_failed; exit 1; }
         fi
-
-        if [ "$zn" = "module" ] && [ -d "$PM_DIR/thermal/$k" ]; then
-            . "$PM_DIR/lib/thermal.sh"
-            pm_thermal_swap "$k" >/dev/null 2>&1 || pm_logw "profile: thermal swap FAILED for $k (continuing with re-pin)"
-        else
-            . "$PM_DIR/lib/thermal.sh"
-            pm_thermal_revert 2 >/dev/null 2>&1
-        fi
-
-        sh "$PM_DIR/tune.sh" apply >/dev/null 2>&1
-        echo "ok:$name $c0/$c6 gpu$gl ddr$ddr llcc$llcc trip$tc/$ts $zn"
-        ;;
+        pm_save_profile "$name" "$c0" "$c6" "$gl" "$ddr" "$llcc" "$tc" "$ts" "$zn" ||
+            { echo err:config; exit 1; }
+        rm -f "$PM_DIR/.gov"
+        if [ -f "$PM_OFF" ]; then echo "ok:$name (switched_off)"; exit 0; fi
+        sh "$PM_DIR/tune.sh" apply ;;
 esac

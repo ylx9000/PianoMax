@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Build release/PianoMax-<version>.zip from module/.
-// Uses forward-slash entry names and unix 0755 mode expected by KernelSU.
+// Uses forward-slash entry names and unix 0755 script mode expected by KernelSU.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -14,19 +14,7 @@ const prop = fs.readFileSync(path.join(modDir, "module.prop"), "utf8");
 const ver = (prop.match(/^version=(.*)$/m) || [])[1];
 if (!ver) { console.error("version not found in module.prop"); process.exit(1); }
 
-function walk(dir, rel) {
-  const out = [];
-  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (e.name.startsWith(".") || e.name.startsWith("_")) continue;
-    if (rel === "thermal" && e.name === "README.txt") continue;
-    if (rel && rel.startsWith("thermal/") && e.name === "README.txt") continue;
-    const p = path.join(dir, e.name);
-    const r = rel ? rel + "/" + e.name : e.name;
-    if (e.isDirectory()) out.push(...walk(p, r));
-    else out.push({ name: r, data: fs.readFileSync(p) });
-  }
-  return out;
-}
+const manifest = JSON.parse(fs.readFileSync(path.join(root, "tools/package-files.json"), "utf8"));
 
 // Validate presets.txt before packaging.
 {
@@ -42,16 +30,21 @@ function walk(dir, rel) {
     for (const [label, v] of [["cpu0", c0], ["cpu6", c6], ["gpu", gpu], ["ddr", ddr], ["llcc", llcc], ["tripC", tc], ["tripS", ts]]) {
       if (!/^\d+$/.test(v)) throw new Error("presets.txt row " + k + ": " + label + " is not an integer");
     }
+    if (Number(gpu) > 12 || Number(c0) < 556800 || Number(c0) > 3532800 ||
+        Number(c6) < 1017600 || Number(c6) > 4320000 || Number(ddr) < 547000 ||
+        Number(ddr) > 4761000 || Number(llcc) < 350000 || Number(llcc) > 1211000)
+      throw new Error("preset outside supported range: " + k);
     if (Number(c0) >= Number(c6)) throw new Error("presets.txt row " + k + ": cpu0 >= cpu6");
-    if (!(Number(tc) >= 80000 && Number(tc) <= 110000)) throw new Error("presets.txt row " + k + ": tripC out of range");
-    if (!(Number(ts) >= 40000 && Number(ts) <= 80000)) throw new Error("presets.txt row " + k + ": tripS out of range");
+    if (!(Number(tc) >= 85000 && Number(tc) <= 110000)) throw new Error("presets.txt row " + k + ": tripC out of range");
+    if (!(Number(ts) >= 45000 && Number(ts) <= 75000)) throw new Error("presets.txt row " + k + ": tripS out of range");
     if (!["kernel", "module"].includes(zones)) throw new Error("presets.txt row " + k + ": zones must be kernel|module");
     if (!name) throw new Error("presets.txt row " + k + ": empty display name");
   }
   console.log("presets.txt: " + rows.length + " rows verified");
 }
 
-const files = walk(modDir, "");
+const files = manifest.map(name => ({ name, data: fs.readFileSync(path.join(modDir, name)) }));
+files.push({ name: "LICENSE", data: fs.readFileSync(path.join(root, "LICENSE")) });
 
 // Guard against collapsed "$$" in shell scripts (e.g. /proc/$/ or VAR=$).
 {
@@ -91,7 +84,7 @@ const crc32 = (b) => {
 const chunks = [];
 const central = [];
 let offset = 0;
-const MODE = (0o100755 * 65536) >>> 0;
+
 
 for (const f of files) {
   const comp = zlib.deflateRawSync(f.data, { level: 9 });
@@ -119,7 +112,7 @@ for (const f of files) {
   ch.writeUInt32LE(comp.length, 20);
   ch.writeUInt32LE(f.data.length, 24);
   ch.writeUInt16LE(nb.length, 28);
-  ch.writeUInt32LE(MODE, 38);
+  ch.writeUInt32LE(((f.name.endsWith(".sh") ? 0o100755 : 0o100644) * 65536) >>> 0, 38);
   ch.writeUInt32LE(offset, 42);
   central.push(ch, nb);
 
