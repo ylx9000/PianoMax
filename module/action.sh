@@ -24,19 +24,22 @@ card() {
     echo "  CPU   $(mhz "$CFG/policy0/scaling_cur_freq") / $(mhz "$CFG/policy6/scaling_cur_freq") MHz"
     echo "  GPU   $(pm_cat "$GPU/clock_mhz") MHz"
     echo "  总线  DDR $(mhz "$BUS/DDR/cur_freq") · LLCC $(mhz "$BUS/LLCC/cur_freq")"
-    t1=$(pm_cat /sys/class/thermal/thermal_zone13/temp); pm_num "$t1" || t1=0
-    t2=$(pm_cat /sys/class/thermal/thermal_zone23/temp); pm_num "$t2" || t2=0
-    t3=$(pm_cat /sys/class/power_supply/battery/temp);   pm_num "$t3" || t3=0
-    # Report "-" when clusters are spoofed instead of printing the 25 C placeholder.
-    SPOOFED=$(cat "$PM_DIR/.spoof" 2>/dev/null)
-    case "$SPOOFED" in
-        on|max|normal) CV="-"; GV="-" ;;
-                *)     CV=$((t1 / 1000)); GV=$((t2 / 1000)) ;;
-    esac
-    echo "  温度  CPU ${CV}° GPU ${GV}° 电池 $((t3 / 10))°"
+    # Reuse the same validated temperature fields as the WebUI.
+    CV="-"; GV="-"; BV="-"
+    while IFS='=' read -r key value; do
+        pm_num "$value" || continue
+        case "$key" in
+            t_cpu) CV=$value ;;
+            t_gpu) GV=$value ;;
+            t_batt) BV=$value ;;
+        esac
+    done <<EOF
+$(sh "$PM_DIR/status.sh" --snapshot)
+EOF
+    echo "  温度  CPU ${CV}° GPU ${GV}° 电池 ${BV}°"
     av=$(grep MemAvailable /proc/meminfo 2>/dev/null | tr -s ' ' | cut -d' ' -f2)
     pm_num "$av" && echo "  内存  $((av / 1024)) MB 可用"
-    echo "  守护  $(pm_guard_pid >/dev/null 2>&1 && echo 运行中 || echo 已停止)"
+    echo "  守护  $(pm_guard_healthy >/dev/null 2>&1 && echo 运行中 || echo 已停止)"
     echo ""
     echo " ----------------------------------------"
 }
@@ -45,7 +48,7 @@ if [ -f "$PM_OFF" ]; then op=on; else op=off; fi
 reply=$(sh "$PM_DIR/tune.sh" "$op")
 case "$reply" in
     ok:on) card "已开启" "" ;;
-    ok:off) card "已关闭" "已恢复记录的原值" ;;
+    ok:off) card "已关闭" "已执行还原，保留更低的系统 CPU 上限" ;;
     warn:*) card "部分参数未生效" "$reply" ;;
     *) card "操作未完成" "$reply"; exit 1 ;;
 esac

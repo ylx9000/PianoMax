@@ -100,7 +100,7 @@ cmd_set() {
                 node=$CFG/policy6/scaling_max_freq
                 pair="$(pm_base0) $v"
             fi
-            pm_wr "$node" "$v" && pm_get got "$node" || { echo err:write; exit 3; }
+            pm_write_cap "$node" "$v" && pm_get got "$node" || { echo err:write; exit 3; }
             pm_atomic "$PM_TARGET" "$pair" || { echo err:config; exit 3; }
             [ "$got" = "$v" ] || { echo "warn:clamped:$got"; exit 0; }
             echo "ok:$v"; exit 0 ;;
@@ -129,6 +129,7 @@ cmd_set() {
                 *) echo "err:bad_governor"; exit 2 ;;
             esac ;;
         trip|trip_skin)
+            case "$v" in 0*) echo err:out_of_range; exit 2 ;; esac
             pm_num "$v" || { echo "err:not_a_number"; exit 2; }
             cur=$(cat "$PM_TRIP" 2>/dev/null || echo "105000 60000")
             a=$(echo "$cur" | cut -d' ' -f1); b=$(echo "$cur" | cut -d' ' -f2)

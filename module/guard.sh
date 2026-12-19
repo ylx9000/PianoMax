@@ -38,12 +38,19 @@ stage_to() {
         pm_get _c0 "$CFG/policy0/scaling_max_freq" && pm_get _c6 "$CFG/policy6/scaling_max_freq" || return 1
         [ "$_c0" -lt "$a" ] && a=$_c0
         [ "$_c6" -lt "$b" ] && b=$_c6
+    elif [ "$1" -lt "$STAGE" ]; then
+        # A tighter ceiling introduced during cooling belongs to another policy.
+        read -r _old0 _old6 < "$PM_STAGE" || return 1
+        pm_get _c0 "$CFG/policy0/scaling_max_freq" && pm_get _c6 "$CFG/policy6/scaling_max_freq" || return 1
+        pm_num "$_old0" && pm_num "$_old6" && pm_range "$_c0" 1 "$_old0" && pm_range "$_c6" 1 "$_old6" || return 1
+        [ "$_c0" -lt "$_old0" ] && [ "$_c0" -lt "$a" ] && a=$_c0
+        [ "$_c6" -lt "$_old6" ] && [ "$_c6" -lt "$b" ] && b=$_c6
     fi
     if [ "$1" -gt 0 ]; then
         pm_atomic "$PM_STAGE" "$a $b" && pm_atomic "$PM_DIR/.level" "$1" || return 1
     fi
-    pm_wr "$CFG/policy0/scaling_max_freq" "$a" &&
-        pm_wr "$CFG/policy6/scaling_max_freq" "$b" || return 1
+    pm_write_cap "$CFG/policy0/scaling_max_freq" "$a" &&
+        pm_write_cap "$CFG/policy6/scaling_max_freq" "$b" || return 1
     pm_get r0 "$CFG/policy0/scaling_max_freq" && pm_range "$r0" 1 "$a" &&
         pm_get r6 "$CFG/policy6/scaling_max_freq" && pm_range "$r6" 1 "$b" || return 1
     [ "$1" -gt 0 ] || rm -f "$PM_STAGE" "$PM_DIR/.level"
@@ -72,7 +79,10 @@ pm_now || exit 1
 LAST_CHANGE=$PM_NOW
 # Wait for the parent apply to finish before taking over.
 while ! pm_lock; do sleep 1; done
-pm_guard_up || exit 0
+if ! pm_guard_up; then
+    [ -f "$PM_OFF" ] || sh "$PM_DIR/restore.sh" >/dev/null
+    exit $?
+fi
 if [ -f "$PM_DIR/.tripped" ] || [ -f "$PM_DIR/.restore_pending" ]; then
     trip "$(pm_cat "$PM_DIR/.tripped")"
 elif [ -f "$PM_STAGE" ]; then
@@ -131,8 +141,8 @@ while pm_guard_up; do
         pm_guard_up || break
         case "$DECISION" in
             cap)
-                if [ "$c0" -gt "$a" ]; then pm_wr "$CFG/policy0/scaling_max_freq" "$a" || trip cap_failed; fi
-                if [ "$STAGE" = 0 ] && [ "$c6" -gt "$b" ]; then pm_wr "$CFG/policy6/scaling_max_freq" "$b" || trip cap_failed; fi ;;
+                if [ "$c0" -gt "$a" ]; then pm_write_cap "$CFG/policy0/scaling_max_freq" "$a" || trip cap_failed; fi
+                if [ "$STAGE" = 0 ] && [ "$c6" -gt "$b" ]; then pm_write_cap "$CFG/policy6/scaling_max_freq" "$b" || trip cap_failed; fi ;;
             down) stage_to $((STAGE+1)) || trip write_failed ;;
             restore)
                 if [ "$VALID" != 1 ]; then trip sensors
@@ -168,7 +178,7 @@ while pm_guard_up; do
     fi
     sleep 1
 done
-if [ -f "$PM_DIR/disable" ] && [ ! -f "$PM_OFF" ]; then
+if { [ -f "$PM_DIR/disable" ] || [ -f "$PM_DIR/remove" ]; } && [ ! -f "$PM_OFF" ]; then
     while ! pm_lock; do sleep 1; done
-    sh "$PM_DIR/restore.sh" >/dev/null
+    [ -f "$PM_OFF" ] || sh "$PM_DIR/restore.sh" >/dev/null
 fi

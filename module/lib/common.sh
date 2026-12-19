@@ -111,6 +111,7 @@ pm_state_rebuild() {
     fi
     _rb=""
     IFS= read -r _rb < "$PM_PROFILE" 2>/dev/null
+    [ "$1" != balanced ] || _rb=均衡
     case "$_rb" in
         省电) _rbk=powersave ;;
         均衡) _rbk=balanced ;;
@@ -140,8 +141,10 @@ pm_trip_pair_vars() {
     if [ -n "$_tp_v" ]; then
         _tp_x=${_tp_v%% *}
         _tp_y=${_tp_v#* }
-        pm_num "$_tp_x" && PM_TRIPC=$_tp_x
-        [ "$_tp_y" != "$_tp_v" ] && pm_num "$_tp_y" && PM_TRIPS=$_tp_y
+        if pm_valid_trips "$_tp_x" "$_tp_y"; then
+            PM_TRIPC=$_tp_x
+            PM_TRIPS=$_tp_y
+        fi
     fi
     return 0
 }
@@ -235,9 +238,12 @@ pm_guard_pid() {
     echo "$p"
 }
 
-pm_guard_healthy() {
-    pm_guard_pid >/dev/null && pm_now && pm_get _beat "$PM_DIR/.heartbeat" &&
+pm_heartbeat_fresh() {
+    pm_now && pm_get _beat "$PM_DIR/.heartbeat" &&
         pm_num "$_beat" && [ "$PM_NOW" -ge "$_beat" ] && [ $((PM_NOW-_beat)) -le 15 ]
+}
+pm_guard_healthy() {
+    pm_guard_pid >/dev/null && pm_heartbeat_fresh
 }
 
 pm_guard_up() {

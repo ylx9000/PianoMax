@@ -16,6 +16,8 @@ class Runtime(unittest.TestCase):
             s=path.read_text()
             s=re.sub(r'(?<![\w}])/(sys/|dev/\.pianomax|dev/cpuctl/|proc/sys/|data/|odm/)',str(self.root)+r'/\1',s)
             s=s.replace('echo $$ > '+str(self.root)+'/sys/fs/cgroup/cgroup.procs','true')
+            # A standalone BusyBox shell may prefer its own chown over PATH.
+            s=s.replace('chown root:system', '"$FIXTURE/bin/chown" root:system')
             path.write_text(s)
         # The saved paths mirror absolute node names, including fixture prefix.
         bin=self.root/'bin'
@@ -122,6 +124,21 @@ class Runtime(unittest.TestCase):
         self.wait_for('.state','tripped')
         self.assertEqual((self.root/(self.cpu+'0/scaling_governor')).read_text(),'walt\n')
 
+    def test_refresh_cache_and_card(self):
+        settings=self.root/'bin/settings'
+        settings.write_text(settings.read_text().replace('case "$1" in',
+            'echo "$3" >> "$FIXTURE/requests"\ncase "$1" in'))
+        for _ in range(2):
+            self.assertIn('p_refresh=null',self.run_sh('webroot/control.sh','snapshot','snapshot'))
+        self.assertEqual((self.root/'requests').read_text().splitlines(),['user_refresh_rate'])
+        self.put('user_refresh_rate',90)
+        self.assertIn('p_refresh=90',self.run_sh('webroot/control.sh','full'))
+        self.assertIn('p_refresh=90',self.run_sh('webroot/control.sh','snapshot','snapshot'))
+        self.put('sys/class/thermal/thermal_zone23/type','ambient')
+        out=self.run_sh('action.sh')
+        self.assertIn('CPU 42° GPU -° 电池 -°',out)
+        self.assertIn('已关闭',out)
+
     def test_read_failure(self):
         (self.root/(self.cpu+'6/scaling_cur_freq')).unlink()
         out=self.run_sh('webroot/control.sh','snapshot','snapshot')
@@ -146,6 +163,213 @@ class Runtime(unittest.TestCase):
         self.assertEqual((self.mod/'.zones').read_text().strip(),'kernel')
         self.assertEqual((self.root/self.table).read_text(),'user\n')
         self.assertEqual(self.run_sh('webroot/control.sh','set','zones','on',ok=False),'err:unsupported_rom')
+
+    def test_remove_restores_before_uninstall(self):
+        self.run_sh('profile.sh','performance')
+        self.wait_for('.state','on|')
+        (self.mod/'remove').touch()
+        for _ in range(65):
+            if not (self.mod/'.guard_lock/pid').exists(): break
+            time.sleep(.1)
+        self.assertFalse((self.mod/'.guard_lock/pid').exists())
+        self.assertEqual((self.root/self.table).read_bytes(),b'user\n')
+        self.assertEqual((self.root/'sys/class/thermal/thermal_zone1/mode').read_text(),'enabled\n')
+        self.assertFalse((self.root/'speed_mode_enable').exists())
+        self.assertIn('state=disabled',self.run_sh('webroot/control.sh','full'))
+
+    def test_active_writer(self):
+        # Keep the first watchdog check. Omit the permanent background process.
+        code=(self.mod/'boot-completed.sh').read_text().split('\n(\n')[0]
+        code=code.replace('sleep 30','pm_guard_start() { touch "$PM_DIR/.attempted"; }')
+        (self.mod/'watch-once.sh').write_text(code)
+        link=self.mod/'.writer'
+        link.symlink_to(str(os.getpid()))
+        self.run_sh('watch-once.sh')
+        self.assertFalse((self.mod/'.attempted').exists())
+        link.unlink()
+        child=subprocess.Popen(['/bin/true'])
+        child.wait()
+        link.symlink_to(str(child.pid))
+        self.run_sh('watch-once.sh')
+        self.assertTrue((self.mod/'.attempted').exists())
+        self.run_sh(None,'pm_lock && pm_unlock')
+
+    def test_ota_incremental_fallback(self):
+        # Both 309 OTA headers carry this build incremental. Do not relax the gate.
+        getprop=self.root/'bin/getprop'
+        getprop.write_text(getprop.read_text().replace('OS3.0.309.0.WPYCNXM','16OS3.1.260906.170846810.QCPDCN.S'))
+        self.run_sh('profile.sh','performance')
+        self.wait_for('.state','on|')
+        info=self.run_sh('webroot/control.sh','full').splitlines()
+        self.assertIn('zones=kernel',info)
+        self.assertIn('rom_supported=0',info)
+        self.assertEqual((self.root/self.table).read_bytes(),b'user\n')
+        self.assertEqual(self.run_sh('webroot/control.sh','set','zones','on',ok=False),'err:unsupported_rom')
+
+    def test_snapshot_rejects_misclassified_temperatures(self):
+        self.put('sys/class/thermal/thermal_zone23/type','ambient')
+        self.put('sys/class/thermal/thermal_zone57/type','battery')
+        self.put('sys/class/thermal/thermal_zone57/temp',99000)
+        self.put('module/.trip','099000 088000')
+        for mode in ('full','snapshot'):
+            out=self.run_sh('webroot/control.sh','snapshot',mode).splitlines()
+            self.assertIn('sensors_valid=0',out)
+            self.assertIn('t_gpu=-1',out)
+            self.assertIn('t_skin=-',out)
+            self.assertIn('trip_c=105',out)
+        self.put('sys/class/thermal/thermal_zone23/type','gpu')
+        self.put('sys/class/thermal/thermal_zone57/type','quiet_therm')
+        self.put('sys/class/thermal/thermal_zone57/temp',42000)
+        out=self.run_sh('webroot/control.sh','snapshot','snapshot').splitlines()
+        self.assertIn('t_skin=42',out)
+        self.assertIn('sensors_valid=1',out)
+
+    def test_wrong_sensor_roles(self):
+        for zone,kind,real in [(23,'ambient','gpu'),(23,'cpu0','gpu'),(57,'battery','quiet_therm'),(57,'ambient','quiet_therm')]:
+            self.put(f'sys/class/thermal/thermal_zone{zone}/type',kind)
+            self.run_sh(None,'pm_build_zone_cache; ! pm_sample')
+            self.put(f'sys/class/thermal/thermal_zone{zone}/type',real)
+        self.run_sh(None,'pm_build_zone_cache; pm_sample')
+
+    def test_unscaled_readings(self):
+        for i in (1,8,23,57):
+            self.put(f'sys/class/thermal/thermal_zone{i}/temp',42)
+        self.run_sh(None,'pm_build_zone_cache; ! pm_sample')
+
+    def test_recovery_respects_tighter_limits(self):
+        src=(self.mod/'guard.sh').read_text()
+        fn=src[src.index('stage_to()'):src.index('trip() {')]
+        for c0,c6,w0,w6 in [(1200000,1555200,1200000,1555200),(1958400,2400000,2400000,2841600)]:
+            self.put('module/.target','2400000 2841600')
+            self.put('module/.stage','1958400 2400000')
+            self.put('module/.level',1)
+            # Record the actual level-1 writes before simulating an external cap.
+            self.put(self.cpu+'0/scaling_max_freq',3532800)
+            self.put(self.cpu+'6/scaling_max_freq',4320000)
+            self.run_sh(None, """
+                pm_write_cap "$CFG/policy0/scaling_max_freq" 1958400 &&
+                pm_write_cap "$CFG/policy6/scaling_max_freq" 2400000
+            """)
+            p0=self.put(self.cpu+'0/scaling_max_freq',c0)
+            p6=self.put(self.cpu+'6/scaling_max_freq',c6)
+            self.run_sh(None,fn+'\nSTAGE=1; PM_NOW=1234; TC=42000; TS=35000; stage_to 0')
+            self.assertEqual((int(p0.read_text()),int(p6.read_text())),(w0,w6))
+            # Each case is a separate application session.
+            self.run_sh(None, """
+                pm_restore_cap "$CFG/policy0/scaling_max_freq" &&
+                pm_restore_cap "$CFG/policy6/scaling_max_freq"
+            """)
+
+    def test_external_change_before_switch(self):
+        self.run_sh(None, """
+        . ./lib/thermal.sh
+        pm_table_reload() { return 0; }
+        pm_thermal_swap performance || exit 1
+        echo external > "$T_FILE.new" && mv -f "$T_FILE.new" "$T_FILE" || exit 2
+        pm_thermal_swap extreme && exit 3
+        pm_thermal_revert && [ "$(cat "$T_FILE")" = external ]
+        """)
+
+    def test_verify_saved_table_on_reapply(self):
+        self.run_sh(None, """
+        . ./lib/thermal.sh
+        pm_table_reload() { return 0; }
+        pm_thermal_swap performance || exit 1
+        echo bad > "$T_BACK/original"
+        ! pm_thermal_swap performance
+        """)
+
+    def test_profile_after_zones_off(self):
+        ifpc=self.put('sys/class/kgsl/kgsl-3d0/ifpc',1)
+        perf=self.put('sys/module/perfmgr/parameters/perfmgr_enable',1)
+        self.run_sh('profile.sh','performance')
+        self.wait_for('.state','on|')
+        self.assertEqual(ifpc.read_text().strip(),'0')
+        self.assertEqual(self.run_sh('webroot/control.sh','set','zones','off'),'ok:off')
+        self.run_sh('profile.sh','balanced')
+        self.assertEqual(ifpc.read_text().strip(),'1')
+        self.assertEqual(perf.read_text().strip(),'1')
+        self.assertFalse((self.root/'user_refresh_rate').exists())
+        self.assertFalse((self.root/'speed_mode_enable').exists())
+
+    def test_snapshot_guard_down(self):
+        self.run_sh('tune.sh','on')
+        self.wait_for('.state','on|')
+        self.run_sh(None,'pm_guard_stop')
+        for mode in ['full','snapshot']:
+            self.assertIn('guard=down',self.run_sh('webroot/control.sh','snapshot',mode))
+        self.run_sh('tune.sh','off')
+
+
+    def test_existing_limits_across_apply_manual_and_off(self):
+        p0=self.put(self.cpu+'0/scaling_max_freq',1555200)
+        p6=self.put(self.cpu+'6/scaling_max_freq',1958400)
+        self.run_sh('tune.sh','on')
+        self.wait_for('.state','on|')
+        self.assertEqual((int(p0.read_text()),int(p6.read_text())),(1555200,1958400))
+        self.assertEqual(self.run_sh('webroot/control.sh','set','cpu_max0','3072000'),'warn:clamped:1555200')
+        self.put(self.cpu+'6/scaling_max_freq',1200000)
+        self.run_sh('tune.sh','apply')
+        self.assertEqual(int(p6.read_text()),1200000)
+        self.put(self.cpu+'0/scaling_max_freq',1200000)
+        self.assertEqual(self.run_sh('tune.sh','off'),'ok:off')
+        self.assertEqual((int(p0.read_text()),int(p6.read_text())),(1200000,1200000))
+        for k in ('cap0','cap6'):
+            self.assertFalse((self.root/'dev/.pianomax-values'/k).exists())
+
+    def test_owned_caps_can_rise_and_preserve_new_bound(self):
+        p0=self.root/(self.cpu+'0/scaling_max_freq')
+        self.run_sh(None, """
+            n="$CFG/policy0/scaling_max_freq"
+            pm_write_cap "$n" 1555200 && pm_write_cap "$n" 2400000 &&
+                [ "$(cat "$n")" = 2400000 ] || exit 1
+            echo 1958400 > "$n"
+            pm_write_cap "$n" 1200000 && [ "$(cat "$n")" = 1200000 ] ||
+                exit 2
+            pm_write_cap "$n" 3072000 && [ "$(cat "$n")" = 1958400 ] ||
+                exit 3
+            pm_restore_cap "$n"
+        """)
+        self.assertEqual(int(p0.read_text()),1958400)
+
+    def test_cpu_metadata_failure_is_retryable(self):
+        self.run_sh('tune.sh','on')
+        self.wait_for('.state','on|')
+        meta=self.root/'dev/.pianomax-values/cap0'
+        backup=meta.read_bytes()
+        meta.write_text('invalid')
+        self.assertEqual(self.run_sh('tune.sh','off',ok=False),'err:restore_failed')
+        self.assertTrue((self.mod/'.restore_pending').exists())
+        self.assertEqual(int((self.root/(self.cpu+'0/scaling_max_freq')).read_text()),2400000)
+        meta.write_bytes(backup)
+        self.assertEqual(self.run_sh('tune.sh','off'),'ok:off')
+        self.assertFalse((self.mod/'.restore_pending').exists())
+        self.assertEqual(int((self.root/(self.cpu+'0/scaling_max_freq')).read_text()),3532800)
+
+    def test_corrupt_config_repaired_without_bypassing_cooldown(self):
+        self.run_sh('tune.sh','on')
+        self.wait_for('.state','on|')
+        self.assertEqual(self.run_sh('webroot/control.sh','set','trip','0105000',ok=False),'err:out_of_range')
+        self.put('module/.trip','junk')
+        self.wait_for('.state','tripped')
+        self.assertEqual(self.run_sh('tune.sh','off'),'ok:off')
+        self.assertTrue((self.mod/'.tripped').exists())
+        self.assertEqual((self.mod/'.trip').read_text().strip(),'100000 55000')
+        self.assertEqual((self.mod/'.zones').read_text().strip(),'kernel')
+        self.run_sh(None,'pm_config_valid')
+        self.assertEqual(self.run_sh('tune.sh','on',ok=False),'err:cooling')
+        self.wait_for('.state','tripped')
+        self.assertEqual((self.root/self.table).read_bytes(),b'user\n')
+
+    def test_non_piano_cannot_activate(self):
+        getprop=self.root/'bin/getprop'
+        getprop.write_text(getprop.read_text().replace('echo piano','echo other'))
+        self.assertEqual(self.run_sh('tune.sh','on',ok=False),'err:unsupported_device')
+        self.assertEqual(self.run_sh('webroot/control.sh','set','refresh','120',ok=False),'err:unsupported_device')
+        self.assertFalse((self.mod/'.target').exists())
+        self.assertFalse((self.mod/'.guard_lock').exists())
+        self.assertFalse((self.root/'dev/.pianomax-values').exists())
+        self.assertEqual((self.root/self.table).read_bytes(),b'user\n')
 
     def test_owned_files(self):
         self.run_sh(None, """
