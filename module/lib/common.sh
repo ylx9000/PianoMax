@@ -16,12 +16,18 @@ fi
 PM_LOG=$PM_DIR/pianomax.log
 PM_STATE=$PM_DIR/.state
 PM_TARGET=$PM_DIR/.target
+PM_MIN_TARGET=$PM_DIR/.min_target
 PM_STAGE=$PM_DIR/.stage
 PM_TRIP=$PM_DIR/.trip
 PM_GPU=$PM_DIR/.gpu
+PM_GPU_MINP=$PM_DIR/.gpu_minp
 PM_BUS=$PM_DIR/.bus
 PM_ZONES=$PM_DIR/.zones
 PM_PROFILE=$PM_DIR/.profile
+PM_NOLIMIT=$PM_DIR/.nolimit
+PM_JOYOSE=$PM_DIR/.joyose
+PM_CPUIDLE=$PM_DIR/.cpuidle
+PM_UPMIG=$PM_DIR/.upmigrate
 PM_OFF=/data/adb/modules/.pianomax_off
 PM_PERSIST=/data/adb/.pianomax
 
@@ -63,6 +69,43 @@ pm_wr() {
     [ -e "$1" ] || { PM_FAILS=$((PM_FAILS + 1)); pm_loge "wr_miss: node absent $1"; return 1; }
     if pm_remember "$1" && echo "$2" > "$1" 2>/dev/null; then return 0; fi
     PM_FAILS=$((PM_FAILS + 1)); pm_loge "wr_fail: kernel refused $1 value=$2"; return 1
+}
+
+pm_wr_opt() {
+    [ -e "$1" ] || return 0
+    _pm_had=0
+    [ -s "$PM_SAVED/${1#/}" ] && _pm_had=1
+    if pm_remember "$1" && echo "$2" > "$1" 2>/dev/null; then return 0; fi
+    [ "$_pm_had" = 1 ] || rm -f "$PM_SAVED/${1#/}"
+    pm_logd "wr_opt: skipped $1 value=$2"
+    return 0
+}
+
+pm_pin_opt() {
+    [ -e "$1" ] || return 0
+    _pm_had=0; [ -s "$PM_SAVED/${1#/}" ] && _pm_had=1
+    _pm_mf="$PM_SAVED/modes/${1#/}"
+    _pm_hadm=0; [ -s "$_pm_mf" ] && _pm_hadm=1
+    _pm_m=""
+    pm_remember "$1" || return 0
+    if [ "$_pm_hadm" = 0 ]; then
+        _pm_m=$(stat -c %a "$1" 2>/dev/null)
+        if pm_num "$_pm_m"; then
+            mkdir -p "${_pm_mf%/*}" && pm_atomic "$_pm_mf" "$_pm_m"
+        fi
+    fi
+    chmod 644 "$1" 2>/dev/null || true
+    if echo "$2" > "$1" 2>/dev/null; then
+        chmod 444 "$1" 2>/dev/null || true
+        return 0
+    fi
+    if [ "$_pm_hadm" = 0 ]; then
+        pm_num "$_pm_m" && chmod "$_pm_m" "$1" 2>/dev/null || true
+        rm -f "$_pm_mf"
+    fi
+    [ "$_pm_had" = 1 ] || rm -f "$PM_SAVED/${1#/}"
+    pm_logd "pin_opt: skipped $1 value=$2"
+    return 0
 }
 
 # Output: "<manager>|<module_root>"
@@ -117,7 +160,8 @@ pm_state_rebuild() {
         均衡) _rbk=balanced ;;
         性能) _rbk=performance ;;
         极限) _rbk=extreme ;;
-        *) _rbk=balanced ;;
+        狂暴) _rbk=overdrive ;;
+        *) _rbk=overdrive ;;
     esac
     _rbl=""
     [ -s "$PM_DIR/presets.txt" ] && \
@@ -126,6 +170,23 @@ pm_state_rebuild() {
     set -- $_rbl
     shift
     pm_save_profile "$@" || return 1
+    if [ "$_rbk" = overdrive ]; then
+        pm_atomic "$PM_NOLIMIT" 1
+        pm_atomic "$PM_CPUIDLE" 1
+        pm_atomic "$PM_JOYOSE" 1
+        pm_atomic "$PM_MIN_TARGET" "$2 $3"
+        pm_atomic "$PM_GPU_MINP" 0
+    elif [ "$_rbk" = extreme ]; then
+        rm -f "$PM_NOLIMIT" "$PM_CPUIDLE" "$PM_JOYOSE"
+        pm_atomic "$PM_MIN_TARGET" "2400000 2841600"
+        pm_atomic "$PM_GPU_MINP" 3
+    elif [ "$_rbk" = performance ]; then
+        rm -f "$PM_NOLIMIT" "$PM_CPUIDLE" "$PM_JOYOSE"
+        pm_atomic "$PM_MIN_TARGET" "1555200 1958400"
+        pm_atomic "$PM_GPU_MINP" 6
+    else
+        rm -f "$PM_NOLIMIT" "$PM_CPUIDLE" "$PM_JOYOSE" "$PM_MIN_TARGET" "$PM_GPU_MINP"
+    fi
     rm -f "$PM_DIR/.gov"
     pm_logn "state_rebuild: from preset $_rbk"
     return 0
@@ -156,6 +217,19 @@ pm_trip_compute() { set -- $(pm_trip_pair); echo "$1"; }
 pm_trip_skin()    { set -- $(pm_trip_pair); echo "$2"; }
 
 pm_gpu_level() { v=$(pm_cat "$PM_GPU" | tr -d ' '); pm_num "$v" && echo "$v" || echo 0; }
+pm_gpu_minp() {
+    v=$(pm_cat "$PM_GPU_MINP" | tr -d ' ')
+    if pm_num "$v" && [ "$v" -ge 0 ] && [ "$v" -le 13 ]; then
+        echo "$v"
+        return 0
+    fi
+    case "$(pm_preset_key)" in
+        overdrive)   echo 0 ;;
+        extreme)     echo 3 ;;
+        performance) echo 6 ;;
+        *)           echo 12 ;;
+    esac
+}
 pm_bus_ddr()   { v=$(pm_cat "$PM_BUS" | cut -d' ' -f1); pm_num "$v" && echo "$v" || echo 4761000; }
 pm_bus_llcc()  { v=$(pm_cat "$PM_BUS" | cut -d' ' -f2); pm_num "$v" && echo "$v" || echo 1211000; }
 
@@ -167,7 +241,7 @@ pm_zones_kernel() {
 pm_profile_name() {
     v=""
     IFS= read -r v < "$PM_PROFILE" 2>/dev/null
-    [ -n "$v" ] && echo "$v" || echo 均衡
+    [ -n "$v" ] && echo "$v" || echo 狂暴
 }
 
 # Only cache scaling_available_frequencies when it still includes cpuinfo_max_freq.
@@ -229,6 +303,27 @@ pm_base6()  { v=$(pm_cat "$PM_TARGET" | cut -d' ' -f2); pm_num "$v" && echo "$v"
 
 pm_target0() { v=$(pm_stage0); [ -n "$v" ] && echo "$v" || pm_base0; }
 pm_target6() { v=$(pm_stage6); [ -n "$v" ] && echo "$v" || pm_base6; }
+
+pm_min0() {
+    v=$(pm_cat "$PM_MIN_TARGET" | cut -d' ' -f1)
+    if pm_num "$v"; then echo "$v"; return 0; fi
+    [ "$(pm_zones_kernel)" = no ] || return 0
+    case "$(pm_preset_key)" in
+        overdrive)   pm_base0 ;;
+        extreme)     echo 2400000 ;;
+        performance) echo 1555200 ;;
+    esac
+}
+pm_min6() {
+    v=$(pm_cat "$PM_MIN_TARGET" | cut -d' ' -f2)
+    if pm_num "$v"; then echo "$v"; return 0; fi
+    [ "$(pm_zones_kernel)" = no ] || return 0
+    case "$(pm_preset_key)" in
+        overdrive)   pm_base6 ;;
+        extreme)     echo 2841600 ;;
+        performance) echo 1958400 ;;
+    esac
+}
 
 pm_guard_pid() {
     p=""

@@ -2,6 +2,26 @@
 
 本文件记录 PianoMax 各版本的显著变更，格式参照 Keep a Changelog。
 
+## v1.0.0-beta.10 - 2026-12-20
+
+版本码 11。扩展为五档调度（省电 / 均衡 / 性能 / 极限 / 狂暴），新装默认狂暴档，提供独立狂暴无降档热表与一键切换、28 场景热表接管、双通道主动顶频、GPU 锁存清除与全链路总线 / WALT 激进调优，并升级原生液态玻璃 WebUI。同时依据 Xiaomi Pad 8 Pro（`piano` / `OS3.0.308.0.WPYCNXM` / 内核 `6.6.118`）实机完整日志与原厂 `super.img` / `dtbo.img` / `vendor_boot.img` 深度剖析，修复实机 262 条 `restore_failed` 死循环、28 次 `sensors` 误触发与 `failures=3`。
+
+### 修复
+
+- **`lib/safety.sh` & `status.sh`** 基于 `vendor_boot.img` / `dtbo.img` 真实节点重构温区识别：新增 `pm_zone_is_cpu`（匹配 `cpu-[0-9]*`、`cpuss-*`）、`pm_zone_is_gpu`（匹配 `gpuss-*`）与 `pm_zone_is_skin`（匹配 `quiet_therm`、`wifi_therm`、`display_therm`、`backlight_therm`、`charger1_therm`、`xo-therm` 等），动态选取主 CPU/GPU 传感器并彻底避开原 `zone 57..68` 的 PMIC/BCL 非皮肤读数，解决实机 `valid=0` 与 `reason=sensors` 连续跳闸。
+- **`lib/common.sh` & `restore.sh` & `lib/safety.sh`** 修复 `pm_wr_opt` / `pm_pin_opt` 先快照后写入导致拒写节点残留脏快照的缺陷（写入失败即清理新建快照并还原权限）；`restore.sh` 调整为先 `pm_clear_spoof` 再 `pm_thermal_revert` 恢复原厂热表，第一遍先还原 `scaling_min_freq` 等普通节点、第二遍再还原 `scaling_max_freq`；节点当前值已等于原值时直接视作成功；`pm_restore_cap` 在回读处于 `[1, 原值]` 区间内即视为还原完成，彻底消除 `restore_failed` 死循环。
+- **`lib/apply.sh` & `webroot/control.sh`** 移除 SM8750P 6.6.118 恒拒写的 6 个旧 GPU 节点（`force_clk_on`、`force_bus_on`、`force_rail_on`、`force_no_nap`、`popp`、`devfreq/governor`）；`tune_sched` 将 GKI2 无 debugfs 节点 `base_slice_ns` / `migration_cost_ns` 降为可选 `pm_wr_opt`；`sched_upmigrate` / `sched_downmigrate` 自适应单值（SM8750P 6+2 双簇）/双值格式；`pin_cpu` 在 `perf2-hal-1-0` 应用启动瞬时钳制（约 600 ms）后自动延时复写一次且不计入硬失败。
+- **`thermal/overdrive/thermal-normal.conf` & `lib/thermal.sh` & `customize.sh`** 从原厂 `odm/etc/thermal-nolimits.conf` 引入 `[MONITOR-DYNAMIC-TTJ]`（`dynamic_tj=1105105`），并在 `pin_cpu` 同步写入 `/sys/class/thermal/thermal_message/dynamic_tj`；场景热表 `T_SCENES` 扩展至 28 项以覆盖 `OS3.0.308.0` `odm/etc/` 全部国行场景表；升级安装时自动清理旧版遗留 `.restore_pending` / `.tripped` 锁。
+
+### 变更
+
+- **`presets.txt` & `lib/common.sh` & `lib/safety.sh` & `profile.sh`** 新增第 5 档 `狂暴 (overdrive)`（`3532800 / 4320000` 全核锁满、GPU `0/0` 锁死 `1100 MHz`、绊线 `120/90 °C`，自动开启 `nolimit=1`、`cpuidle=1`、`joyose=1`）；`极限 (extreme)` 保留保险丝（底频 `2400000 / 2841600`、GPU `0/3`、绊线 `112/78 °C`）；`性能` 档提升至 `3321600 / 3993600`（GPU `2/6`、绊线 `108/68 °C`）；`pm_write_cap` 直接写入目标上限并支持完整还原首次快照；取消单一固件增量号限制。
+- **`thermal/overdrive/thermal-normal.conf` & `thermal/extreme/thermal-normal.conf` & `thermal/performance/thermal-normal.conf`** 新增独立狂暴热表（全温阶锁定满频、关闭热拔核与 Boost 限制、GPU `target=0`、充电阶梯 `42–52 °C`），并拉开性能与极限热表梯度。
+- **`lib/thermal.sh`** 扩展至 28 张日常与游戏场景热表同步部署，单文件施加 `chattr +i` 防云控锁，还原时完整解锁并恢复原表或清理新增文件。
+- **`post-fs-data.sh` & `lib/apply.sh` & `guard.sh`** 恢复冷启 GPU `1100 MHz` 阶梯解锁与守护进程 `cooling_device(type=gpu)` 锁存清除；模块接管时启用 `cpu_limits` + `scaling_max_freq` 双通道主动顶频、`scaling_min_freq` 锁底频、`sconfig=-1` 锁、GPU 锁存清除、DDR/LLCC/L3 全链路拉满、激进 WALT / `uclamp` / `cpuset` / `cpuidle` 禁深睡、144 Hz 强制底刷与 `com.xiaomi.joyose` 抑制；常规降档冷却缩短至 20 秒并支持 `clear_trip` 一键解除。
+- **`post-fs-data.sh` & `service.sh` & `lib/common.sh` & `lib/apply.sh` & `restore.sh`** 新增 `.boot_probe` 40 秒开机防环启保护；新增 `pm_pin_opt` 记录原值与原权限后只读锁定，还原时完整解锁恢复；补齐 `metis` / `migt` / `glk` 厂商介入抑制、`miuibooster` 与 `vendor_tcpdump` 停用、8 核在线保障、`bus_dcvs` 全域 `hw_max_freq` 动态拉满与 `devfreq` 带宽扫描、`sched_busy_hysteresis_enable_cpus=255`、`sched_force_lb_enable=0` 与 LPM 预测抑制。
+- **`status.sh` & `webroot/control.sh` & `webroot/index.html`** 性能页新增通栏红色「狂暴」第 5 档按钮，新增 `nolimit`、`joyose`、`cpuidle`、`upmigrate`、`cpu_min0`、`cpu_min6`、`gpu_minp` 与 `clear_trip` 控制项及运行状态展示；WebUI 升级为单通道晶莹 SVG 位移折射底栏（静息柔光胶囊与浮起水滴双层 GPU 交叉渐变、零回流零滤镜重建、高亮色随水滴流淌）、双对角菲涅尔细高光边、全站光学折射液态开关（含点击闪现与拖拽跟手拉伸）、系统页新增「液态玻璃」独立开关（支持 `localStorage` 持久化与轻量磨砂降级）、滚动边缘微光联动、方向感知页签切换动效与 240 Hz 子步进弹性弹簧物理。
+
 ## v1.0.0-beta.9 - 2026-12-19
 
 版本码 10。适用于小米平板 8 Pro（piano）与 KernelSU，仅经模拟测试。请先读[升级说明](release/RELEASE-NOTES-beta.9.md#升级说明)。

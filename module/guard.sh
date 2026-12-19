@@ -33,22 +33,10 @@ stage_to() {
     case "$1" in 2) percent=78 ;; 1) percent=88 ;; 0) percent=100 ;; *) return 1 ;; esac
     a=$(pm_step_down "$CFG/policy0" "$(pm_base0)" "$percent") || return 1
     b=$(pm_step_down "$CFG/policy6" "$(pm_base6)" "$percent") || return 1
-    # Back-off must never raise an already lower system limit.
-    if [ "$1" -gt "$STAGE" ]; then
-        pm_get _c0 "$CFG/policy0/scaling_max_freq" && pm_get _c6 "$CFG/policy6/scaling_max_freq" || return 1
-        [ "$_c0" -lt "$a" ] && a=$_c0
-        [ "$_c6" -lt "$b" ] && b=$_c6
-    elif [ "$1" -lt "$STAGE" ]; then
-        # A tighter ceiling introduced during cooling belongs to another policy.
-        read -r _old0 _old6 < "$PM_STAGE" || return 1
-        pm_get _c0 "$CFG/policy0/scaling_max_freq" && pm_get _c6 "$CFG/policy6/scaling_max_freq" || return 1
-        pm_num "$_old0" && pm_num "$_old6" && pm_range "$_c0" 1 "$_old0" && pm_range "$_c6" 1 "$_old6" || return 1
-        [ "$_c0" -lt "$_old0" ] && [ "$_c0" -lt "$a" ] && a=$_c0
-        [ "$_c6" -lt "$_old6" ] && [ "$_c6" -lt "$b" ] && b=$_c6
-    fi
     if [ "$1" -gt 0 ]; then
         pm_atomic "$PM_STAGE" "$a $b" && pm_atomic "$PM_DIR/.level" "$1" || return 1
     fi
+    [ "$(pm_zones_kernel)" = no ] && pm_cpu_limits_wr "$a" "$b"
     pm_write_cap "$CFG/policy0/scaling_max_freq" "$a" &&
         pm_write_cap "$CFG/policy6/scaling_max_freq" "$b" || return 1
     pm_get r0 "$CFG/policy0/scaling_max_freq" && pm_range "$r0" 1 "$a" &&
@@ -74,6 +62,7 @@ COOL_SINCE=""
 REASON=""
 TICK=0
 PREV=0
+BAD_SAMP=0
 pm_build_zone_cache
 pm_now || exit 1
 LAST_CHANGE=$PM_NOW
@@ -105,15 +94,29 @@ while pm_guard_up; do
     pm_thresholds
     TRIPC=$PM_TRIPC
     TRIPS=$PM_TRIPS
-    VALID=1
-    pm_sample || VALID=0
+    RAW_VALID=1
+    pm_sample || RAW_VALID=0
     TC=$PM_TMAX
     TS=$PM_TSKIN
     if [ "$(getprop init.svc.mi_thermald)" != running ]; then
-        VALID=0
+        RAW_VALID=0
         start mi_thermald 2>/dev/null
     fi
-    if [ -f "$PM_DIR/.config_pending" ] || ! pm_config_valid; then VALID=0; fi
+    if [ -f "$PM_DIR/.config_pending" ] || ! pm_config_valid; then
+        RAW_VALID=0
+        BAD_SAMP=5
+    elif [ "$RAW_VALID" = 1 ]; then
+        BAD_SAMP=0
+    else
+        BAD_SAMP=$((BAD_SAMP + 1))
+    fi
+    if [ "$NOLIMIT" = "1" ]; then
+        VALID=1
+    elif [ "$BAD_SAMP" -ge 5 ]; then
+        VALID=0
+    else
+        VALID=1
+    fi
     if [ -f "$PM_DIR/.tripped" ] && [ "$STAGE" -ne 3 ]; then
         STAGE=3; COOL_SINCE=""; REASON=apply_failed
     fi
@@ -123,26 +126,86 @@ while pm_guard_up; do
         if [ $((TICK % 30)) -eq 0 ]; then DECISION=restore; else DECISION=hold; fi
     fi
 
-    # Never push through lower system limits during cooling or kernel control.
+    # Active repin: hold both directions (up and down) under module control.
     if [ "$DECISION" = hold ] && [ "$STAGE" -lt 3 ]; then
         pm_get c0 "$CFG/policy0/scaling_max_freq"
         pm_get c6 "$CFG/policy6/scaling_max_freq"
         if [ "$STAGE" -gt 0 ]; then
-            read -r a b < "$PM_STAGE" || DECISION=restore
-            pm_range "$c0" 1 "$a" && pm_range "$c6" 1 "$b" || DECISION=restore
+            if ! read -r a b < "$PM_STAGE"; then
+                DECISION=restore
+            elif ! pm_range "$c0" 1 "$a" || ! pm_range "$c6" 1 "$b"; then
+                DECISION=cap
+            fi
         elif [ "$ZONES_KERNEL" = module ] && [ ! -s "$PM_DIR/.thermal_mode" ]; then
             DECISION=restore
-        elif read -r a b < "$PM_TARGET" && pm_num "$c0" && pm_num "$c6" &&
-             { [ "$c0" -gt "$a" ] || [ "$c6" -gt "$b" ]; }; then
-            DECISION=cap
+        elif read -r a b < "$PM_TARGET" && pm_num "$c0" && pm_num "$c6"; then
+            if [ "$ZONES_KERNEL" = module ]; then
+                if [ "$c0" != "$a" ] || [ "$c6" != "$b" ]; then
+                    DECISION=cap
+                elif [ "$NOLIMIT" = "1" ] || [ "$(pm_preset_key)" = overdrive ]; then
+                    _m0=$(pm_min0); _m6=$(pm_min6)
+                    _cm0=$(pm_cat "$CFG/policy0/scaling_min_freq")
+                    _cm6=$(pm_cat "$CFG/policy6/scaling_min_freq")
+                    _g0=$(pm_cat "$CFG/policy0/scaling_governor")
+                    _gwant=$(pm_cat "$PM_DIR/.gov")
+                    [ -n "$_gwant" ] || _gwant=performance
+                    if { pm_num "$_m0" && pm_num "$_cm0" && [ "$_cm0" -lt "$_m0" ]; } ||
+                       { pm_num "$_m6" && pm_num "$_cm6" && [ "$_cm6" -lt "$_m6" ]; } ||
+                       { [ -n "$_g0" ] && [ "$_g0" != "$_gwant" ]; }; then
+                        DECISION=cap
+                    fi
+                fi
+                if [ "$DECISION" = hold ] && [ -d "$GPU" ]; then
+                    _gtp=$(pm_cat "$GPU/thermal_pwrlevel")
+                    _gmax=$(pm_cat "$GPU/max_pwrlevel")
+                    _gwant_l=$(pm_gpu_level)
+                    if { [ -n "$_gtp" ] && [ "$_gtp" != "0" ]; } ||
+                       { [ -n "$_gmax" ] && [ "$_gmax" != "$_gwant_l" ]; }; then
+                        DECISION=gpu_repin
+                    fi
+                fi
+                if [ "$DECISION" = hold ] && [ -e "$TM/sconfig" ]; then
+                    _sc=$(pm_cat "$TM/sconfig")
+                    [ -n "$_sc" ] && [ "$_sc" != "-1" ] && DECISION=sconfig_repin
+                fi
+            elif [ "$c0" -gt "$a" ] || [ "$c6" -gt "$b" ]; then
+                DECISION=cap
+            fi
         fi
     fi
+
     if [ "$DECISION" != hold ] && pm_lock; then
         pm_guard_up || break
         case "$DECISION" in
             cap)
-                if [ "$c0" -gt "$a" ]; then pm_write_cap "$CFG/policy0/scaling_max_freq" "$a" || trip cap_failed; fi
-                if [ "$STAGE" = 0 ] && [ "$c6" -gt "$b" ]; then pm_write_cap "$CFG/policy6/scaling_max_freq" "$b" || trip cap_failed; fi ;;
+                if [ "$ZONES_KERNEL" = module ]; then
+                    pm_cpu_limits_wr "$a" "$b"
+                    [ "$c0" != "$a" ] && pm_write_cap "$CFG/policy0/scaling_max_freq" "$a"
+                    [ "$c6" != "$b" ] && pm_write_cap "$CFG/policy6/scaling_max_freq" "$b"
+                    if [ "$STAGE" = 0 ] && { [ "$NOLIMIT" = "1" ] || [ "$(pm_preset_key)" = overdrive ]; }; then
+                        _m0=$(pm_min0); _m6=$(pm_min6)
+                        pm_num "$_m0" && [ -e "$CFG/policy0/scaling_min_freq" ] && pm_wr_opt "$CFG/policy0/scaling_min_freq" "$_m0"
+                        pm_num "$_m6" && [ -e "$CFG/policy6/scaling_min_freq" ] && pm_wr_opt "$CFG/policy6/scaling_min_freq" "$_m6"
+                        _gwant=$(pm_cat "$PM_DIR/.gov")
+                        [ -n "$_gwant" ] || _gwant=performance
+                        pm_wr_opt "$CFG/policy0/scaling_governor" "$_gwant"
+                        pm_wr_opt "$CFG/policy6/scaling_governor" "$_gwant"
+                    fi
+                else
+                    if [ "$c0" -gt "$a" ]; then pm_write_cap "$CFG/policy0/scaling_max_freq" "$a" || trip cap_failed; fi
+                    if [ "$STAGE" = 0 ] && [ "$c6" -gt "$b" ]; then pm_write_cap "$CFG/policy6/scaling_max_freq" "$b" || trip cap_failed; fi
+                fi ;;
+            gpu_repin)
+                pm_gpu_clear_latch
+                _gwant_l=$(pm_gpu_level)
+                _gwant_m=$(pm_gpu_minp)
+                [ "$_gwant_m" -ge "$_gwant_l" ] || _gwant_m=$_gwant_l
+                [ -e "$GPU/max_pwrlevel" ] && echo "$_gwant_l" > "$GPU/max_pwrlevel" 2>/dev/null
+                [ -e "$GPU/min_pwrlevel" ] && echo "$_gwant_m" > "$GPU/min_pwrlevel" 2>/dev/null
+                pm_logd "gpu_repin: tp=$(pm_cat $GPU/thermal_pwrlevel) max=$_gwant_l min=$_gwant_m" ;;
+            sconfig_repin)
+                pm_wr_opt "$TM/sconfig" -1
+                pm_logd "sconfig_repin: forced -1" ;;
             down) stage_to $((STAGE+1)) || trip write_failed ;;
             restore)
                 if [ "$VALID" != 1 ]; then trip sensors
@@ -167,13 +230,13 @@ while pm_guard_up; do
     fi
     case "$STAGE" in
         3) state="tripped $REASON" ;;
-        0) state=on ;;
+        0) [ "$NOLIMIT" = "1" ] && state=nolimit || state=on ;;
         *) state="backoff $STAGE" ;;
     esac
     pm_atomic "$PM_STATE" "$state|$TC|$TS|$VALID|$PM_NOW"
     echo "$PM_NOW" > "$PM_DIR/.heartbeat"
     if [ $((TICK % 30)) -eq 0 ]; then
-        pm_logd "alive stage=$STAGE tc=$TC ts=$TS valid=$VALID real=$PM_REAL"
+        pm_logd "alive stage=$STAGE nolimit=$NOLIMIT tc=$TC ts=$TS valid=$VALID real=$PM_REAL"
         pm_log_trim
     fi
     sleep 1

@@ -29,6 +29,7 @@ case "$1" in
     restore|off)
         pm_enter restore
         touch "$PM_OFF" || exit 1
+        rm -f "$PM_DIR/.boot_probe"
         pm_guard_stop || { echo err:guard; exit 1; }
         sh "$PM_DIR/restore.sh" >/dev/null || { echo err:restore_failed; exit 1; }
         # Repair a broken profile only after a successful explicit shutdown.

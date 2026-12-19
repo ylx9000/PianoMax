@@ -18,7 +18,7 @@ const manifest = JSON.parse(fs.readFileSync(path.join(root, "tools/package-files
 
 // Validate presets.txt before packaging.
 {
-  const KEYS = ["powersave", "balanced", "performance", "extreme"];
+  const KEYS = ["powersave", "balanced", "performance", "extreme", "overdrive"];
   const raw = fs.readFileSync(path.join(modDir, "presets.txt"), "utf8");
   const rows = raw.split(/\r?\n/).filter(l => l && !l.startsWith("#"));
   if (rows.length !== KEYS.length) throw new Error("presets.txt: expected " + KEYS.length + " rows, got " + rows.length);
@@ -35,8 +35,8 @@ const manifest = JSON.parse(fs.readFileSync(path.join(root, "tools/package-files
         Number(ddr) > 4761000 || Number(llcc) < 350000 || Number(llcc) > 1211000)
       throw new Error("preset outside supported range: " + k);
     if (Number(c0) >= Number(c6)) throw new Error("presets.txt row " + k + ": cpu0 >= cpu6");
-    if (!(Number(tc) >= 85000 && Number(tc) <= 110000)) throw new Error("presets.txt row " + k + ": tripC out of range");
-    if (!(Number(ts) >= 45000 && Number(ts) <= 75000)) throw new Error("presets.txt row " + k + ": tripS out of range");
+    if (!(Number(tc) >= 85000 && Number(tc) <= 120000)) throw new Error("presets.txt row " + k + ": tripC out of range");
+    if (!(Number(ts) >= 45000 && Number(ts) <= 90000)) throw new Error("presets.txt row " + k + ": tripS out of range");
     if (!["kernel", "module"].includes(zones)) throw new Error("presets.txt row " + k + ": zones must be kernel|module");
     if (!name) throw new Error("presets.txt row " + k + ": empty display name");
   }

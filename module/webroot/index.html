@@ -12,47 +12,87 @@
 <link rel="icon" type="image/png" href="logo.png">
 <style>
 :root{
-  --bg:#f7f7f8; --surface:#ffffff; --surface-2:#fbfbfc; --field:#f2f2f4;
-  --fg:#101013; --fg-2:#5c5c66; --fg-3:#8e8e99;
-  --line:#e6e6ea; --line-2:#f0f0f3;
-  --accent:#0a66ff; --accent-fg:#ffffff; --accent-soft:#e8f0ff;
-  --ok:#0f9d58; --warn:#c2740a; --bad:#d93b3b;
-  --ok-soft:#e6f6ec; --warn-soft:#fdf3e2; --bad-soft:#fdeceb;
-  --radius:14px; --radius-sm:10px; --radius-pill:999px;
-  --shadow:0 1px 2px rgba(16,16,19,.06);
+  --bg:#eef1f6; --surface:rgba(255,255,255,.78); --surface-2:rgba(255,255,255,.56); --field:rgba(15,23,42,.058);
+  --fg:#0f141e; --fg-2:#4b5568; --fg-3:#758096;
+  --line:rgba(15,23,42,.08); --line-2:rgba(15,23,42,.06);
+  --accent:#0a66ff; --accent-fg:#ffffff; --accent-soft:rgba(10,102,255,.11);
+  --ok:#0f9d58; --warn:#c2740a; --bad:#e03131;
+  --ok-soft:rgba(15,157,88,.13); --warn-soft:rgba(194,116,10,.14); --bad-soft:rgba(224,49,49,.12);
+  --radius:22px; --radius-sm:14px; --radius-pill:999px;
+  --shadow:0 8px 24px rgba(15,23,42,.05), 0 1px 2px rgba(15,23,42,.03);
+  --glass-bg:rgba(255,255,255,.80); --glass-bg-strong:rgba(255,255,255,.94);
+  --glass-border:rgba(15,23,42,.08);
+  --glass-rim:rgba(255,255,255,.96); --glass-rim2:rgba(164,196,236,.44); --glass-mid:rgba(15,23,42,.04);
+  --dock-bg:rgba(255,255,255,.42); --dock-fg:rgba(22,28,40,.76);
+  --dock-rim:rgba(255,255,255,.94); --dock-rim2:rgba(156,194,242,.62); --dock-mid:rgba(15,23,42,.08);
+  --dock-rest:rgba(15,23,42,.065); --dock-rest-rim:rgba(255,255,255,.85);
+  --lens-fill:rgba(255,255,255,.04); --lens-rim:rgba(255,255,255,.98); --lens-rim2:rgba(176,214,255,.82);
+  --lens-edge-in:rgba(255,255,255,.96); --lens-edge-bot:rgba(255,255,255,.45); --lens-drop:rgba(15,23,42,.13);
+  --glow-a:rgba(76,144,255,.12); --glow-b:rgba(128,162,255,.08);
   --ease:cubic-bezier(.32,.72,0,1);
+  --pm-ang:138deg; --pm-dock-ang:135deg; --pm-heat:0; --pm-hx:50%; --pm-hy:50%;
 }
 /* Duplicate dark tokens here so html[data-theme="auto"] paints dark before JS runs. */
 html[data-theme="dark"]{
-  --bg:#0b0b0d; --surface:#141418; --surface-2:#101013; --field:#1c1c21;
-  --fg:#f2f2f5; --fg-2:#a5a5b0; --fg-3:#6f6f7a;
-  --line:#26262d; --line-2:#1d1d23;
-  --accent:#4c8dff; --accent-fg:#08111f; --accent-soft:#122036;
-  --ok:#43c07a; --warn:#e0a33c; --bad:#ff6b6b;
-  --ok-soft:#0f2418; --warn-soft:#2a1f0d; --bad-soft:#2a1313;
-  --shadow:0 1px 2px rgba(0,0,0,.5);
+  --bg:#06070a; --surface:rgba(22,24,31,.80); --surface-2:rgba(16,18,24,.72); --field:rgba(255,255,255,.072);
+  --fg:#f2f5fc; --fg-2:#a8b2c6; --fg-3:#737e93;
+  --line:rgba(255,255,255,.10); --line-2:rgba(255,255,255,.058);
+  --accent:#4f94ff; --accent-fg:#050d1a; --accent-soft:rgba(79,148,255,.16);
+  --ok:#43c07a; --warn:#efb347; --bad:#ff5252;
+  --ok-soft:rgba(67,192,122,.15); --warn-soft:rgba(239,179,71,.15); --bad-soft:rgba(255,82,82,.14);
+  --shadow:0 10px 28px rgba(0,0,0,.38), 0 1px 2px rgba(0,0,0,.28);
+  --glass-bg:rgba(22,24,31,.80); --glass-bg-strong:rgba(26,29,38,.92);
+  --glass-border:rgba(255,255,255,.10);
+  --glass-rim:rgba(255,255,255,.18); --glass-rim2:rgba(255,255,255,.08); --glass-mid:rgba(255,255,255,.02);
+  --dock-bg:rgba(16,18,24,.44); --dock-fg:rgba(240,244,252,.84);
+  --dock-rim:rgba(255,255,255,.46); --dock-rim2:rgba(255,255,255,.22); --dock-mid:rgba(255,255,255,.03);
+  --dock-rest:rgba(255,255,255,.10); --dock-rest-rim:rgba(255,255,255,.18);
+  --lens-fill:rgba(255,255,255,.018); --lens-rim:rgba(255,255,255,.86); --lens-rim2:rgba(196,226,255,.62);
+  --lens-edge-in:rgba(255,255,255,.68); --lens-edge-bot:rgba(255,255,255,.18); --lens-drop:rgba(0,0,0,.32);
+  --glow-a:rgba(56,104,216,.09); --glow-b:rgba(92,76,188,.06);
 }
 @media (prefers-color-scheme: dark){
   html[data-theme="auto"]{
-    --bg:#0b0b0d; --surface:#141418; --surface-2:#101013; --field:#1c1c21;
-    --fg:#f2f2f5; --fg-2:#a5a5b0; --fg-3:#6f6f7a;
-    --line:#26262d; --line-2:#1d1d23;
-    --accent:#4c8dff; --accent-fg:#08111f; --accent-soft:#122036;
-    --ok:#43c07a; --warn:#e0a33c; --bad:#ff6b6b;
-    --ok-soft:#0f2418; --warn-soft:#2a1f0d; --bad-soft:#2a1313;
-    --shadow:0 1px 2px rgba(0,0,0,.5);
+    --bg:#06070a; --surface:rgba(22,24,31,.80); --surface-2:rgba(16,18,24,.72); --field:rgba(255,255,255,.072);
+    --fg:#f2f5fc; --fg-2:#a8b2c6; --fg-3:#737e93;
+    --line:rgba(255,255,255,.10); --line-2:rgba(255,255,255,.058);
+    --accent:#4f94ff; --accent-fg:#050d1a; --accent-soft:rgba(79,148,255,.16);
+    --ok:#43c07a; --warn:#efb347; --bad:#ff5252;
+    --ok-soft:rgba(67,192,122,.15); --warn-soft:rgba(239,179,71,.15); --bad-soft:rgba(255,82,82,.14);
+    --shadow:0 10px 28px rgba(0,0,0,.38), 0 1px 2px rgba(0,0,0,.28);
+    --glass-bg:rgba(22,24,31,.80); --glass-bg-strong:rgba(26,29,38,.92);
+    --glass-border:rgba(255,255,255,.10);
+    --glass-rim:rgba(255,255,255,.18); --glass-rim2:rgba(255,255,255,.08); --glass-mid:rgba(255,255,255,.02);
+    --dock-bg:rgba(16,18,24,.44); --dock-fg:rgba(240,244,252,.84);
+    --dock-rim:rgba(255,255,255,.46); --dock-rim2:rgba(255,255,255,.22); --dock-mid:rgba(255,255,255,.03);
+    --dock-rest:rgba(255,255,255,.10); --dock-rest-rim:rgba(255,255,255,.18);
+    --lens-fill:rgba(255,255,255,.018); --lens-rim:rgba(255,255,255,.86); --lens-rim2:rgba(196,226,255,.62);
+    --lens-edge-in:rgba(255,255,255,.68); --lens-edge-bot:rgba(255,255,255,.18); --lens-drop:rgba(0,0,0,.32);
+    --glow-a:rgba(56,104,216,.09); --glow-b:rgba(92,76,188,.06);
   }
 }
+html[data-mode="overdrive"]{
+  --glow-a:rgba(204,46,52,.11); --glow-b:rgba(176,72,38,.06);
+  --lens-rim2:rgba(255,196,182,.52);
+}
 *,*::before,*::after{box-sizing:border-box}
-html,body{margin:0;padding:0;background:var(--bg)}
+html,body{margin:0;padding:0;background:var(--bg);min-height:100%}
 html{color-scheme:light dark}
 body{
+  position:relative;
   background:var(--bg);color:var(--fg);
   font:15px/1.55 "MiSans","MiSans VF","HarmonyOS Sans",-apple-system,system-ui,Roboto,"Noto Sans CJK SC","PingFang SC",sans-serif;
   -webkit-font-smoothing:antialiased;
-  padding:0 max(16px,env(safe-area-inset-right)) max(32px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+  padding:0 max(16px,env(safe-area-inset-right)) max(112px,calc(env(safe-area-inset-bottom) + 102px)) max(16px,env(safe-area-inset-left));
   -webkit-tap-highlight-color:transparent;
   overscroll-behavior-y:contain;
+}
+body::before{
+  content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;
+  background:
+    radial-gradient(72% 38% at 16% 0%, var(--glow-a) 0%, transparent 72%),
+    radial-gradient(56% 32% at 88% 6%, var(--glow-b) 0%, transparent 74%);
+  transition:background .5s var(--ease);
 }
 :focus{outline:none}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
@@ -70,18 +110,40 @@ html[data-theme="dark"] .brand-light-img{display:block}
 }
 header .ver{font-size:12px;color:var(--fg-3);margin-left:2px}
 header .grow{flex:1}
-.icon{width:34px;height:34px;border-radius:var(--radius-sm);border:1px solid var(--line);
-  background:var(--surface);color:var(--fg-2);display:flex;align-items:center;justify-content:center;
-  cursor:pointer;transition:background .15s var(--ease);font-size:15px;line-height:1}
-.icon:active{background:var(--field)}
+/* Subtle Fresnel rim mask shared by glass surfaces */
+.card,.tile,.verdict,.prof button,.icon,.btn,.dock,.dock-lens{position:relative}
+.card::after,.tile::after,.verdict::after,.prof button::after,.icon::after,.btn::after,.dock::after,.dock-lens::after{
+  content:"";position:absolute;inset:0;padding:1px;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(var(--pm-ang,138deg), var(--glass-rim) 0%, rgba(255,255,255,.04) 28%, var(--glass-mid) 52%, var(--glass-rim2) 78%, var(--glass-rim) 100%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;
+  mask-composite:exclude;
+}
+.dock::after{
+  padding:1px;
+  background:linear-gradient(var(--pm-dock-ang,135deg), var(--dock-rim) 0%, rgba(255,255,255,.06) 28%, var(--dock-mid) 52%, var(--dock-rim2) 78%, var(--dock-rim) 100%);
+}
+.dock-lens::after{
+  padding:1.3px;
+  background:linear-gradient(var(--pm-ang,138deg), var(--lens-rim) 0%, rgba(255,255,255,.08) 28%, rgba(255,255,255,.02) 52%, var(--lens-rim2) 78%, var(--lens-rim) 100%);
+}
+.icon{width:36px;height:36px;border-radius:var(--radius-sm);border:0;
+  background:radial-gradient(ellipse at var(--pm-hx,50%) var(--pm-hy,50%), rgba(255,255,255,calc(.24 * var(--pm-heat,0))), transparent 68%), var(--glass-bg);
+  -webkit-backdrop-filter:blur(18px) saturate(1.45);backdrop-filter:blur(18px) saturate(1.45);
+  color:var(--fg-2);display:flex;align-items:center;justify-content:center;
+  cursor:pointer;font-size:15px;line-height:1;
+  transition:transform .46s cubic-bezier(.22,1.32,.36,1), background .22s var(--ease), box-shadow .24s var(--ease), color .18s var(--ease);
+  box-shadow:var(--shadow);will-change:transform}
 .verdict{
   display:flex;align-items:flex-start;gap:12px;
-  background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
-  padding:14px 15px;margin-bottom:12px;box-shadow:var(--shadow);
-  transition:background .2s var(--ease),border-color .2s var(--ease);
+  background:var(--glass-bg);-webkit-backdrop-filter:blur(18px) saturate(1.45);backdrop-filter:blur(18px) saturate(1.45);
+  border:0;border-radius:var(--radius);
+  padding:14px 16px;margin-bottom:12px;
+  box-shadow:var(--shadow);
+  transition:background .22s var(--ease);
 }
-.verdict.warn{background:var(--warn-soft);border-color:transparent}
-.verdict.bad{background:var(--bad-soft);border-color:transparent}
+.verdict.warn{background:var(--warn-soft)}
+.verdict.bad{background:var(--bad-soft)}
 .verdict:not(.warn):not(.bad) .l2{display:none}
 .verdict .dot{width:9px;height:9px;border-radius:50%;margin-top:7px;flex:none;background:var(--ok)}
 .verdict.warn .dot{background:var(--warn)}
@@ -91,52 +153,117 @@ header .grow{flex:1}
 .verdict .l2{font-size:12.5px;color:var(--fg-2);margin-top:3px;line-height:1.5}
 .verdict .act{font-size:12.5px;color:var(--accent);font-weight:600;cursor:pointer;flex:none;
   padding:5px 11px;border-radius:var(--radius-pill);background:var(--surface);border:1px solid var(--line);
-  transition:transform .12s var(--ease)}
-.verdict .act:active{transform:scale(.96)}
+  transition:transform .46s cubic-bezier(.22,1.32,.36,1), background .22s var(--ease), box-shadow .24s var(--ease), color .18s var(--ease);
+  will-change:transform}
 .verdict .act[hidden]{display:none}
   /* Four-tier selector for the temperature spoof switch. */
   .seg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
   .seg button{font:inherit;font-size:12.5px;font-weight:600;padding:9px 4px;border-radius:10px;
     border:1px solid var(--line);background:transparent;color:var(--fg-2);cursor:pointer;
-    transition:background .12s,border-color .12s,color .12s;white-space:nowrap}
-  .seg button:active{transform:scale(.97)}
+    transition:transform .46s cubic-bezier(.22,1.32,.36,1), background .22s var(--ease), border-color .18s var(--ease), color .18s var(--ease);
+    white-space:nowrap;will-change:transform}
   .seg button[aria-checked="true"]{background:var(--accent-soft);border-color:transparent;color:var(--accent)}
   .seg button[disabled]{opacity:.42;cursor:not-allowed}
   .seg button[aria-checked="true"][data-tier="max"]{background:var(--warn-soft);color:var(--warn)}
-.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px}
-.tile{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-sm);padding:10px 8px;text-align:center;box-shadow:var(--shadow);min-width:0}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:18px}
+.tile{background:var(--glass-bg);-webkit-backdrop-filter:blur(18px) saturate(1.45);backdrop-filter:blur(18px) saturate(1.45);
+  border:0;border-radius:17px;padding:11px 8px;text-align:center;
+  box-shadow:var(--shadow);min-width:0}
 .tile .v{font-size:15px;font-weight:650;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tile .k{font-size:12px;color:var(--fg-3);margin-top:2px}
 .tile.hot .v{color:var(--warn)}
 .tile.bad .v{color:var(--bad)}
-nav{display:flex;gap:4px;background:var(--field);padding:4px;border-radius:var(--radius-pill);margin-bottom:16px}
-nav button{flex:1;border:0;background:transparent;color:var(--fg-2);font:inherit;font-size:13.5px;font-weight:550;
-  padding:8px 4px;border-radius:var(--radius-pill);cursor:pointer;appearance:none;-webkit-appearance:none;
-  transition:background .18s var(--ease),color .18s var(--ease)}
-nav button.on{background:var(--surface);color:var(--fg);font-weight:650;box-shadow:var(--shadow)}
-nav button:focus:not(:focus-visible){outline:none}
+/* Floating single-pass refractive glass capsule dock with clipped accent layer & clear droplet lens */
+nav.dock{
+  position:fixed;left:50%;transform:translateX(-50%);bottom:max(14px,env(safe-area-inset-bottom));z-index:70;
+  width:min(calc(100% - 28px),464px);height:64px;padding:5px;border-radius:999px;
+  display:flex;align-items:stretch;gap:0;overflow:visible;isolation:isolate;
+  background:var(--dock-bg);
+  -webkit-backdrop-filter:url(#pmDockFx) blur(2.5px) contrast(1.06) brightness(1.04) saturate(1.45);
+  backdrop-filter:url(#pmDockFx) blur(2.5px) contrast(1.06) brightness(1.04) saturate(1.45);
+  border:0;
+  box-shadow:inset 0 1px 1px rgba(255,255,255,.18), inset 0 -1px 2px rgba(0,0,0,.14), 0 12px 32px rgba(0,0,0,.24), 0 2px 8px rgba(0,0,0,.10);
+  touch-action:none;user-select:none;-webkit-user-select:none;
+}
+/* Soft resting pill behind tabs (zero filter cost during idle) */
+.dock-rest{
+  position:absolute;top:5px;left:5px;height:54px;z-index:0;pointer-events:none;border-radius:999px;
+  background:var(--dock-rest);
+  box-shadow:inset 0 .75px 0 var(--dock-rest-rim);
+  transform-origin:center center;will-change:transform,opacity;
+}
+nav.dock button{
+  position:relative;z-index:1;flex:1;border:0;background:transparent;color:var(--dock-fg);
+  font:inherit;font-size:11px;font-weight:600;letter-spacing:.01em;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  padding:4px 2px;border-radius:var(--radius-pill);cursor:pointer;appearance:none;-webkit-appearance:none;
+  transition:color .22s var(--ease);
+}
+nav.dock button svg, .dock-accent-item svg{width:21px;height:21px;display:block}
+nav.dock button.on{color:var(--accent);font-weight:650}
+/* When live spring dock takes over, accent color flows smoothly via #dockAccent clipPath */
+nav.dock.dock-live button.on{color:var(--dock-fg)}
+nav.dock button:focus:not(:focus-visible){outline:none}
+/* Clipped highlight clone layer: paints crisp accent color strictly inside the droplet silhouette */
+.dock-accent{
+  position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden;border-radius:inherit;
+  color:var(--accent);clip-path:inset(0 100% 0 0 round 999px);will-change:clip-path;
+}
+.dock-accent-item{
+  position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  font-size:11px;font-weight:650;letter-spacing:.01em;pointer-events:none;
+}
+html[data-mode="overdrive"] .dock-accent{color:var(--bad)}
+html[data-mode="overdrive"] nav.dock:not(.dock-live) button.on{color:var(--bad)}
+/* Crystal-clear single-channel displacement droplet lens (cross-fades on press/drag/glide) */
+.dock-lens{
+  position:absolute;top:5px;left:5px;height:54px;z-index:3;pointer-events:none;border-radius:999px;
+  background:radial-gradient(ellipse at var(--pm-hx,50%) var(--pm-hy,30%), rgba(255,255,255,calc(.08 * var(--pm-heat,0))), transparent 62%), var(--lens-fill);
+  -webkit-backdrop-filter:url(#pmLensFx) blur(0.2px) contrast(1.10) brightness(1.07) saturate(1.24);
+  backdrop-filter:url(#pmLensFx) blur(0.2px) contrast(1.10) brightness(1.07) saturate(1.24);
+  box-shadow:inset 0 1px 1px var(--lens-edge-in), inset 0 -1px 1.5px var(--lens-edge-bot), 0 6px 20px var(--lens-drop);
+  opacity:0;border:0;transform-origin:center center;will-change:transform,opacity;
+}
+nav.dock.dragging .dock-lens,nav.dock.pressing .dock-lens{
+  box-shadow:inset 0 1.2px 1.5px var(--lens-edge-in), inset 0 -1.2px 2px var(--lens-edge-bot), 0 12px 30px rgba(0,0,0,.30);
+}
 section{display:none}
-section.on{display:block;animation:enter .22s var(--ease)}
+section.on{display:block;animation:pmEnterR .34s cubic-bezier(.22,1,.36,1) both}
+section.on.enter-l{animation-name:pmEnterL}
+section.on.enter-r{animation-name:pmEnterR}
+section.on .group{animation:pmCardUp .36s cubic-bezier(.22,1,.36,1) both}
+section.on .group:nth-child(2){animation-delay:35ms}
+section.on .group:nth-child(n+3){animation-delay:70ms}
 /* Skip layout and animations on hidden panels. */
 section[hidden]{display:none}
-@keyframes enter{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@keyframes pmEnterR{from{opacity:0;transform:translate3d(24px,0,0) scale(.988)}to{opacity:1;transform:none}}
+@keyframes pmEnterL{from{opacity:0;transform:translate3d(-24px,0,0) scale(.988)}to{opacity:1;transform:none}}
+@keyframes pmCardUp{from{opacity:0;transform:translate3d(0,10px,0)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .prof{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-.prof button{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-sm);
-  padding:12px 6px 11px;cursor:pointer;font:inherit;color:var(--fg-2);text-align:center;
-  transition:background .16s var(--ease),border-color .16s var(--ease),color .16s var(--ease),transform .12s var(--ease);
-  box-shadow:var(--shadow);min-width:0;-webkit-appearance:none;appearance:none}
+.prof button{
+  background:radial-gradient(ellipse at var(--pm-hx,50%) var(--pm-hy,50%), rgba(255,255,255,calc(.24 * var(--pm-heat,0))), transparent 66%), var(--glass-bg);
+  -webkit-backdrop-filter:blur(18px) saturate(1.45);backdrop-filter:blur(18px) saturate(1.45);
+  border:0;border-radius:17px;
+  padding:12px 4px 11px;cursor:pointer;font:inherit;color:var(--fg-2);text-align:center;
+  transition:transform .46s cubic-bezier(.22,1.32,.36,1), background .22s var(--ease), color .18s var(--ease), box-shadow .24s var(--ease);
+  box-shadow:var(--shadow);min-width:0;-webkit-appearance:none;appearance:none;will-change:transform}
 .prof button .n{font-size:14.5px;font-weight:650;color:var(--fg);letter-spacing:-.01em;display:block}
-.prof button .d{font-size:11.5px;margin-top:3px;color:var(--fg-3);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.prof button:active{transform:scale(.975)}
-.prof button.on{background:var(--accent);border-color:transparent}
+.prof button .d{font-size:10.5px;margin-top:3px;color:var(--fg-3);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prof button.on{background:linear-gradient(155deg, #2d80ff 0%, var(--accent) 100%);box-shadow:inset 0 1px 4px rgba(255,255,255,.35), 0 10px 24px rgba(10,102,255,.36)}
 .prof button.on .n,.prof button.on .d{color:var(--accent-fg)}
-.prof button.on .d{opacity:.82}
+.prof button.on .d{opacity:.90}
 .prof button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .prof button:focus:not(:focus-visible){outline:none}
+.prof button[data-k="overdrive"]{grid-column:1 / -1;background:radial-gradient(ellipse at var(--pm-hx,50%) var(--pm-hy,50%), rgba(255,140,120,calc(.26 * var(--pm-heat,0))), transparent 66%), var(--bad-soft);-webkit-backdrop-filter:blur(18px) saturate(1.45);backdrop-filter:blur(18px) saturate(1.45)}
+.prof button[data-k="overdrive"] .n{color:var(--bad)}
+.prof button[data-k="overdrive"].on{background:radial-gradient(ellipse at var(--pm-hx,50%) var(--pm-hy,50%), rgba(255,220,180,calc(.26 * var(--pm-heat,0))), transparent 66%), linear-gradient(135deg,#f04a4c 0%,#dc3542 56%,#bf2130 100%);box-shadow:inset 0 1px 4px rgba(255,255,255,.28), 0 10px 26px rgba(220,53,66,.34)}
+.prof button[data-k="overdrive"].on .n,.prof button[data-k="overdrive"].on .d{color:#fff}
 .group{margin-bottom:20px}
-.group>h2{font-size:12px;font-weight:600;color:var(--fg-3);letter-spacing:.04em;text-transform:none;margin:0 0 8px 2px}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow)}
+.group>h2{font-size:12px;font-weight:600;color:var(--fg-3);letter-spacing:.04em;text-transform:none;margin:0 0 8px 4px}
+.card{background:var(--glass-bg);-webkit-backdrop-filter:blur(18px) saturate(1.45);backdrop-filter:blur(18px) saturate(1.45);
+  border:0;border-radius:var(--radius);overflow:hidden;
+  box-shadow:var(--shadow)}
 .row{display:flex;align-items:center;gap:12px;padding:10px 15px;min-height:64px;border-top:1px solid var(--line-2);flex-wrap:nowrap}
 .row.grow{flex-wrap:wrap}
 .row:first-child{border-top:0}
@@ -157,9 +284,10 @@ section[hidden]{display:none}
 /* Keep hidden attribute stronger than display:flex so closed sheets never block taps. */
 .info-ov[hidden]{display:none}
 .info-ov.show{opacity:1}
-.info-card{background:var(--surface);border-radius:22px 22px 0 0;max-width:560px;width:100%;
+.info-card{background:var(--glass-bg-strong);-webkit-backdrop-filter:blur(28px) saturate(1.9);backdrop-filter:blur(28px) saturate(1.9);
+  border:1px solid var(--glass-border);border-bottom:0;border-radius:28px 28px 0 0;max-width:560px;width:100%;
   max-height:78vh;display:flex;flex-direction:column;transform:translateY(56px);
-  transition:transform .3s var(--ease);box-shadow:0 -12px 44px rgba(9,10,14,.24);
+  transition:transform .3s var(--ease);box-shadow:inset 0 1px 0 var(--glass-rim), 0 -14px 48px rgba(9,10,14,.28);
   padding-bottom:env(safe-area-inset-bottom)}
 .info-ov.show .info-card{transform:none}
 .info-grab{width:36px;height:4px;border-radius:2px;background:var(--line);margin:10px auto 2px;flex:none}
@@ -190,20 +318,85 @@ section[hidden]{display:none}
 .tag.ok{background:var(--ok-soft);color:var(--ok)}
 .step{display:flex;align-items:center;gap:0;flex:none;background:var(--field);border-radius:var(--radius-sm);overflow:hidden}
 .step button{width:44px;height:44px;border:0;background:transparent;color:var(--fg);font-size:17px;line-height:1;cursor:pointer;
-  display:flex;align-items:center;justify-content:center;transition:background .12s}
+  display:flex;align-items:center;justify-content:center;
+  transition:transform .46s cubic-bezier(.22,1.32,.36,1), background .18s var(--ease), color .18s var(--ease);will-change:transform}
 .step button:active{background:var(--line)}
 .step button:disabled{color:var(--fg-3);cursor:default}
 .step input{width:92px;height:44px;border:0;background:transparent;color:var(--fg);text-align:center;
   font:inherit;font-size:13.5px;font-variant-numeric:tabular-nums;padding:0;appearance:textfield}
 .step input::-webkit-outer-spin-button,.step input::-webkit-inner-spin-button{appearance:none;margin:0}
-.sw{position:relative;width:52px;height:31px;flex:none;display:inline-flex}
+.sw{position:relative;width:56px;height:32px;flex:none;display:inline-flex;touch-action:pan-y;cursor:pointer}
 .sw input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer;z-index:2}
-.sw .track{width:100%;height:100%;border-radius:var(--radius-pill);background:var(--line);transition:background .2s var(--ease);pointer-events:none}
-.sw .knob{position:absolute;top:3px;left:3px;width:25px;height:25px;border-radius:50%;background:#fff;
-  box-shadow:0 1px 3px rgba(0,0,0,.28);transition:transform .22s var(--ease);pointer-events:none}
-.sw input:checked~.track{background:var(--accent)}
-.sw input:checked~.knob{transform:translateX(21px)}
+.sw .track{width:100%;height:100%;border-radius:var(--radius-pill);background:var(--field);
+  box-shadow:inset 0 1.5px 4px rgba(0,0,0,.18), inset 0 0 0 1px rgba(255,255,255,.14);
+  transition:background .26s var(--ease),box-shadow .26s var(--ease);pointer-events:none}
+.sw .knob{position:absolute;top:4px;left:4px;width:28px;height:24px;border-radius:999px;
+  background:radial-gradient(circle at 32% 28%, #ffffff 0%, #f1f5fb 72%, #dce5f2 100%);
+  box-shadow:0 2px 6px rgba(0,0,0,.28), inset 0 1px 1px #fff;
+  transform:translate3d(0,0,0);transform-origin:center center;
+  transition:transform .38s cubic-bezier(.22,1.28,.36,1), background .22s var(--ease), box-shadow .22s var(--ease);
+  pointer-events:none;will-change:transform}
+.sw .knob::after{
+  content:"";position:absolute;inset:0;padding:1.1px;border-radius:inherit;pointer-events:none;opacity:0;
+  background:linear-gradient(138deg, rgba(255,255,255,.98) 0%, rgba(255,255,255,.10) 32%, rgba(255,255,255,.04) 56%, rgba(190,224,255,.78) 82%, rgba(255,255,255,.96) 100%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude;
+  transition:opacity .2s var(--ease);
+}
+.sw input:checked~.track{background:linear-gradient(135deg,#2e86ff 0%, var(--accent) 100%);box-shadow:inset 0 1px 3px rgba(0,0,0,.16), 0 0 14px rgba(94,160,255,.28)}
+.sw input:checked~.knob{transform:translate3d(20px,0,0)}
+.sw.pm-pressing .knob,.sw.pm-toggling .knob{
+  background:rgba(255,255,255,.14);
+  -webkit-backdrop-filter:url(#pmSwFx) blur(0.2px) contrast(1.12) brightness(1.08) saturate(1.4);
+  backdrop-filter:url(#pmSwFx) blur(0.2px) contrast(1.12) brightness(1.08) saturate(1.4);
+  box-shadow:inset 0 1px 1.2px rgba(255,255,255,.90), inset 0 -1px 1.4px rgba(255,255,255,.28), 0 6px 16px rgba(0,0,0,.24);
+  transition:transform .24s cubic-bezier(.22,1.28,.36,1), background .18s var(--ease), box-shadow .18s var(--ease);
+}
+.sw.pm-pressing .knob{
+  transform:translate3d(var(--sw-x,0px),0,0) scale(var(--sw-sx,1.36),var(--sw-sy,1.24));
+}
+.sw.pm-toggling .knob{
+  transform:translate3d(0,0,0) scale(1.36,1.24);
+}
+.sw.pm-toggling input:checked~.knob{
+  transform:translate3d(20px,0,0) scale(1.36,1.24);
+}
+.sw.pm-pressing .knob::after,.sw.pm-toggling .knob::after{opacity:1}
+.sw.pm-pressing.pm-dragging .knob{transition:background .18s var(--ease), box-shadow .18s var(--ease)}
 .sw input:focus-visible~.track{outline:2px solid var(--accent);outline-offset:2px}
+/* Lightweight fallback appearance when user toggles Liquid Glass off */
+html[data-glass="off"] .card::after,
+html[data-glass="off"] .tile::after,
+html[data-glass="off"] .verdict::after,
+html[data-glass="off"] .prof button::after,
+html[data-glass="off"] .icon::after,
+html[data-glass="off"] .btn::after,
+html[data-glass="off"] .dock::after,
+html[data-glass="off"] .dock-lens::after,
+html[data-glass="off"] .sw .knob::after{display:none}
+html[data-glass="off"] .card,
+html[data-glass="off"] .tile,
+html[data-glass="off"] .verdict,
+html[data-glass="off"] .prof button,
+html[data-glass="off"] .icon,
+html[data-glass="off"] .btn{
+  border:1px solid var(--line);
+  -webkit-backdrop-filter:none;backdrop-filter:none;
+}
+html[data-glass="off"] nav.dock{
+  -webkit-backdrop-filter:blur(18px) saturate(1.15);backdrop-filter:blur(18px) saturate(1.15);
+  border:1px solid var(--line);
+}
+html[data-glass="off"] .dock-lens{display:none}
+html[data-glass="off"] .dock-rest{opacity:1!important}
+html[data-glass="off"] .sw.pm-pressing .knob,
+html[data-glass="off"] .sw.pm-toggling .knob{
+  background:radial-gradient(circle at 32% 28%, #ffffff 0%, #f1f5fb 72%, #dce5f2 100%);
+  -webkit-backdrop-filter:none;backdrop-filter:none;
+  box-shadow:0 2px 6px rgba(0,0,0,.28), inset 0 1px 1px #fff;
+  transform:translate3d(var(--sw-x,0px),0,0) scale(1);
+}
+html[data-glass="off"] .sw.pm-toggling input:checked~.knob{transform:translate3d(20px,0,0)}
 select{border:1px solid var(--line);background:var(--surface);color:var(--fg);font:inherit;font-size:13.5px;
   padding:6px 26px 6px 10px;border-radius:var(--radius-sm);appearance:none;cursor:pointer;color-scheme:inherit;
   background-image:linear-gradient(45deg,transparent 50%,var(--fg-3) 50%),linear-gradient(135deg,var(--fg-3) 50%,transparent 50%);
@@ -212,13 +405,20 @@ select{border:1px solid var(--line);background:var(--surface);color:var(--fg);fo
 .meter i{display:block;height:100%;background:var(--accent);transition:width .4s var(--ease)}
 .meter i.hot{background:var(--warn)} .meter i.bad{background:var(--bad)}
 .note{font-size:12px;color:var(--fg-3);line-height:1.6;margin:8px 2px 0}
-.btn{width:100%;border:1px solid var(--line);background:var(--surface);color:var(--fg);font:inherit;font-size:14px;
-  font-weight:550;padding:12px;border-radius:var(--radius);cursor:pointer;transition:background .15s}
-.btn:active{background:var(--field)}
-.btn.primary{background:var(--accent);color:var(--accent-fg);border-color:transparent}
-.btn.ghost{background:transparent}
+.btn{width:100%;border:0;
+  background:radial-gradient(ellipse at var(--pm-hx,50%) var(--pm-hy,50%), rgba(255,255,255,calc(.30 * var(--pm-heat,0))), transparent 66%), var(--glass-bg);
+  color:var(--fg);font:inherit;font-size:14px;font-weight:550;padding:12px;border-radius:var(--radius-sm);
+  cursor:pointer;
+  transition:transform .46s cubic-bezier(.22,1.32,.36,1), background .22s var(--ease), box-shadow .24s var(--ease), color .18s var(--ease);
+  will-change:transform}
+.btn.primary{background:var(--accent);color:var(--accent-fg)}
+.btn.ghost{background:radial-gradient(ellipse at var(--pm-hx,50%) var(--pm-hy,50%), rgba(255,255,255,calc(.24 * var(--pm-heat,0))), transparent 66%), var(--surface-2)}
 .btn:disabled{opacity:.45;cursor:default}
 .btn.danger-arm{background:var(--bad-soft);border-color:var(--bad);color:var(--bad);font-weight:600}
+.prof button.pm-down,.btn.pm-down,.icon.pm-down,.step button.pm-down,.seg button.pm-down,.verdict .act.pm-down{
+  transition:transform .12s cubic-bezier(.22,1,.36,1), background .14s var(--ease), box-shadow .16s var(--ease);
+  transform:scale(0.955);
+}
 .logbar{display:flex;gap:6px;padding:8px 15px 0;flex-wrap:wrap}
 .logchip{border:1px solid var(--line);background:var(--surface-2);color:var(--fg-2);
   border-radius:var(--radius-pill);padding:4px 12px;font-size:12px;cursor:pointer}
@@ -226,15 +426,32 @@ select{border:1px solid var(--line);background:var(--surface);color:var(--fg);fo
 .pre{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius-sm);
   padding:11px 12px;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--fg-2);
   white-space:pre-wrap;word-break:break-all;max-height:220px;overflow:auto;margin-top:10px}
-#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 20px);transform:translate(-50%,14px);
-  background:#101013;color:#fff;font-size:13.5px;padding:10px 16px;border-radius:var(--radius-pill);
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 92px);transform:translate(-50%,14px);
+  background:rgba(16,18,26,.78);-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);
+  border:1px solid rgba(255,255,255,.16);color:#fff;font-size:13.5px;padding:10px 18px;border-radius:var(--radius-pill);
   opacity:0;pointer-events:none;transition:opacity .2s var(--ease),transform .2s var(--ease);
-  max-width:calc(100% - 32px);text-align:center;z-index:99;box-shadow:0 6px 22px rgba(0,0,0,.28)}
+  max-width:calc(100% - 32px);text-align:center;z-index:99;box-shadow:0 10px 28px rgba(0,0,0,.32)}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 #toast.bad{background:var(--bad)}
 </style>
 </head>
 <body>
+<svg id="pmOptics" width="0" height="0" aria-hidden="true" style="position:fixed;left:0;top:0;width:0;height:0;pointer-events:none">
+  <defs>
+    <filter id="pmDockFx" x="0" y="0" width="100%" height="100%" filterUnits="objectBoundingBox" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feImage id="pmDockMap" x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="dockMap"/>
+      <feDisplacementMap id="pmDockDisp" in="SourceGraphic" in2="dockMap" scale="12" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="pmLensFx" x="0" y="0" width="100%" height="100%" filterUnits="objectBoundingBox" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feImage id="pmLensMap" x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="lensMap"/>
+      <feDisplacementMap id="pmLensDisp" in="SourceGraphic" in2="lensMap" scale="16" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="pmSwFx" x="0" y="0" width="100%" height="100%" filterUnits="objectBoundingBox" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feImage id="pmSwMap" x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="swMap"/>
+      <feDisplacementMap id="pmSwDisp" in="SourceGraphic" in2="swMap" scale="10" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </defs>
+</svg>
 <div class="wrap">
   <header>
     <img src="logo.png" alt="" class="brand brand-dark-img">
@@ -270,19 +487,37 @@ select{border:1px solid var(--line);background:var(--surface);color:var(--fg);fo
     <div class="tile"><div class="v" id="kMem">—</div><div class="k">可用内存</div></div>
   </div>
 
-  <nav role="tablist">
-    <button role="tab" aria-selected="true" class="on" data-p="pPerf">性能</button>
-    <button role="tab" aria-selected="false" data-p="pTherm">温控</button>
-    <button role="tab" aria-selected="false" data-p="pMem">内存</button>
-    <button role="tab" aria-selected="false" data-p="pSched">调度</button>
-    <button role="tab" aria-selected="false" data-p="pSys">系统</button>
+  <nav role="tablist" id="dockNav" class="dock" aria-label="主导航">
+    <div class="dock-rest" id="dockRest" aria-hidden="true"></div>
+    <div class="dock-accent" id="dockAccent" aria-hidden="true"></div>
+    <button role="tab" aria-selected="true" class="on" data-p="pPerf">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M13.2 2.2L4.6 13.4c-.3.4 0 1 .5 1H11l-1 7.4c-.1.6.7.9 1 .4l8.4-11.2c.3-.4 0-1-.5-1H13l1.1-7.4c.1-.6-.6-.9-.9-.4z"/></svg>
+      <span>性能</span>
+    </button>
+    <button role="tab" aria-selected="false" data-p="pTherm">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-opacity=".28" d="M14.5 13.6V5.5a2.5 2.5 0 0 0-5 0v8.1a4.5 4.5 0 1 0 5 0z"/><path fill="currentColor" d="M12 10.2a1.1 1.1 0 0 1 1.1 1.1v3.2a2.6 2.6 0 1 1-2.2 0v-3.2a1.1 1.1 0 0 1 1.1-1.1z"/><path d="M14.5 13.6V5.5a2.5 2.5 0 0 0-5 0v8.1a4.5 4.5 0 1 0 5 0z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>
+      <span>温控</span>
+    </button>
+    <button role="tab" aria-selected="false" data-p="pMem">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="6" width="14" height="12" rx="3" fill="currentColor" fill-opacity=".26" stroke="currentColor" stroke-width="1.9"/><rect x="8.5" y="9.5" width="7" height="5" rx="1.2" fill="currentColor"/><path d="M9 3.5V6M15 3.5V6M9 18v2.5M15 18v2.5M2.5 10H5M2.5 14H5M19 10h2.5M19 14h2.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+      <span>内存</span>
+    </button>
+    <button role="tab" aria-selected="false" data-p="pSched">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" fill="currentColor" fill-opacity=".20"/><path d="M6.5 15.5l4-4.2 3.2 2.8 4-5.6" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.4 8.5h3.3v3.3" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>调度</span>
+    </button>
+    <button role="tab" aria-selected="false" data-p="pSys">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.7 7.7 0 0 0 0-2l2-1.5a.5.5 0 0 0 .1-.6l-1.9-3.3a.5.5 0 0 0-.6-.2l-2.3.9a7.4 7.4 0 0 0-1.7-1l-.4-2.5a.5.5 0 0 0-.5-.4h-3.8a.5.5 0 0 0-.5.4l-.4 2.5a7.4 7.4 0 0 0-1.7 1l-2.3-.9a.5.5 0 0 0-.6.2L2.5 8.9a.5.5 0 0 0 .1.6l2 1.5a7.7 7.7 0 0 0 0 2l-2 1.5a.5.5 0 0 0-.1.6l1.9 3.3c.1.2.4.3.6.2l2.3-.9c.5.4 1.1.7 1.7 1l.4 2.5c0 .2.3.4.5.4h3.8c.2 0 .5-.2.5-.4l.4-2.5c.6-.3 1.2-.6 1.7-1l2.3.9c.2.1.5 0 .6-.2l1.9-3.3a.5.5 0 0 0-.1-.6l-2-1.5zM12 15.2a3.2 3.2 0 1 1 0-6.4 3.2 3.2 0 0 1 0 6.4z"/></svg>
+      <span>系统</span>
+    </button>
+    <div class="dock-lens" id="dockLens" aria-hidden="true"></div>
   </nav>
 
   <section id="pPerf" class="on">
     <div class="group">
       <h2>性能档位</h2>
       <div class="prof" id="profRow"></div>
-      <div class="note" id="profNote">四个档位各自是一组完整的参数。切换后下面所有滑块都会跟着变；手动拖过的滑块会覆盖档位值；切换档位或重新应用参数时，滑块会回到档位值。</div>
+      <div class="note" id="profNote">五个档位各自是一组完整的参数：省电 / 均衡由内核调频；性能 / 极限启用 17 场景热表并保留保护保险丝；<b>狂暴</b>一键全核锁满、GPU 1100 锁死、禁深睡、抑云控且关闭降档保护。</div>
     </div>
 
     <div class="group">
@@ -326,11 +561,21 @@ select{border:1px solid var(--line);background:var(--surface);color:var(--fg);fo
             <button data-d="1" aria-label="提高">+</button>
           </div>
         </div>
+        <div class="row">
+          <div class="txt"><div class="t1">无降档模式</div><div class="t2" id="nolimitSub">关闭保护降档与过温还原，死顶满频</div></div>
+          <label class="sw"><input type="checkbox" id="swNolimit" aria-label="无降档模式"><span class="track"></span><span class="knob"></span></label>
+        </div>
+        <div class="row">
+          <div class="txt"><div class="t1">抑制 Joyose 云控</div><div class="t2" id="joyoseSub">停用 com.xiaomi.joyose 防止游戏限频</div></div>
+          <label class="sw"><input type="checkbox" id="swJoyose" aria-label="抑制 Joyose 云控"><span class="track"></span><span class="knob"></span></label>
+        </div>
+        <div class="row" style="display:block;padding:10px 15px 12px">
+          <button class="btn ghost" id="btnClearTrip" type="button">解除冷却锁并重新应用</button>
+        </div>
       </div>
-        <div class="note">两条绊线彼此独立，默认值随档位变化（芯片 90–105 °C，机身 50–75 °C）。
-<b>越线后先降一档</b>维持运行，仍过热再降一档，级数用尽才整体还原并暂停。
-温度回落两分钟后逐级恢复，无需手动干预。
-极限档满载时芯片结温接近 105 °C 属正常现象，触发降档代表保护生效而非故障。</div>
+        <div class="note">两条绊线彼此独立（芯片 85–120 °C，机身 45–90 °C），默认值随档位变化。
+开启<b>无降档模式</b>后守护进程跳过降档与还原，持续双通道顶频并秒清 GPU 锁存。
+常规模式下越线先降一档，降温连续 20 秒即回升；也可随时点击上方按钮一键解除冷却锁。</div>
     </div>
 
     <div class="group">
@@ -356,7 +601,7 @@ select{border:1px solid var(--line);background:var(--surface);color:var(--fg);fo
           <button type="button" data-tier="max" role="radio">极致</button>
         </div>
       </div>
-      <div class="note" id="spoofNote">默认关闭。仅框架锁会改变系统热状态报告。普通和极致只对已识别的部分温区生效，保留独立测温输入并收紧机身绊线 3 °C。可用数量取决于系统版本。温度伪装会影响其他应用和系统判断，建议保持关闭。</div>
+      <div class="note" id="spoofNote">默认关闭。仅框架锁会改变系统热状态报告。普通和极致对已识别的计算温区写入 25 °C 并保留独立主传感器。温度伪装会影响其他应用和系统判断。</div>
     </div>
 
     <div class="group">
@@ -391,6 +636,15 @@ select{border:1px solid var(--line);background:var(--surface);color:var(--fg);fo
     <div class="group">
       <h2>系统</h2>
       <div class="card" id="sysCard"></div>
+    </div>
+    <div class="group">
+      <h2>界面外观</h2>
+      <div class="card">
+        <div class="row">
+          <div class="txt"><div class="t1">液态玻璃</div><div class="t2" id="glassSub">开启光学折射底栏、晶莹水滴开关与弹性动效</div></div>
+          <label class="sw"><input type="checkbox" id="swGlass" aria-label="液态玻璃" checked><span class="track"></span><span class="knob"></span></label>
+        </div>
+      </div>
     </div>
     <div class="group">
       <h2>运行状态</h2>
@@ -535,14 +789,17 @@ var TRIP_ROWS = [];
 // live     which snapshot key reads it back
 // kind     num | sel | sw
 var PERF_PARAMS = [
-  { key: "cpu_max0", label: "小核上限", sub: "cpu0-5", step: 67200, min: 556800, max: 3532800, live: "max0", kind: "num", info: "这里是 6 个小核允许跑到的最高频率，调低更省电、发热更小。\n系统可根据温度下调上限。\n温度越过芯片绊线时，守护进程会按档位主动下调它降温。\n数值单位是 kHz，3532800 即 3.53 GHz。" },
-  { key: "cpu_max6", label: "大核上限", sub: "cpu6-7", step: 67200, min: 1017600, max: 4320000, live: "max6", kind: "num", info: "两个大核的性能天花板，游戏主要吃这里，4320000 即 4.32 GHz 满血。\n实际频率随系统策略变化。\n过温降档时大核降得更深（88% → 78%），先保住温度再保性能。\n日常不必拉满：中等值发热明显更低，性能差异多数场景感知不到。" },
-  { key: "gov", label: "调度器", sub: "两簇同时生效", kind: "sel", live: "gov", options: ["performance", "walt", "schedutil", "powersave"], info: "决定 CPU 频率跟得多快、多激进，保持默认 walt 即可。\n**walt**：按负载窗口预测提频，游戏跟手，选它。\n**performance**：恒定最高频，只适合锁频测试，日常空耗电。\n**schedutil**：按利用率线性给频，更省电但提频慢半拍。\n以回读为准。" },
-  { key: "gpu_lvl", label: "GPU 性能档位", sub: "0 = 1100 MHz，数字越大上限越低", step: 1, min: 0, max: 12, live: "gpu_lvl", kind: "num", info: "GPU 最高能用到第几档，0 档 = 1100 MHz 满血，共 13 档。\n**0 是最快档**，数字越大上限越低；以实际回读为准。\n系统可能进一步压低 GPU 上限，守护不会强行解除热限。\n持续负载请同时检查温度和功耗。" },
-  { key: "gpu_idle", label: "GPU 空闲计时", sub: "越大越不容易降频", step: 1000000, min: 80, max: 10000000, live: "p_gpu_idle", kind: "num", info: "GPU 空闲多久后才允许降频（微秒），帧率抖动时加大它。\n**调大**：渲染间隙不掉频，帧生成更稳，代价是更耗电。\n**调小**：更省电，但场景切换时帧率容易抖。\n默认值是厂商折中；游戏掉帧先动它，再动 GPU 档位。" },
-  { key: "gpu_ifpc", label: "GPU 空闲省电 IFPC", sub: "控制帧间低功耗状态", kind: "sw", live: "p_gpu_ifpc", info: "允许 GPU 在帧间进入低功耗状态。实际功耗及唤醒延迟因负载而异。" },
-  { key: "ddr", label: "DDR 下限", sub: "prime 投票", step: 100000, min: 547000, max: 4761000, live: "p_ddr", kind: "num", info: "内存带宽的保底频率，大核满频时数据喂不饱就动这里。\n**调高**：CPU 满频时数据通道不堵，重载性能更稳，更耗电。\n**调低**：省电，轻负载无感，重载会卡带宽。\n4761000 是 LPDDR5X 规格上限；与 LLCC 下限一起调。" },
-  { key: "llcc", label: "LLCC 下限", sub: "prime 投票", step: 50000, min: 350000, max: 1211000, live: "p_llcc", kind: "num", info: "CPU/GPU 与内存之间最后一级缓存的保底频率。\n**它决定数据搬运效率**，是 DDR 的上游，两个通常一起调。\n调高：重载数据链路全速，性能稳。\n调低：省电优先，与 DDR 下限保持同方向即可。" }
+  { key: "cpu_max0", label: "小核上限", sub: "cpu0-5", step: 67200, min: 556800, max: 3532800, live: "max0", kind: "num", info: "6 个小核允许跑到的最高频率，3532800 即 3.53 GHz。\n模块接管时守护会双通道主动顶住上限。" },
+  { key: "cpu_max6", label: "大核上限", sub: "cpu6-7", step: 67200, min: 1017600, max: 4320000, live: "max6", kind: "num", info: "两个大核的性能天花板，4320000 即 4.32 GHz 满血。\n模块接管时守护会双通道主动顶住上限。" },
+  { key: "cpu_min0", label: "小核底频", sub: "cpu0-5 scaling_min_freq", step: 67200, min: 556800, max: 3532800, live: "p_cpu_min0", kind: "num", info: "6 个小核允许掉到的最低频率。\n设为 3532800 即全天候锁死小核满频。" },
+  { key: "cpu_min6", label: "大核底频", sub: "cpu6-7 scaling_min_freq", step: 67200, min: 1017600, max: 4320000, live: "p_cpu_min6", kind: "num", info: "两个大核允许掉到的最低频率。\n设为 4320000 即全天候锁死大核满频，游戏零爬频延迟。" },
+  { key: "gov", label: "调度器", sub: "两簇同时生效", kind: "sel", live: "gov", options: ["performance", "walt", "schedutil", "powersave"], info: "决定 CPU 频率调度策略。\n**performance**：恒定顶频，狂暴/极限档默认。\n**walt**：按负载窗口预测提频。\n**schedutil**：按利用率线性调频。" },
+  { key: "gpu_lvl", label: "GPU 性能档位", sub: "0 = 1100 MHz，数字越大上限越低", step: 1, min: 0, max: 12, live: "gpu_lvl", kind: "num", info: "GPU 最高能用到第几档，0 档 = 1100 MHz 满血。\n**0 是最快档**，数字越大上限越低。守护会主动清除 GPU 热锁存。" },
+  { key: "gpu_minp", label: "GPU 最低档位", sub: "0 = 锁死 1100 MHz", step: 1, min: 0, max: 13, live: "p_gpu_minp", kind: "num", info: "GPU 允许掉到的最低性能档位。\n设为 **0** 即把 GPU 死锁在 1100 MHz 最高档不掉频。" },
+  { key: "gpu_idle", label: "GPU 空闲计时", sub: "越大越不容易降频", step: 1000000, min: 80, max: 10000000, live: "p_gpu_idle", kind: "num", info: "GPU 空闲多久后才允许降频（微秒）。\n调大可保持渲染间隙高频，狂暴档拉满 10000000。" },
+  { key: "gpu_ifpc", label: "GPU 空闲省电 IFPC", sub: "控制帧间低功耗状态", kind: "sw", live: "p_gpu_ifpc", info: "允许 GPU 在帧间进入低功耗状态。性能、极限与狂暴档关闭以消除唤醒延迟。" },
+  { key: "ddr", label: "DDR 下限", sub: "memlat / bwmon 投票", step: 100000, min: 547000, max: 4761000, live: "p_ddr", kind: "num", info: "内存带宽的保底频率，4761000 是 LPDDR5X 规格上限。" },
+  { key: "llcc", label: "LLCC 下限", sub: "memlat / bwmon 投票", step: 50000, min: 350000, max: 1211000, live: "p_llcc", kind: "num", info: "最后一级缓存保底频率，1211000 为满频。" }
 ];
 
 var MEM_PARAMS = [
@@ -561,8 +818,10 @@ var SCHED_PARAMS = [
 ];
 
 var WALT_PARAMS = [
-  { key: "boost_ms", label: "触摸提频时长", sub: "input_boost_ms", step: 50, min: 0, max: 2000, live: "p_boost_ms", kind: "num", info: "手指落屏后强制提频的持续时间（毫秒），首帧跟手就靠它。\n**生效方式**：触摸瞬间调度器直接把负载信号拉满一小段时间。\n**0 = 关闭**；游戏建议 500 以上。\n太大无益：提频窗口超过一次操作也没有额外收益，只是多耗电。" },
-  { key: "edboost", label: "ED 提频", sub: "sched_ed_boost", step: 5, min: 0, max: 100, live: "p_edboost", kind: "num", info: "事件到来时的额外负载注入比例，和触摸提频配合工作。\n**决定「点一下」之后频率冲得多高**：过高发烫，过低发钝。\n与触摸提频时长一起调：先定时长，再收强度。\n日常 20-40 足够，游戏可以再往上。" }
+  { key: "boost_ms", label: "触摸提频时长", sub: "input_boost_ms", step: 50, min: 0, max: 2000, live: "p_boost_ms", kind: "num", info: "手指落屏后强制提频的持续时间（毫秒）。狂暴档默认 1000 ms。" },
+  { key: "edboost", label: "ED 提频", sub: "sched_ed_boost", step: 5, min: 0, max: 100, live: "p_edboost", kind: "num", info: "事件到来时的额外负载注入比例。狂暴档拉满 100。" },
+  { key: "upmigrate", label: "大核上迁阈值", sub: "sched_upmigrate", step: 5, min: 10, max: 95, live: "upmigrate", kind: "num", info: "负载超过该百分比即迁移到大核。越低越激进，狂暴档默认 40，极限档默认 45。" },
+  { key: "cpuidle", label: "禁用 CPU 深睡", sub: "cpuidle state1+ disable", kind: "sw", live: "cpuidle", info: "禁止 CPU 进入深睡省电状态，消除高帧游戏唤醒微卡顿。" }
 ];
 
 var SYS_PARAMS = [
@@ -893,16 +1152,16 @@ function makeRows(list, host) {
 // ---------- verdict: who is limiting me, and am I still safe ----------
 var VERDICTS = {
   on:       { cls: "",     title: "正常运行", desc: "频率上限保持设定值，守护进程运行中。" },
+  nolimit:  { cls: "",     title: "狂暴无降档运行中", desc: "无降档锁定已启用，守护主动维持满频、GPU 锁存清除与全场景热表。" },
   hot:      { cls: "warn", title: "接近绊线", desc: "温度接近绊线，过热时将降档或还原。" },
   pending:  { cls: "bad", title: "还原未完成", desc: "请重试还原并检查失败日志。" },
   drift:    { cls: "warn", title: "上限偏离设定", desc: "实际频率上限高于设定，请核对运行状态。" },
   sensors:  { cls: "bad", title: "温度读数不完整", desc: "请还原并关闭，检查 CPU、GPU 和机身传感器。" },
-  tripped:  { cls: "bad",  title: "保护已触发", desc: "保护已触发，等待连续有效降温。" },
-  off:      { cls: "",     title: "已关闭",     desc: "已执行还原，保留更低的系统 CPU 上限。" },
+  tripped:  { cls: "bad",  title: "保护已触发", desc: "保护已触发，可等待降温回升或在温控页一键解除。" },
+  off:      { cls: "",     title: "已关闭",     desc: "已执行还原并恢复记录的原值。" },
   disabled: { cls: "bad",  title: "模块已禁用", desc: "请在 KernelSU 管理器中启用本模块。" },
   dead:     { cls: "bad",  title: "守护未运行", desc: "守护进程不在，频率将被系统逐步压回。" },
   nocpu:    { cls: "warn", title: "部分参数未生效", desc: "实际上限低于设定值，正在被系统调整。" },
-  // Keep the warning visible even though primary sensors are reserved.
   spoofed:  { cls: "warn", title: "保护降级中", desc: "热状态显示可能偏离真实温度，请留意独立传感器与机身读数。" }
 };
 
@@ -940,7 +1199,12 @@ function render(d) {
   d = SNAP;
   if (!window._presetsPulled) { window._presetsPulled = true; refreshProfiles(); }
   buildProfiles();
-  markProfile({ "省电":"省电", "均衡":"均衡", "性能":"性能", "极限":"极限" }[d.profile] || "均衡");
+  markProfile({ "省电":"省电", "均衡":"均衡", "性能":"性能", "极限":"极限", "狂暴":"狂暴" }[d.profile] || "狂暴");
+  var isOd = d.nolimit === "1" || d.profile === "狂暴" || String(d.hold || "") === "nolimit";
+  if (document.documentElement.dataset.mode !== (isOd ? "overdrive" : "")) {
+    if (isOd) document.documentElement.dataset.mode = "overdrive";
+    else delete document.documentElement.dataset.mode;
+  }
 
   setText("ver", d.version || "");
   var up = d.state === "on";
@@ -969,6 +1233,7 @@ function render(d) {
   else if (d.state === "disabled") setVerdict("disabled");
   else if (d.state === "off") setVerdict("off");
   else if (!d.guard || d.guard === "down") setVerdict("dead");
+  else if (d.nolimit === "1" || String(d.hold || "") === "nolimit") setVerdict("nolimit");
   else if (String(d.hold || "").indexOf("tripped") === 0) setVerdict("tripped");
   else if (d.sensors_valid === "0" || !th || !ts) setVerdict("sensors");
   else if (d.thermald !== "running" || !d.max0 || !d.max6)
@@ -1026,12 +1291,14 @@ function render(d) {
   var zonesTotal = zonesOff + zonesOn;
   var zonesDisabled = up && d.zones === "module" && !!d.table && zonesOff > 0 && !/^tripped/.test(d.hold || "");
   document.getElementById("swZones").checked = zonesDisabled;
-  setText("zoneSub", "已停用 " + zonesOff + " / " + zonesTotal + " 个温区");
+  var nlEl = document.getElementById("swNolimit");
+  if (nlEl) nlEl.checked = d.nolimit === "1";
+  var jyEl = document.getElementById("swJoyose");
+  if (jyEl) jyEl.checked = d.joyose === "1";
+  setText("zoneSub", "已停用 " + zonesOff + " / " + zonesTotal + " 个温区 · 热表 " + (d.scenes_count || 0) + " 场景");
   setText("zoneNote", zonesDisabled
-    ? "仅接管已识别的计算温区，实际状态以节点回读为准。"
-    : d.rom_supported === "0"
-      ? "系统内部版本号未匹配，保留系统温控。切换档位仍可能改变频率与总线设置。"
-      : "未确认模块接管，查看温区数量及热表状态。");
+    ? "已部署多场景暴力热表并启用文件防云控锁，守护进程双通道主动顶频。"
+    : "未确认模块接管，查看温区数量及热表状态。");
 
   // Spoof tier reflects the live state, not just the mode file: control.sh
   // reports off / lock / normal / max and the count it actually reaches.
@@ -1113,10 +1380,15 @@ function render(d) {
       ["状态", d.state === "on" ? "已开启" : (d.state === "off" ? "已关闭" : "被禁用")],
       ["守护进程", d.guard === "down" ? "已停止" : "运行中 (pid " + d.guard + ")"],
       ["热表", d.table || "未确认接管"],
+      ["场景热表数", d.scenes_count !== undefined ? d.scenes_count + " 张" : "-"],
+      ["无降档模式", d.nolimit === "1" ? "已开启" : "关闭"],
+      ["sconfig 锁", d.sconfig || "-"],
       ["mi_thermald", d.thermald === "running" ? "运行中" : "已停止"],
       ["调度器", d.gov || "-"],
+      ["CPU 底频", (d.p_cpu_min0 || "-") + " / " + (d.p_cpu_min6 || "-")],
       ["温区", (zonesOff + " / " + zonesTotal) + " 已停用"],
       ["GPU 热限档", d.tp === undefined ? "-" : ("thermal_pwrlevel = " + d.tp)],
+      ["GPU 最低档", d.p_gpu_minp !== undefined ? d.p_gpu_minp : "-"],
       ["GPU 上限", (d.gpu_cap ? (parseInt(d.gpu_cap, 10) / 1000000000).toFixed(2) + " GHz" : "-") + (d.gpu_lvl !== undefined ? "（档位 " + d.gpu_lvl + "）" : "")],
       ["GPU 硬顶", d.gpu_hw ? (parseInt(d.gpu_hw, 10) / 1000000000).toFixed(2) + " GHz" : "-"],
       ["降档目标", (d.p_stage === undefined || d.p_stage === "-") ? "无" : d.p_stage.split(" ").map(function (x) { return (parseInt(x, 10) / 1000000).toFixed(2); }).join(" / ") + " GHz"],
@@ -1255,8 +1527,9 @@ try {
 var PROFILES = [
   { k: "powersave",   n: "省电", d: "1.56/1.96G · 1353" },
   { k: "balanced",    n: "均衡", d: "2.40/2.84G · 3187" },
-  { k: "performance", n: "性能", d: "3.07/3.51G · 4224" },
-  { k: "extreme",     n: "极限", d: "3.53/4.32G · 4761" }
+  { k: "performance", n: "性能", d: "3.32/3.99G · 4224" },
+  { k: "extreme",     n: "极限", d: "3.53/4.32G · 4761" },
+  { k: "overdrive",   n: "狂暴", d: "3.53/4.32G 全核锁满 · GPU 1100 锁死 · 无降档" }
 ];
 
 // Sync preset labels from presets.txt; built-in PROFILES remains the fallback.
@@ -1274,9 +1547,12 @@ function refreshProfiles() {
       var g0 = (Number(p[2]) / 1000000).toFixed(2);
       var g6 = (Number(p[3]) / 1000000).toFixed(2);
       var mhz = Math.round(Number(p[5]) / 1000).toString();
-      t.d = g0 + "/" + g6 + "G · " + mhz;
+      t.d = p[0] === "overdrive"
+        ? g0 + "/" + g6 + "G · " + mhz + " · 全锁无降档"
+        : g0 + "/" + g6 + "G";
     });
     buildProfiles();
+    if (SNAP && SNAP.profile) markProfile(SNAP.profile);
   }, function () { /* bridge failure: keep built-in labels */ });
 }
 
@@ -1387,10 +1663,54 @@ document.getElementById("swMaster").addEventListener("change", function (e) {
       return;
     }
     document.getElementById("swDesc").textContent = want ? "已应用到设备" : "已执行还原";
-    toast(want ? "已开启" : "已关闭，保留更低的系统 CPU 上限", false);
+    toast(want ? "已开启" : "已关闭并恢复原值", false);
     refresh(600, "full");
   });
 });
+
+// ---------- nolimit / joyose / clear_trip ----------
+var swNolimit = document.getElementById("swNolimit");
+if (swNolimit) {
+  swNolimit.addEventListener("change", function (e) {
+    var on = e.target.checked;
+    e.target.disabled = true;
+    setValue("nolimit", on ? "1" : "0").then(function (res) {
+      e.target.disabled = false;
+      if (!res.ok) { toast(res.msg, true); e.target.checked = !on; return; }
+      toast(on ? "已开启无降档模式（满频锁定）" : "已关闭无降档模式", !on ? false : true);
+      refresh(600, "full");
+    });
+  });
+}
+var swJoyose = document.getElementById("swJoyose");
+if (swJoyose) {
+  swJoyose.addEventListener("change", function (e) {
+    var on = e.target.checked;
+    e.target.disabled = true;
+    setValue("joyose", on ? "1" : "0").then(function (res) {
+      e.target.disabled = false;
+      if (!res.ok) { toast(res.msg, true); e.target.checked = !on; return; }
+      toast(on ? "已停用 Joyose 云控" : "已恢复 Joyose", false);
+      refresh(600, "full");
+    });
+  });
+}
+var btnClearTrip = document.getElementById("btnClearTrip");
+if (btnClearTrip) {
+  btnClearTrip.addEventListener("click", function () {
+    btnClearTrip.disabled = true;
+    writeCommand("sh " + CTL + " clear_trip", 25000).then(function (r) {
+      btnClearTrip.disabled = false;
+      var out = (r.stdout || "").trim();
+      if (r.errno !== 0 || (out.indexOf("ok:") !== 0 && out.indexOf("warn:partial:") !== 0)) {
+        toast(describeErr(out, r.stderr), true);
+      } else {
+        toast("已解除冷却锁并重新应用", false);
+      }
+      refresh(400, "full");
+    });
+  });
+}
 
 // ---------- zone switch ----------
 document.getElementById("swZones").addEventListener("change", function (e) {
@@ -1437,8 +1757,8 @@ var TIER_TOAST = {
 // Two independent thresholds: silicon junction and chassis surface.  Each is a
 // stepper in the markup with a data-k naming which one it edits.
 [
-  { k: "trip",      live: "trip_c", min: 85, max: 110, def: 105, label: "芯片绊线" },
-  { k: "trip_skin", live: "trip_s", min: 45, max: 75,  def: 60,  label: "机身绊线" }
+  { k: "trip",      live: "trip_c", min: 85, max: 120, def: 115, label: "芯片绊线" },
+  { k: "trip_skin", live: "trip_s", min: 45, max: 90,  def: 85,  label: "机身绊线" }
 ].forEach(function (cfg) {
   var row = document.querySelector('[data-k="' + cfg.k + '"]');
   if (!row) return;
@@ -1600,23 +1920,582 @@ document.getElementById("btnLog").addEventListener("click", function () {
   });
 })();
 
-// ---------- tabs ----------
-document.querySelectorAll("nav button").forEach(function (b) {
-  b.addEventListener("click", function () {
-    document.querySelectorAll("nav button").forEach(function (x) {
-      x.setAttribute("aria-selected", "false");
-      x.classList.remove("on");
+// ---------- 240 Hz sub-stepped spring scheduler & prism optics ----------
+var pmReduced = false;
+try { pmReduced = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); } catch (e) {}
+var pmGlassOn = true;
+var pmDockBake = null;
+
+function initialGlass() {
+  try {
+    var saved = localStorage.getItem("pianoMaxGlass");
+    if (saved === "0") return false;
+  } catch (e) {}
+  return true;
+}
+
+function applyGlass(on, persist) {
+  pmGlassOn = !!on;
+  document.documentElement.dataset.glass = pmGlassOn ? "on" : "off";
+  var sw = document.getElementById("swGlass");
+  if (sw) sw.checked = pmGlassOn;
+  var sub = document.getElementById("glassSub");
+  if (sub) sub.textContent = pmGlassOn
+    ? "开启光学折射底栏、晶莹水滴开关与弹性动效"
+    : "已切换为轻量磨砂外观";
+  if (persist) {
+    try { localStorage.setItem("pianoMaxGlass", pmGlassOn ? "1" : "0"); } catch (e) {}
+  }
+  if (pmGlassOn && pmDockBake) pmDockBake();
+}
+
+function PmSpring(val, freq, damp) {
+  this.x = val || 0;
+  this.t = val || 0;
+  this.v = 0;
+  this.k = freq || 28;
+  this.z = damp || 0.78;
+}
+PmSpring.prototype.reset = function (val) { this.x = this.t = val; this.v = 0; };
+PmSpring.prototype.tune = function (freq, damp) { this.k = freq; this.z = damp; };
+PmSpring.prototype.advance = function (dt) {
+  this.v += dt * ((this.t - this.x) * this.k * this.k - 2 * this.k * this.z * this.v);
+  this.x += this.v * dt;
+};
+PmSpring.prototype.settled = function () {
+  if (Math.abs(this.t - this.x) + Math.abs(this.v) * 0.018 < 0.0006) {
+    this.reset(this.t);
+    return true;
+  }
+  return false;
+};
+
+var pmTasks = new Set();
+var pmRaf = 0, pmLastTs = 0;
+function pmWake(fn) {
+  pmTasks.add(fn);
+  if (!pmRaf) pmRaf = requestAnimationFrame(pmTick);
+}
+function pmTick(ts) {
+  pmRaf = 0;
+  var dt = pmLastTs ? Math.min(0.04, Math.max(0.001, (ts - pmLastTs) * 0.001)) : 0.016;
+  pmLastTs = ts;
+  var list = Array.from(pmTasks);
+  pmTasks.clear();
+  for (var i = 0; i < list.length; i++) list[i](dt);
+  if (!pmTasks.size) pmLastTs = 0;
+}
+
+function pmBakeOptics(w, h, mapId, dispId, cfg) {
+  var width = Math.max(2, Math.round(w));
+  var height = Math.max(2, Math.round(h));
+  var mapEl = document.getElementById(mapId);
+  var dispEl = document.getElementById(dispId);
+  if (!mapEl || !mapEl.parentNode || !dispEl) return 0;
+  var filterNode = mapEl.parentNode;
+  filterNode.setAttribute("filterUnits", "userSpaceOnUse");
+  filterNode.setAttribute("x", "0");
+  filterNode.setAttribute("y", "0");
+  filterNode.setAttribute("width", String(width));
+  filterNode.setAttribute("height", String(height));
+  mapEl.setAttribute("width", String(width));
+  mapEl.setAttribute("height", String(height));
+
+  var cvs = document.createElement("canvas");
+  cvs.width = width;
+  cvs.height = height;
+  var ctx = cvs.getContext("2d");
+  if (!ctx) return 0;
+
+  var cx = width * 0.5;
+  var cy = height * 0.5;
+  var rad = Math.min(cx, cy);
+  var flatW = Math.max(0, cx - rad);
+  var flatH = Math.max(0, cy - rad);
+  var rimBand = Math.max(4, rad * cfg.rim);
+  var travel = cfg.travel;
+  var zoom = cfg.zoom;
+  var radialMix = cfg.radial;
+
+  var count = width * height;
+  var vx = new Float32Array(count);
+  var vy = new Float32Array(count);
+  var peak = 0.001;
+
+  for (var py = 0; py < height; py++) {
+    var ly = py + 0.5 - cy;
+    var ay = Math.abs(ly) - flatH;
+    var oy = ay > 0 ? ay : 0;
+    for (var px = 0; px < width; px++) {
+      var lx = px + 0.5 - cx;
+      var ax = Math.abs(lx) - flatW;
+      var ox = ax > 0 ? ax : 0;
+      var outside = Math.hypot(ox, oy);
+      var inside = Math.min(Math.max(ax, ay), 0);
+      var distFromEdge = rad - (outside + inside);
+
+      var dx = 0, dy = 0;
+      if (distFromEdge > 0) {
+        // Subtle flat-core convex magnification so center stays crystal sharp
+        dx = -(lx / cx) * rad * zoom;
+        dy = -(ly / cy) * rad * zoom;
+        if (distFromEdge < rimBand) {
+          var nx = 0, ny = 0;
+          if (outside > 0.0001) {
+            nx = (ox / outside) * (lx < 0 ? -1 : 1);
+            ny = (oy / outside) * (ly < 0 ? -1 : 1);
+          } else if (ax > ay) {
+            nx = lx < 0 ? -1 : 1;
+          } else {
+            ny = ly < 0 ? -1 : 1;
+          }
+          var rl = Math.hypot(lx, ly);
+          if (rl > 0.0001) {
+            nx = nx * (1 - radialMix) + (lx / rl) * radialMix;
+            ny = ny * (1 - radialMix) + (ly / rl) * radialMix;
+            var nl = Math.hypot(nx, ny);
+            if (nl > 0.0001) { nx /= nl; ny /= nl; }
+          }
+          var u = 1 - distFromEdge / rimBand;
+          // Hermite S-curve yields zero slope at the flat-core boundary (no seam)
+          var s = u * u * (3 - 2 * u);
+          dx -= nx * s * travel;
+          dy -= ny * s * travel;
+        }
+      }
+      var idx = py * width + px;
+      vx[idx] = dx;
+      vy[idx] = dy;
+      var adx = dx < 0 ? -dx : dx;
+      var ady = dy < 0 ? -dy : dy;
+      if (adx > peak) peak = adx;
+      if (ady > peak) peak = ady;
+    }
+  }
+
+  var halfRange = peak;
+  var fullScale = halfRange * 2;
+  var img = ctx.createImageData(width, height);
+  var buf = img.data;
+  for (var i = 0; i < count; i++) {
+    var o = i * 4;
+    var r = Math.round((vx[i] / fullScale + 0.5) * 255);
+    var g = Math.round((vy[i] / fullScale + 0.5) * 255);
+    buf[o] = r < 0 ? 0 : (r > 255 ? 255 : r);
+    buf[o + 1] = g < 0 ? 0 : (g > 255 ? 255 : g);
+    buf[o + 2] = 128;
+    buf[o + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  var url = cvs.toDataURL("image/png");
+  mapEl.setAttribute("href", url);
+  mapEl.setAttributeNS("http://www.w3.org/1999/xlink", "href", url);
+  dispEl.setAttribute("scale", fullScale.toFixed(2));
+  return fullScale;
+}
+
+function pmInitDock() {
+  var nav = document.getElementById("dockNav");
+  var rest = document.getElementById("dockRest");
+  var lens = document.getElementById("dockLens");
+  var accent = document.getElementById("dockAccent");
+  if (!nav || !lens) return;
+  var buttons = Array.prototype.slice.call(nav.querySelectorAll('button[role="tab"]'));
+  if (!buttons.length) return;
+  var activeIdx = Math.max(0, buttons.findIndex(function (b) { return b.classList.contains("on"); }));
+  var lastDockW = 0, lastDockH = 0, lastSlotW = 0;
+  var cached = { w: 0, h: 0, pad: 5, innerW: 0, slotW: 0, rect: null };
+
+  var sPos = new PmSpring(0, 17.5, 0.78);
+  var sPress = new PmSpring(0, 24, 0.68);
+  var sStretch = new PmSpring(0, 32, 0.80);
+  var pressing = false, dragging = false, moved = false, pointerId = null, startX = 0, holdOffset = 0, suppressClick = false;
+  var glideDrop = false;
+
+  // Build non-interactive visual mirror inside #dockAccent (only span + svg, zero buttons/ids/roles)
+  function syncAccentClones() {
+    if (!accent) return;
+    accent.textContent = "";
+    var nr = nav.getBoundingClientRect();
+    buttons.forEach(function (btn) {
+      var br = btn.getBoundingClientRect();
+      var item = document.createElement("span");
+      item.className = "dock-accent-item";
+      item.style.left = (br.left - nr.left) + "px";
+      item.style.top = (br.top - nr.top) + "px";
+      item.style.width = br.width + "px";
+      item.style.height = br.height + "px";
+      Array.prototype.forEach.call(btn.childNodes, function (ch) {
+        if (ch.nodeType === 1 && (ch.tagName === "SVG" || ch.tagName === "svg" || ch.tagName === "SPAN")) {
+          var copy = ch.cloneNode(true);
+          if (copy.removeAttribute) {
+            copy.removeAttribute("id");
+            copy.removeAttribute("role");
+            copy.removeAttribute("data-p");
+          }
+          item.appendChild(copy);
+        }
+      });
+      accent.appendChild(item);
+    });
+  }
+
+  // Zero-reflow GPU-composited frame painter: never reads layout or mutates SVG filter attrs
+  function paintDock() {
+    var m = cached;
+    if (m.w < 20 || m.h < 20 || m.slotW <= 0) return;
+    var a = pmReduced ? 0 : Math.max(0, Math.min(1.22, sPress.x));
+    var aClamped = Math.min(1, a);
+    var st = pmReduced ? 0 : Math.max(0, Math.min(1, sStretch.x));
+    var sx = 1 + a * (0.18 + 0.28 * st);
+    var sy = 1 + a * (0.28 - 0.16 * st);
+    var rx = 1 + a * 0.08 * st;
+    var ry = 1 - a * 0.04 * st;
+    var w = m.slotW;
+    var x = sPos.x;
+    var cx = m.pad + x + w * 0.5;
+    var halfW = w * sx * 0.5;
+    var halfH = (m.h - m.pad * 2) * sy * 0.5;
+    var cy = m.h * 0.5;
+
+    var lensOp = (pmReduced || !pmGlassOn) ? 0 : Math.max(0, Math.min(1, (a - 0.02) * 1.35));
+    var restOp = (pmReduced || !pmGlassOn) ? 1 : Math.max(0, Math.min(1, 1 - aClamped * 1.15));
+
+    if (rest) {
+      rest.style.transform = "translate3d(" + x.toFixed(2) + "px,0,0) scale(" + rx.toFixed(3) + "," + ry.toFixed(3) + ")";
+      rest.style.opacity = restOp.toFixed(3);
+    }
+    lens.style.transform = "translate3d(" + x.toFixed(2) + "px,0,0) scale(" + sx.toFixed(3) + "," + sy.toFixed(3) + ")";
+    lens.style.opacity = lensOp.toFixed(3);
+    lens.style.setProperty("--pm-heat", aClamped.toFixed(3));
+    lens.style.setProperty("--pm-ang", (138 + (cx / m.w - 0.5) * 44).toFixed(1) + "deg");
+    lens.style.setProperty("--pm-hx", (50 + (cx / m.w - 0.5) * 32).toFixed(1) + "%");
+
+    if (accent) {
+      var top = Math.max(0, cy - halfH);
+      var bot = Math.max(0, m.h - (cy + halfH));
+      var left = Math.max(0, cx - halfW);
+      var right = Math.max(0, m.w - (cx + halfW));
+      accent.style.clipPath = "inset(" + top.toFixed(1) + "px " + right.toFixed(1) + "px " + bot.toFixed(1) + "px " + left.toFixed(1) + "px round 999px)";
+    }
+  }
+
+  function stepDock(dt) {
+    var steps = pmReduced ? 1 : Math.max(1, Math.ceil(dt * 240));
+    var h = dt / steps;
+    for (var i = 0; i < steps; i++) {
+      if (glideDrop && !pressing && !dragging &&
+          Math.abs(sPos.x - sPos.t) < cached.slotW * 0.14 && Math.abs(sPos.v) < 160) {
+        glideDrop = false;
+        sPress.tune(15, 0.68);
+        sPress.t = 0;
+      }
+      sStretch.t = Math.min(1, Math.abs(sPos.v) / 480);
+      if (pmReduced) {
+        sPos.reset(sPos.t); sPress.reset(0); sStretch.reset(0);
+      } else {
+        sPos.advance(h); sPress.advance(h); sStretch.advance(h);
+      }
+    }
+    paintDock();
+    var done = sPos.settled() && sPress.settled() && sStretch.settled() && !pressing && !dragging && !glideDrop;
+    if (!done) pmWake(stepDock);
+  }
+
+  function bake() {
+    var rect = nav.getBoundingClientRect();
+    if (rect.width < 20 || rect.height < 20) return;
+    var pad = 5;
+    var innerW = Math.max(0, rect.width - pad * 2);
+    var slotW = innerW / buttons.length;
+    cached = { w: rect.width, h: rect.height, pad: pad, innerW: innerW, slotW: slotW, rect: rect };
+
+    var pillH = Math.max(2, rect.height - pad * 2);
+    if (rest) {
+      rest.style.width = slotW.toFixed(1) + "px";
+      rest.style.height = pillH.toFixed(1) + "px";
+    }
+    lens.style.width = slotW.toFixed(1) + "px";
+    lens.style.height = pillH.toFixed(1) + "px";
+
+    if (Math.abs(rect.width - lastDockW) > 1 || Math.abs(rect.height - lastDockH) > 1) {
+      lastDockW = rect.width; lastDockH = rect.height;
+      pmBakeOptics(rect.width, rect.height, "pmDockMap", "pmDockDisp", { rim: 0.28, travel: 15, zoom: 0.015, radial: 0.14 });
+    }
+    if (Math.abs(slotW - lastSlotW) > 1) {
+      lastSlotW = slotW;
+      // Bake lens displacement once per resize; never touch SVG scale during animation frames
+      pmBakeOptics(slotW, pillH, "pmLensMap", "pmLensDisp", { rim: 0.42, travel: 24, zoom: 0.08, radial: 0.24 });
+      sPos.reset(activeIdx * slotW);
+    }
+    syncAccentClones();
+    nav.classList.add("dock-live");
+    paintDock();
+  }
+
+  function activateTab(idx, bounce) {
+    idx = Math.max(0, Math.min(buttons.length - 1, idx));
+    var prevIdx = activeIdx;
+    activeIdx = idx;
+    var b = buttons[idx];
+    buttons.forEach(function (x, i) {
+      x.setAttribute("aria-selected", i === idx ? "true" : "false");
+      x.classList.toggle("on", i === idx);
     });
     document.querySelectorAll("section").forEach(function (x) {
-      x.classList.remove("on");
+      x.classList.remove("on", "enter-l", "enter-r");
       x.hidden = true;
     });
-    b.setAttribute("aria-selected", "true");
-    b.classList.add("on");
     var target = document.getElementById(b.getAttribute("data-p"));
-    if (target) { target.hidden = false; target.classList.add("on"); }
+    if (target) {
+      target.hidden = false;
+      void target.offsetWidth;
+      target.classList.add("on", idx < prevIdx ? "enter-l" : "enter-r");
+    }
+    if (cached.slotW > 0) {
+      sPos.tune(17.5, 0.78);
+      sPos.t = idx * cached.slotW;
+      if (bounce && !pmReduced) {
+        sPress.tune(24, 0.68);
+        sPress.t = 1;
+        glideDrop = true;
+      } else if (!pressing && !dragging) {
+        glideDrop = true;
+      }
+      pmWake(stepDock);
+    }
+  }
+
+  buttons.forEach(function (b, i) {
+    b.addEventListener("click", function () {
+      if (suppressClick) { suppressClick = false; return; }
+      activateTab(i, true);
+    });
   });
-});
+
+  // Expose lightweight preview helper for automated visual inspection of mid-drag state
+  nav._pmDragPreview = function (fraction) {
+    if (cached.slotW <= 0) bake();
+    if (cached.slotW <= 0) return;
+    if (fraction === null || fraction === undefined) {
+      pressing = false;
+      dragging = false;
+      glideDrop = false;
+      nav.classList.remove("dragging", "pressing");
+      sPos.reset(activeIdx * cached.slotW);
+      sPress.reset(0);
+      sStretch.reset(0);
+      paintDock();
+      return;
+    }
+    pressing = true;
+    dragging = true;
+    glideDrop = false;
+    nav.classList.add("dragging");
+    var maxX = cached.innerW - cached.slotW;
+    sPos.reset(Math.max(0, Math.min(maxX, fraction * cached.slotW)));
+    sPress.reset(1);
+    sStretch.reset(0.45);
+    paintDock();
+  };
+
+  activateTab(activeIdx, false);
+
+  nav.addEventListener("pointerdown", function (e) {
+    if (e.button !== undefined && e.button !== 0) return;
+    var rect = nav.getBoundingClientRect();
+    cached.rect = rect;
+    pressing = true;
+    dragging = false;
+    moved = false;
+    glideDrop = false;
+    pointerId = e.pointerId;
+    startX = e.clientX;
+    var relX = e.clientX - rect.left - cached.pad;
+    holdOffset = relX - (sPos.x + cached.slotW * 0.5);
+    if (Math.abs(holdOffset) > cached.slotW * 0.65) holdOffset = 0;
+    nav.classList.add("pressing");
+    if (!pmReduced) {
+      sPress.tune(24, 0.68);
+      sPress.t = 1;
+      pmWake(stepDock);
+    }
+  });
+
+  nav.addEventListener("pointermove", function (e) {
+    if (!pressing || e.pointerId !== pointerId) return;
+    var dx = e.clientX - startX;
+    if (!moved && Math.abs(dx) > 5) {
+      moved = true;
+      dragging = true;
+      nav.classList.add("dragging");
+      if (nav.setPointerCapture) { try { nav.setPointerCapture(pointerId); } catch (err) {} }
+      sPos.tune(34, 0.82);
+    }
+    if (!moved) return;
+    var rect = cached.rect || nav.getBoundingClientRect();
+    var raw = (e.clientX - rect.left - cached.pad) - cached.slotW * 0.5 - holdOffset * Math.max(0, 1 - Math.abs(dx) / Math.max(1, cached.slotW));
+    var maxX = cached.innerW - cached.slotW;
+    var clamped = Math.max(0, Math.min(maxX, raw));
+    var overflow = raw - clamped;
+    // Rubber-band damping at both ends of the capsule rail
+    sPos.t = clamped + cached.slotW * 0.18 * Math.tanh(overflow / Math.max(1, cached.slotW * 0.45));
+    pmWake(stepDock);
+  });
+
+  function finishDrag() {
+    if (!pressing && !dragging) return;
+    if (pointerId !== null && nav.releasePointerCapture) {
+      try { nav.releasePointerCapture(pointerId); } catch (err) {}
+    }
+    var wasMoved = moved;
+    pressing = false;
+    dragging = false;
+    moved = false;
+    pointerId = null;
+    nav.classList.remove("pressing", "dragging");
+    if (wasMoved) {
+      suppressClick = true;
+      setTimeout(function () { suppressClick = false; }, 90);
+      var snapIdx = Math.round(sPos.t / Math.max(1, cached.slotW));
+      glideDrop = true;
+      activateTab(snapIdx, false);
+    } else if (!glideDrop) {
+      sPress.tune(15, 0.68);
+      sPress.t = 0;
+      pmWake(stepDock);
+    }
+  }
+  nav.addEventListener("pointerup", finishDrag);
+  nav.addEventListener("pointercancel", finishDrag);
+
+  // Subtle rim highlight drift while scrolling (rAF-throttled)
+  var scrollTick = false;
+  window.addEventListener("scroll", function () {
+    if (scrollTick) return;
+    scrollTick = true;
+    requestAnimationFrame(function () {
+      scrollTick = false;
+      var ang = 135 + Math.sin((window.scrollY || 0) * 0.009) * 18;
+      nav.style.setProperty("--pm-dock-ang", ang.toFixed(1) + "deg");
+    });
+  }, { passive: true });
+
+  window.addEventListener("resize", bake);
+  if (typeof ResizeObserver !== "undefined") {
+    try { new ResizeObserver(bake).observe(nav); } catch (e) {}
+  }
+  pmDockBake = bake;
+  requestAnimationFrame(bake);
+}
+
+// ---------- crystal press & liquid switch interactions ----------
+function pmBindPress() {
+  var active = null;
+  function clear() {
+    if (!active) return;
+    var el = active;
+    active = null;
+    el.classList.remove("pm-down");
+    el.style.setProperty("--pm-heat", "0");
+    el.style.setProperty("--pm-ang", "138deg");
+  }
+  document.addEventListener("pointerdown", function (e) {
+    var target = e.target && e.target.closest ? e.target.closest(".prof button, .btn, .icon, .step button, .seg button, .verdict .act") : null;
+    if (!target || target.disabled) return;
+    active = target;
+    var r = target.getBoundingClientRect();
+    var px = Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width)));
+    var py = Math.max(0, Math.min(1, (e.clientY - r.top) / Math.max(1, r.height)));
+    target.style.setProperty("--pm-hx", (px * 100).toFixed(1) + "%");
+    target.style.setProperty("--pm-hy", (py * 100).toFixed(1) + "%");
+    target.style.setProperty("--pm-ang", (138 + (px - py) * 34).toFixed(1) + "deg");
+    target.style.setProperty("--pm-heat", "1");
+    if (!pmReduced) target.classList.add("pm-down");
+  }, { passive: true });
+  document.addEventListener("pointermove", function (e) {
+    if (!active) return;
+    var r = active.getBoundingClientRect();
+    var px = Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width)));
+    var py = Math.max(0, Math.min(1, (e.clientY - r.top) / Math.max(1, r.height)));
+    active.style.setProperty("--pm-hx", (px * 100).toFixed(1) + "%");
+    active.style.setProperty("--pm-hy", (py * 100).toFixed(1) + "%");
+    active.style.setProperty("--pm-ang", (138 + (px - py) * 34).toFixed(1) + "deg");
+  }, { passive: true });
+  document.addEventListener("pointerup", clear, { passive: true });
+  document.addEventListener("pointercancel", clear, { passive: true });
+}
+
+function pmBindSwitches() {
+  var state = null;
+  var maxTravel = 20;
+  var midPoint = 10;
+  function flashToggle(sw) {
+    if (!pmGlassOn || pmReduced) return;
+    sw.classList.add("pm-toggling");
+    clearTimeout(sw._pmTogT);
+    sw._pmTogT = setTimeout(function () { sw.classList.remove("pm-toggling"); }, 280);
+  }
+  document.addEventListener("pointerdown", function (e) {
+    var sw = e.target && e.target.closest ? e.target.closest(".sw") : null;
+    if (!sw) return;
+    var input = sw.querySelector("input");
+    if (!input || input.disabled) return;
+    var base = input.checked ? maxTravel : 0;
+    state = { sw: sw, input: input, startX: e.clientX, lastX: e.clientX, base: base, next: base, moved: false };
+    sw.classList.add("pm-pressing");
+    sw.style.setProperty("--sw-x", base + "px");
+    sw.style.setProperty("--sw-sx", "1.36");
+    sw.style.setProperty("--sw-sy", "1.24");
+  }, { passive: true });
+  document.addEventListener("pointermove", function (e) {
+    if (!state) return;
+    var dx = e.clientX - state.startX;
+    var vx = e.clientX - state.lastX;
+    state.lastX = e.clientX;
+    if (!state.moved && Math.abs(dx) > 4) {
+      state.moved = true;
+      state.sw.classList.add("pm-dragging");
+    }
+    if (!state.moved) return;
+    var raw = state.base + dx;
+    var clamped = Math.max(0, Math.min(maxTravel, raw));
+    var over = raw - clamped;
+    var pos = clamped + 3 * Math.tanh(over / 18);
+    var boost = Math.min(0.18, Math.abs(vx) * 0.015);
+    state.next = clamped;
+    state.sw.style.setProperty("--sw-x", pos.toFixed(1) + "px");
+    state.sw.style.setProperty("--sw-sx", (1.36 + boost).toFixed(3));
+    state.sw.style.setProperty("--sw-sy", (1.24 - boost * 0.55).toFixed(3));
+  }, { passive: true });
+  function end() {
+    if (!state) return;
+    var cur = state;
+    state = null;
+    cur.sw.classList.remove("pm-pressing", "pm-dragging");
+    cur.sw.style.removeProperty("--sw-x");
+    cur.sw.style.removeProperty("--sw-sx");
+    cur.sw.style.removeProperty("--sw-sy");
+    if (cur.moved) {
+      var want = cur.next >= midPoint;
+      if (want !== cur.input.checked) {
+        cur.input.checked = want;
+        cur.input.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      var stopClick = function (ev) { ev.preventDefault(); ev.stopPropagation(); };
+      cur.input.addEventListener("click", stopClick, { capture: true, once: true });
+      setTimeout(function () { cur.input.removeEventListener("click", stopClick, true); }, 100);
+    }
+  }
+  document.addEventListener("pointerup", end, { passive: true });
+  document.addEventListener("pointercancel", end, { passive: true });
+  document.addEventListener("change", function (e) {
+    var input = e.target;
+    if (!input || input.type !== "checkbox") return;
+    var sw = input.closest ? input.closest(".sw") : null;
+    if (sw && !sw.classList.contains("pm-pressing")) flashToggle(sw);
+  });
+}
 
 
 // ---------- init ----------
@@ -1624,10 +2503,20 @@ var ROWS = [];
 
 document.addEventListener("DOMContentLoaded", function () {
   applyTheme(initialTheme());
+  applyGlass(initialGlass(), false);
 
-  var cpuRows = makeRows(PERF_PARAMS.slice(0, 3), document.getElementById("cpuCard"));
-  var gpuRows = makeRows(PERF_PARAMS.slice(3, 6), document.getElementById("gpuCard"));
-  var busRows = makeRows(PERF_PARAMS.slice(6, 8), document.getElementById("busCard"));
+  var swGlassEl = document.getElementById("swGlass");
+  if (swGlassEl) {
+    swGlassEl.addEventListener("change", function (e) {
+      var on = !!e.target.checked;
+      applyGlass(on, true);
+      toast(on ? "已开启液态玻璃" : "已关闭液态玻璃，切换为轻量外观", false);
+    });
+  }
+
+  var cpuRows = makeRows(PERF_PARAMS.slice(0, 5), document.getElementById("cpuCard"));
+  var gpuRows = makeRows(PERF_PARAMS.slice(5, 9), document.getElementById("gpuCard"));
+  var busRows = makeRows(PERF_PARAMS.slice(9, 11), document.getElementById("busCard"));
   var memRows = makeRows(MEM_PARAMS, document.getElementById("memCard"));
   var schedRows = makeRows(SCHED_PARAMS, document.getElementById("schedCard"));
   var waltRows = makeRows(WALT_PARAMS, document.getElementById("waltCard"));
@@ -1636,7 +2525,10 @@ document.addEventListener("DOMContentLoaded", function () {
   ROWS = [].concat(cpuRows, gpuRows, busRows, memRows, schedRows, waltRows, sysRows);
 
   document.getElementById("cpuNote").textContent = "输入框显示目标上限。系统温控或模块降档可能降低实际上限，瞬时频率随负载变化。";
-
+  pmBakeOptics(38, 28, "pmSwMap", "pmSwDisp", { rim: 0.44, travel: 10, zoom: 0.08, radial: 0.28 });
+  pmInitDock();
+  pmBindPress();
+  pmBindSwitches();
 
   refresh(0);
 });

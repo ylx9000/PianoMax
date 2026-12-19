@@ -38,9 +38,29 @@ fi
 pm_get _failures "$PM_DIR/.failures"; kv failures "$_failures"
 pm_get _table "$PM_DIR/.thermal_mode"; kv table "$_table"
 if [ -f "$PM_DIR/.restore_pending" ]; then kv restore_pending 1; else kv restore_pending 0; fi
+if pm_nolimit_on; then kv nolimit 1; else kv nolimit 0; fi
+[ "$(pm_cat "$PM_CPUIDLE")" = "1" ] && kv cpuidle 1 || kv cpuidle 0
+[ "$(pm_cat "$PM_JOYOSE")" = "1" ] && kv joyose 1 || kv joyose 0
+_sc=$(pm_cat "$TM/sconfig"); kv sconfig "${_sc:--}"
+_upm=$(pm_cat "$PM_UPMIG")
+if ! pm_num "$_upm"; then
+    case "$(pm_preset_key)" in
+        overdrive) _upm=40 ;;
+        extreme)   _upm=45 ;;
+        *)         _upm=55 ;;
+    esac
+fi
+kv upmigrate "$_upm"
+_scn=0
+if [ -n "$_table" ]; then
+    for _sf in /data/vendor/thermal/config/thermal-*.conf; do
+        [ -f "$_sf" ] && _scn=$((_scn + 1))
+    done
+fi
+kv scenes_count "$_scn"
 kv guard "$_g"
 _pn=""; IFS= read -r _pn 2>/dev/null < "$PM_PROFILE"
-case $_pn in "") _pn=均衡 ;; esac
+case $_pn in "") _pn=狂暴 ;; esac
 kv profile "$_pn"
 _z=""; IFS= read -r _z 2>/dev/null < "$PM_ZONES"
 kv zones "$_z"
@@ -113,13 +133,10 @@ for z in /sys/class/thermal/thermal_zone*; do
 
     esac
     # Report only the same primary CPU/GPU sensors used for protection.
-    case "$PM_PRIMARY" in
-        *" $zn "*)
-            if [ "$v" -ne 25000 ]; then
-                case "$PM_CPU_ZONES" in *" $zn "*) [ "$v" -gt "$V_CPU" ] && V_CPU=$v ;; esac
-                case "$PM_GPU_ZONES" in *" $zn "*) [ "$v" -gt "$V_GPU" ] && V_GPU=$v ;; esac
-            fi ;;
-    esac
+    if [ "$v" -ne 25000 ]; then
+        case "$PM_PRIMARY_CPU" in *" $zn "*) [ "$v" -gt "$V_CPU" ] && V_CPU=$v ;; esac
+        case "$PM_PRIMARY_GPU" in *" $zn "*) [ "$v" -gt "$V_GPU" ] && V_GPU=$v ;; esac
+    fi
     m=""
     IFS= read -r m 2>/dev/null < "$z/mode"
     [ "$m" = "disabled" ] && ZD=$((ZD + 1))
@@ -187,13 +204,17 @@ kv zone_total "$ZTOT"
 _tg=""; IFS= read -r _tg 2>/dev/null < "$PM_TARGET"
 _b0=""; _b6=""
 case "$_tg" in *" "*) _b0=${_tg%% *} _b6=${_tg#* } ;; esac
-case $_b0 in ''|*[!0-9]*) _b0=2400000 ;; esac
-case $_b6 in ''|*[!0-9]*) _b6=2841600 ;; esac
+case $_b0 in ''|*[!0-9]*) _b0=3532800 ;; esac
+case $_b6 in ''|*[!0-9]*) _b6=4320000 ;; esac
 kv p_target       "$_b0 $_b6"
+_mt=$(pm_cat "$PM_MIN_TARGET"); kv p_min_target "${_mt:--}"
+kv p_cpu_min0 "$(pm_min0)"
+kv p_cpu_min6 "$(pm_min6)"
 _st=""; IFS= read -r _st 2>/dev/null < "$PM_STAGE"
 kv p_stage        "${_st:--}"
 _t=""
 IFS= read -r _t 2>/dev/null < "$PM_DIR/.gpu";      kv p_gpu "${_t:--}"
+kv p_gpu_minp "$(pm_gpu_minp)"
 _t=""; IFS= read -r _t 2>/dev/null < "$PM_DIR/.gov";  kv d_gov "${_t:--}"
 _t=""; IFS= read -r _t 2>/dev/null < "$PM_DIR/.trip"; kv d_trip "${_t:--}"
 _t=""; IFS= read -r _t 2>/dev/null < "$PM_DIR/.spoof"; kv d_spoof_tier "${_t:--}"

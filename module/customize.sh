@@ -12,10 +12,12 @@ fi
 chmod 755 "$MODPATH"/*.sh 2>/dev/null
 chmod 755 "$MODPATH"/lib/*.sh 2>/dev/null
 chmod 755 "$MODPATH/webroot" "$MODPATH/webroot/control.sh" 2>/dev/null
+# Clear stale trip/restore latches from previous builds on upgrade.
+rm -f /data/adb/modules/pianomax/.restore_pending /data/adb/modules/pianomax/.tripped /data/adb/modules/pianomax/.stage /data/adb/modules/pianomax/.level "$MODPATH/.restore_pending" "$MODPATH/.tripped" 2>/dev/null || true
 
 ui_print "- PianoMax for Xiaomi Pad 8 Pro (piano / SM8750P)"
-ui_print "- CPU 3532800 / 4320000, GPU up to 1100, DDR 4761000, LLCC 1211000"
-ui_print "- balanced by default, verify protection status in WebUI"
+ui_print "- CPU 3532800 / 4320000, GPU up to 1100 MHz, DDR 4761000, LLCC 1211000"
+ui_print "- overdrive by default: 5 presets (powersave/balanced/performance/extreme/overdrive)"
 ui_print "- open the WebUI from the KernelSU module card to configure"
 
 if [ -f "$MODPATH/lib/common.sh" ]; then

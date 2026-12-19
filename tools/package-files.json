@@ -19,6 +19,7 @@
   "status.sh",
   "thermal/balanced/thermal-normal.conf",
   "thermal/extreme/thermal-normal.conf",
+  "thermal/overdrive/thermal-normal.conf",
   "thermal/performance/thermal-normal.conf",
   "tune.sh",
   "uninstall.sh",

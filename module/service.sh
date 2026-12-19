@@ -25,6 +25,11 @@ sh "$PM_DIR/tune.sh" apply >/dev/null 2>&1
 pm_guard_pid >/dev/null 2>&1 || pm_guard_start >/dev/null 2>&1
 pm_logn "up: guard=$(pm_guard_pid 2>/dev/null || echo down)"
 
+(
+    sleep 40
+    rm -f "$PM_DIR/.boot_probe"
+) </dev/null >/dev/null 2>&1 &
+
 # On KernelSU and APatch, boot-completed.sh runs the watchdog; keep this fallback for Magisk.
 if { [ -d /data/adb/ksu ] || [ -d /data/adb/ap ]; } && [ -f "$PM_DIR/boot-completed.sh" ]; then
     pm_logd "watchdog: boot-completed.sh owns the loop on KSU/APatch"

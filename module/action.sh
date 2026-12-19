@@ -48,7 +48,7 @@ if [ -f "$PM_OFF" ]; then op=on; else op=off; fi
 reply=$(sh "$PM_DIR/tune.sh" "$op")
 case "$reply" in
     ok:on) card "已开启" "" ;;
-    ok:off) card "已关闭" "已执行还原，保留更低的系统 CPU 上限" ;;
+    ok:off) card "已关闭" "已执行还原并恢复记录的原值" ;;
     warn:*) card "部分参数未生效" "$reply" ;;
     *) card "操作未完成" "$reply"; exit 1 ;;
 esac

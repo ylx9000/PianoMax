@@ -4,8 +4,8 @@
 # Licensed under the PolyForm Noncommercial License 1.0.0.
 #
 #   sh profile.sh                  print active preset
-#   sh profile.sh list             list all four presets
-#   sh profile.sh <name>           powersave | balanced | performance | extreme
+#   sh profile.sh list             list all five presets
+#   sh profile.sh <name>           powersave | balanced | performance | extreme | overdrive
 
 . "$(dirname "$0")/lib/common.sh"
 PM_COMP=profile
@@ -42,6 +42,7 @@ canon_key() {
         balanced)    echo balanced ;;
         performance) echo performance ;;
         extreme)     echo extreme ;;
+        overdrive)   echo overdrive ;;
         *)           return 1 ;;
     esac
 }
@@ -49,8 +50,8 @@ canon_key() {
 show() {
     n=$(pm_profile_name)
     case "$n" in
-        省电) k=powersave ;; 均衡) k=balanced ;; 性能) k=performance ;; 极限) k=extreme ;;
-        *) k=balanced ;;
+        省电) k=powersave ;; 均衡) k=balanced ;; 性能) k=performance ;; 极限) k=extreme ;; 狂暴) k=overdrive ;;
+        *) k=overdrive ;;
     esac
     set -- $(preset_line "$k")
     printf '%s|%s|%s|%s|%s|%s|%s|%s|%s\n' "$1" "$2" "$3" "$4" "$5" "$6" "$7" "$8" "$9"
@@ -63,7 +64,7 @@ case "$1" in
         show
         ;;
     list)
-        for k in powersave balanced performance extreme; do
+        for k in powersave balanced performance extreme overdrive; do
             set -- $(preset_line "$k")
             a=$(snap "$CFG/policy0" "$2")
             b=$(snap "$CFG/policy6" "$3")
@@ -73,7 +74,7 @@ case "$1" in
         done
         ;;
     *)
-        k=$(canon_key "$1") || { echo "usage: profile.sh [list|powersave|balanced|performance|extreme]"; exit 1; }
+        k=$(canon_key "$1") || { echo "usage: profile.sh [list|powersave|balanced|performance|extreme|overdrive]"; exit 1; }
         set -- $(preset_line "$k")
         name=$1; c0=$2; c6=$3; gl=$4; ddr=$5; llcc=$6; tc=$7; ts=$8; zn=$9
 
@@ -90,6 +91,23 @@ case "$1" in
         fi
         pm_save_profile "$name" "$c0" "$c6" "$gl" "$ddr" "$llcc" "$tc" "$ts" "$zn" ||
             { echo err:config; exit 1; }
+        if [ "$k" = overdrive ]; then
+            pm_atomic "$PM_NOLIMIT" 1
+            pm_atomic "$PM_CPUIDLE" 1
+            pm_atomic "$PM_JOYOSE" 1
+            pm_atomic "$PM_MIN_TARGET" "$c0 $c6"
+            pm_atomic "$PM_GPU_MINP" 0
+        elif [ "$k" = extreme ]; then
+            rm -f "$PM_NOLIMIT" "$PM_CPUIDLE" "$PM_JOYOSE"
+            pm_atomic "$PM_MIN_TARGET" "2400000 2841600"
+            pm_atomic "$PM_GPU_MINP" 3
+        elif [ "$k" = performance ]; then
+            rm -f "$PM_NOLIMIT" "$PM_CPUIDLE" "$PM_JOYOSE"
+            pm_atomic "$PM_MIN_TARGET" "1555200 1958400"
+            pm_atomic "$PM_GPU_MINP" 6
+        else
+            rm -f "$PM_NOLIMIT" "$PM_CPUIDLE" "$PM_JOYOSE" "$PM_MIN_TARGET" "$PM_GPU_MINP"
+        fi
         rm -f "$PM_DIR/.gov"
         if [ -f "$PM_OFF" ]; then echo "ok:$name (switched_off)"; exit 0; fi
         sh "$PM_DIR/tune.sh" apply ;;

@@ -71,18 +71,100 @@ bounds() {
 # Source status.sh directly in-process to skip an extra sh fork per poll.
 cmd_snapshot() { . "$MODDIR/status.sh"; }
 
+cmd_clear_trip() {
+    pm_enter start
+    rm -f "$PM_STAGE" "$PM_DIR/.level" "$PM_DIR/.tripped" "$PM_OFF"
+    sh "$MODDIR/tune.sh" apply
+}
+
 cmd_set() {
     k=$1; v=$2
     [ -n "$k" ] && [ -n "$v" ] || { echo "err:missing"; exit 2; }
-    pm_enter set
+    if [ "$k" = "nolimit" ]; then
+        pm_enter start
+    else
+        pm_enter set
+    fi
     [ -f "$PM_OFF" ] && { echo "err:switched_off"; exit 2; }
-    pm_config_valid && pm_guard_healthy || { echo err:guard; exit 2; }
-    pm_build_zone_cache
-    pm_thresholds
-    pm_sample && [ "$PM_TMAX" -lt "$PM_TRIPC" ] && [ "$PM_TSKIN" -lt "$PM_TRIPS" ] ||
-        { echo err:cooling; exit 2; }
+    if [ "$k" != "nolimit" ]; then
+        pm_config_valid && pm_guard_healthy || { echo err:guard; exit 2; }
+        pm_build_zone_cache
+        pm_thresholds
+        if [ "$NOLIMIT" != "1" ]; then
+            pm_sample && [ "$PM_TMAX" -lt "$PM_TRIPC" ] && [ "$PM_TSKIN" -lt "$PM_TRIPS" ] ||
+                { echo err:cooling; exit 2; }
+        fi
+    fi
 
     case "$k" in
+        nolimit)
+            . "$MODDIR/lib/apply.sh"
+            case "$v" in
+                1|on)
+                    pm_rom_supported || { echo err:unsupported_rom; exit 2; }
+                    pm_atomic "$PM_ZONES" module || { echo err:config; exit 3; }
+                    pm_atomic "$PM_NOLIMIT" 1 || { echo err:config; exit 3; }
+                    rm -f "$PM_STAGE" "$PM_DIR/.level" "$PM_DIR/.tripped"
+                    pm_apply_all || { echo err:apply_failed; exit 3; }
+                    pm_guard_start || { echo err:guard; exit 3; }
+                    echo "ok:1"; exit 0 ;;
+                0|off)
+                    pm_atomic "$PM_NOLIMIT" 0 || { echo err:config; exit 3; }
+                    echo "ok:0"; exit 0 ;;
+                *) echo err:bad_value; exit 2 ;;
+            esac ;;
+        cpuidle)
+            . "$MODDIR/lib/apply.sh"
+            case "$v" in
+                1|on) pm_atomic "$PM_CPUIDLE" 1 || { echo err:config; exit 3; }; tune_cpuidle; echo "ok:1"; exit 0 ;;
+                0|off) pm_atomic "$PM_CPUIDLE" 0 || { echo err:config; exit 3; }; tune_cpuidle; echo "ok:0"; exit 0 ;;
+                *) echo err:bad_value; exit 2 ;;
+            esac ;;
+        joyose)
+            . "$MODDIR/lib/apply.sh"
+            case "$v" in
+                1|on) pm_atomic "$PM_JOYOSE" 1 || { echo err:config; exit 3; }; tune_joyose; echo "ok:1"; exit 0 ;;
+                0|off) pm_atomic "$PM_JOYOSE" 0 || { echo err:config; exit 3; }; tune_joyose; echo "ok:0"; exit 0 ;;
+                *) echo err:bad_value; exit 2 ;;
+            esac ;;
+        upmigrate)
+            pm_num "$v" || { echo "err:not_a_number"; exit 2; }
+            pm_range "$v" 10 95 || { echo "err:out_of_range"; exit 2; }
+            . "$MODDIR/lib/apply.sh"
+            pm_atomic "$PM_UPMIG" "$v" || { echo err:config; exit 3; }
+            _dn=$((v - 15)); [ "$_dn" -ge 5 ] || _dn=5
+            _up_cur=$(pm_cat /proc/sys/walt/sched_upmigrate)
+            set -- $_up_cur
+            if [ "$#" -lt 2 ]; then
+                pm_wr_opt /proc/sys/walt/sched_upmigrate "$v"
+                pm_wr_opt /proc/sys/walt/sched_downmigrate "$_dn"
+            else
+                pm_wr_opt /proc/sys/walt/sched_upmigrate "$v $((v + 10))"
+                pm_wr_opt /proc/sys/walt/sched_downmigrate "$_dn $((_dn + 10))"
+            fi
+            pm_wr_opt /proc/sys/walt/sched_group_upmigrate "$v"
+            pm_wr_opt /proc/sys/walt/sched_group_downmigrate "$_dn"
+            echo "ok:$v"; exit 0 ;;
+        cpu_min0|cpu_min6)
+            pm_num "$v" || { echo "err:not_a_number"; exit 2; }
+            if [ "$k" = "cpu_min0" ]; then
+                pm_range "$v" 556800 3532800 || { echo "err:out_of_range"; exit 2; }
+                _max=$(pm_base0)
+                [ "$v" -le "$_max" ] || v=$_max
+                node=$CFG/policy0/scaling_min_freq
+                pair="$v $(pm_min6)"
+                [ -n "$(pm_min6)" ] || pair="$v 1017600"
+            else
+                pm_range "$v" 1017600 4320000 || { echo "err:out_of_range"; exit 2; }
+                _max=$(pm_base6)
+                [ "$v" -le "$_max" ] || v=$_max
+                node=$CFG/policy6/scaling_min_freq
+                pair="$(pm_min0) $v"
+                [ -n "$(pm_min0)" ] || pair="556800 $v"
+            fi
+            pm_atomic "$PM_MIN_TARGET" "$pair" || { echo err:config; exit 3; }
+            pm_wr "$node" "$v" || { echo err:write; exit 3; }
+            echo "ok:$v"; exit 0 ;;
         cpu_max0|cpu_max6)
             pm_num "$v" || { echo "err:not_a_number"; exit 2; }
             # Keep exact ladder hits untouched; only snap off-ladder requests.
@@ -135,10 +217,10 @@ cmd_set() {
             a=$(echo "$cur" | cut -d' ' -f1); b=$(echo "$cur" | cut -d' ' -f2)
             pm_num "$a" || a=105000; pm_num "$b" || b=60000
             if [ "$k" = "trip" ]; then
-                [ "$v" -ge 85000 ] && [ "$v" -le 110000 ] || { echo "err:out_of_range"; exit 2; }
+                [ "$v" -ge 85000 ] && [ "$v" -le 120000 ] || { echo "err:out_of_range"; exit 2; }
                 a=$v
             else
-                [ "$v" -ge 45000 ] && [ "$v" -le 75000 ] || { echo "err:out_of_range"; exit 2; }
+                [ "$v" -ge 45000 ] && [ "$v" -le 90000 ] || { echo "err:out_of_range"; exit 2; }
                 b=$v
             fi
             pm_atomic "$PM_TRIP" "$a $b" || { echo err:config; exit 3; }; echo "ok:$a $b"; exit 0 ;;
@@ -200,11 +282,29 @@ cmd_set() {
         pm_num "$v" || { echo "err:not_a_number"; exit 2; }
         [ "$v" -ge 0 ] && [ "$v" -le 12 ] || { echo "err:out_of_range"; exit 2; }
         lvl=$(node_of gpu_lvl)
-        pm_wr "$GPU/min_pwrlevel" 12 || { echo err:write; exit 3; }
-        pm_wr "$lvl" "$v" || { echo "err:write"; exit 3; }
+        _minp=$(pm_gpu_minp)
+        [ "$_minp" -ge "$v" ] || _minp=$v
+        _cmin=$(pm_cat "$GPU/min_pwrlevel")
+        if pm_num "$_cmin" && [ "$_cmin" -lt "$v" ]; then
+            pm_wr "$GPU/min_pwrlevel" "$_minp" || { echo err:write; exit 3; }
+            pm_wr "$lvl" "$v" || { echo "err:write"; exit 3; }
+        else
+            pm_wr "$lvl" "$v" || { echo "err:write"; exit 3; }
+            pm_wr "$GPU/min_pwrlevel" "$_minp" || { echo err:write; exit 3; }
+        fi
         pm_atomic "$PM_GPU" "$v" || { echo err:config; exit 3; }
+        pm_atomic "$PM_GPU_MINP" "$_minp" || true
         got=$(cat "$lvl" 2>/dev/null)
         [ "$got" = "$v" ] || { echo "warn:clamped:$got"; exit 0; }
+        echo "ok:$v"; exit 0
+    fi
+    if [ "$k" = "gpu_minp" ]; then
+        pm_num "$v" || { echo "err:not_a_number"; exit 2; }
+        [ "$v" -ge 0 ] && [ "$v" -le 13 ] || { echo "err:out_of_range"; exit 2; }
+        _gl=$(pm_gpu_level)
+        [ "$v" -ge "$_gl" ] || v=$_gl
+        pm_wr "$GPU/min_pwrlevel" "$v" || { echo err:write; exit 3; }
+        pm_atomic "$PM_GPU_MINP" "$v" || { echo err:config; exit 3; }
         echo "ok:$v"; exit 0
     fi
     node=$(node_of "$k") || { echo "err:unknown_key"; exit 2; }
@@ -237,7 +337,8 @@ case "$1" in
     presets)  cmd_presets ;;
     snapshot) cmd_snapshot "${2:-full}" ;;
     full)     cmd_snapshot "full" ;;
-    set)      audit "set $2=$3" "$caller_surface"; cmd_set "$2" "$3" ;;
+    set)        audit "set $2=$3" "$caller_surface"; cmd_set "$2" "$3" ;;
+    clear_trip) audit "clear_trip" "$caller_surface"; cmd_clear_trip ;;
     toggle|on|off|apply|restore)
         op=$1
         if [ "$op" = toggle ]; then

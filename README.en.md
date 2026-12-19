@@ -20,22 +20,20 @@
 
 </div>
 
-- **Four presets** cover Power save / Balanced / Performance / Extreme. Fresh installs start on **Balanced**, with CPU caps of `2.40 GHz` and `2.84 GHz`, a `660 MHz` GPU cap and kernel thermal control.
-- **Independent silicon and skin tripwires** step the CPU caps down when either threshold is reached. Both readings must stay cool for two minutes to climb one step. The guard remembers its step across restarts.
-- **Five-tab WebUI** with per-setting adjustments, live read-back and four separate temperature spoofing tiers (off by default).
+- **Five presets** cover Power save / Balanced / Performance / Extreme / Overdrive. Fresh installs start on **Overdrive**, locking CPU at `3.53 / 4.32 GHz`, GPU at `1100 MHz`, DDR `4761 MHz`, LLCC `1211 MHz`, with 28-scene thermal override, `dynamic_tj=1105105`, and `nolimit` mode enabled.
+- **Dual-channel active repin & GPU latch clearing**: the guard actively enforces both `cpu_limits` and `scaling_max_freq`, pins CPU/GPU minimum floors, locks `sconfig=-1`, and clears `cooling_device(type=gpu)` thermal latches.
+- **Five-tab WebUI** with `nolimit` mode, Joyose suppression, CPU floor clocks, GPU `min_pwrlevel`, `cpuidle` disable, WALT `upmigrate`, and one-tap cooldown unlock. First-write snapshots are kept for clean restore.
 
 > [!WARNING]
-> Only the Xiaomi Pad 8 Pro (`piano` / SM8750P, Android 16 / HyperOS 3, KernelSU) is supported. Tests for `beta.9` used simulated nodes and a mock WebUI bridge. This build still needs testing on the tablet. Read the [disclaimer](DISCLAIMER.en.md) before flashing.
+> Only the Xiaomi Pad 8 Pro (`piano` / SM8750P, Android 16 / HyperOS 3, KernelSU) is supported. `beta.10` fixes all issues found in real-device `OS3.0.308.0.WPYCNXM` logs and factory image analysis, passing local CI and WebUI regression checks; the fixed package still needs on-device verification. Read the [disclaimer](DISCLAIMER.en.md) before flashing.
 >
-> **Firmware check.** The public 309 build label can differ from the internal identifier in OTA metadata. Check `adb shell getprop ro.build.version.incremental`. An unmatched identifier keeps the system thermal table; CPU, GPU and bus requests can still change. See the [release notes](release/RELEASE-NOTES-beta.9.md).
->
-> **Upgrading?** Turn off the master switch in the old WebUI and check that the settings were restored before flashing over it. Reboot and check the preset and thermal mode. If coming from the original `v1.0.0-beta`, remove that build in KernelSU Manager first.
+> **Upgrading?** Turn off the master switch in the old WebUI and verify restoration if active; upgrading automatically clears stale `.restore_pending` / `.tripped` locks. Reboot and check the preset and thermal mode. See the [release notes](release/RELEASE-NOTES-beta.10.md).
 
 ## Download & Install
 
 <div align="center">
 
-[![Download](https://img.shields.io/badge/Download-PianoMax--v1.0.0--beta.9.zip-2ea44f?style=for-the-badge&logo=github)](https://github.com/ylx9000/PianoMax/releases/download/v1.0.0-beta.9/PianoMax-v1.0.0-beta.9.zip)
+[![Download](https://img.shields.io/badge/Download-PianoMax--v1.0.0--beta.10.zip-2ea44f?style=for-the-badge&logo=github)](https://github.com/ylx9000/PianoMax/releases/download/v1.0.0-beta.10/PianoMax-v1.0.0-beta.10.zip)
 
 </div>
 
@@ -66,16 +64,17 @@ Open from the KernelSU module card. Five tabs (**performance, thermal, memory, s
 </p>
 <p align="center"><sub>WebUI preview (captured on an earlier build)</sub></p>
 
-## The Four Presets
+## The Five Presets
 
-Switching presets replaces the CPU / GPU caps, DDR / LLCC targets, both tripwires and the thermal mode. Re-applying keeps your manual CPU / GPU caps, governor and tripwires. Switching presets loads the table values again.
+Switching presets updates CPU / GPU ceilings and floors, DDR / LLCC targets, tripwires, thermal tables, and preset-specific flags. **Extreme** keeps thermal protection active; **Overdrive** locks full clocks without backoff.
 
-| Preset | LITTLE | Prime | GPU cap | DDR | LLCC | Silicon trip | Skin trip | Soft thermal |
+| Preset | LITTLE | Prime | CPU floor | GPU cap / floor | DDR | LLCC | Silicon / Skin trip | Soft thermal |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 省电 (powersave) | 1555200 | 1958400 | 389 MHz | 1353000 | 533000 | 90 °C | 50 °C | kernel |
-| 均衡 (balanced) | 2400000 | 2841600 | 660 MHz | 3187000 | 933000 | 100 °C | 55 °C | kernel |
-| 性能 (performance) | 3072000 | 3513600 | 832 MHz | 4224000 | 1066000 | 105 °C | 62 °C | module |
-| 极限 (extreme) | 3532800 | 4320000 | 1100 MHz | 4761000 | 1211000 | 105 °C | 75 °C | module |
+| 省电 (powersave) | 1555200 | 1958400 | auto | 389 MHz / 12 | 1353000 | 533000 | 90 / 50 °C | kernel |
+| 均衡 (balanced) | 2400000 | 2841600 | auto | 660 MHz / 12 | 3187000 | 933000 | 100 / 55 °C | kernel |
+| 性能 (performance) | 3321600 | 3993600 | 1555200 / 1958400 | level 2 / 6 | 4224000 | 1066000 | 108 / 68 °C | 28-scene module |
+| 极限 (extreme) | 3532800 | 4320000 | 2400000 / 2841600 | 1100 MHz / 3 | 4761000 | 1211000 | 112 / 78 °C | 28-scene (fused) |
+| 狂暴 (overdrive) | 3532800 | 4320000 | 3532800 / 4320000 | 1100 MHz / 0 | 4761000 | 1211000 | 120 / 90 °C | 28-scene + nolimit |
 
 - **Power save / Balanced** default to kernel thermal control. **Performance / Extreme** use the module tables by default only when `ro.build.version.incremental` matches `OS3.0.309.0.WPYCNXM` or `3.0.309.0.WPYCNXM`. Other builds keep system thermal control when you switch presets.
 - The GPU column is a **cap**. Idle clocks drop on demand. Check `max_gpuclk` on the System tab for the effective ceiling.
@@ -203,7 +202,7 @@ bash build.sh                              # build release/PianoMax-<version>.zi
 node tools/ci-check.mjs                    # sh -n, LF, manifest and zip checks
 python3 tests/runtime.py                   # simulated nodes
 node tests/web.cjs                         # WebUI regression tests
-node tools/release-gate.mjs v1.0.0-beta.9  # check versions and download URL
+node tools/release-gate.mjs v1.0.0-beta.10  # check versions and download URL
 node tools/release-check.mjs               # compare local zip, tag and published asset
 ```
 

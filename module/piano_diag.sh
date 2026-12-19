@@ -83,16 +83,32 @@ if [ -f "$PM_DIR/.thermal_mode" ]; then
         say_fail "stamp present but decrypt.txt missing -- daemon never reloaded; check live state"
     fi
     if [ -f "$PM_DIR/thermal/$MODE/thermal-normal.conf" ]; then
+        . "$PM_DIR/lib/thermal.sh"
         ENC=$(md5sum "$PM_DIR/thermal/$MODE/thermal-normal.conf" | cut -d' ' -f1)
-        LIVE=$(md5sum /data/vendor/thermal/config/thermal-normal.conf 2>/dev/null | cut -d' ' -f1)
-        if [ -z "$LIVE" ]; then
-            say_warn "deployed thermal-normal.conf unreadable -- cannot cross-check"
-        elif [ "$LIVE" = "$ENC" ]; then
-            say_ok "deployed table == module table ($MODE, md5 $LIVE)"
+        _okn=0; _totn=0; _badn=0
+        for _s in $T_SCENES; do
+            _totn=$((_totn + 1))
+            LIVE=$(md5sum "/data/vendor/thermal/config/$_s" 2>/dev/null | cut -d' ' -f1)
+            if [ "$LIVE" = "$ENC" ]; then
+                _okn=$((_okn + 1))
+            else
+                _badn=$((_badn + 1))
+            fi
+        done
+        if [ "$_badn" -eq 0 ]; then
+            say_ok "all $_okn/$_totn scene thermal tables match ($MODE, md5 $ENC)"
         else
-            say_fail "deployed table md5 $LIVE != module $MODE md5 $ENC -- cloud overwrote or swap failed"
+            say_fail "$_badn/$_totn scene tables differ from $MODE (ok=$_okn)"
+        fi
+        if command -v lsattr >/dev/null 2>&1; then
+            _imm=$(lsattr /data/vendor/thermal/config/thermal-normal.conf 2>/dev/null | awk '{print $1}')
+            case "$_imm" in *i*) say_ok "thermal-normal.conf immutable lock active" ;; *) say_warn "thermal-normal.conf immutable flag absent ($_imm)" ;; esac
         fi
     fi
+    pm_nolimit_on && say_ok "nolimit mode active (no backoff/trip)" || say_ok "nolimit mode off"
+    _sc=$(pm_cat "$TM/sconfig")
+    [ -n "$_sc" ] && echo "  sconfig=$_sc"
+    echo "  gpu thermal_pwrlevel=$(pm_cat "$GPU/thermal_pwrlevel") max_pwrlevel=$(pm_cat "$GPU/max_pwrlevel") min_pwrlevel=$(pm_cat "$GPU/min_pwrlevel")"
 else
     _deployed=$(md5sum /data/vendor/thermal/config/thermal-normal.conf 2>/dev/null | cut -d' ' -f1)
     _ours=no
@@ -226,7 +242,7 @@ hdr "8. state drift"
 CUR=$(cat "$PM_DIR/.profile" 2>/dev/null)
 case "$CUR" in
     省电) PK=powersave ;; 均衡) PK=balanced ;; 性能) PK=performance ;;
-    极限) PK=extreme ;; *) PK=balanced ;;
+    极限) PK=extreme ;; 狂暴) PK=overdrive ;; *) PK=overdrive ;;
 esac
 LINE=$(grep "^$PK	" "$PM_DIR/presets.txt" 2>/dev/null | head -n 1)
 if [ -n "$LINE" ] && [ -f "$PM_DIR/.target" ]; then

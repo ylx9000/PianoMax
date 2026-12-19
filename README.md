@@ -20,22 +20,20 @@
 
 </div>
 
-- **省电 / 均衡 / 性能 / 极限**四个档位。新装默认**均衡**，小核 `2.40 GHz`、大核 `2.84 GHz`、GPU `660 MHz`，软温控交还内核。
-- **芯片 / 机身独立双绊线**，任一侧越线即降档。两边都降下来并保持两分钟，才往回升一级。降档期间重启守护，接着上次的级数走。
-- **五页签原生 WebUI** 支持单独调节 CPU / GPU、内存与调度参数。写入后回读实际值，温度伪装另分四档，默认关闭。
+- **省电 / 均衡 / 性能 / 极限 / 狂暴**五个档位。新装默认**狂暴**，全核锁满 `3.53 / 4.32 GHz`、GPU `1100 MHz` 锁死、DDR `4761 MHz`、LLCC `1211 MHz`，启用无降档模式、`dynamic_tj=1105105` 与 28 场景热表接管。
+- **双通道主动顶频 + GPU 秒清锁存**：守护进程每秒双向校验 `cpu_limits` 与 `scaling_max_freq`、锁定 CPU/GPU 底频与 `sconfig=-1`，并主动清除 `cooling_device(type=gpu)` 热锁存。
+- **五页签原生 WebUI**：提供无降档模式、Joyose 云控抑制、CPU 底频、GPU 最低档位、禁 CPU 深睡、WALT 上迁阈值与一键解除冷却锁；所有修改节点（含权限锁）均保留首次快照以便完整还原，并自带 40 秒开机防环启保护。
 
 > [!WARNING]
-> 仅支持小米平板 8 Pro（`piano` / SM8750P，Android 16 / HyperOS 3，KernelSU）。`beta.9` 跑过模拟节点与 WebUI 回归测试，尚未上机实测。刷入前请读[免责声明](DISCLAIMER.md)。
+> 仅支持小米平板 8 Pro（`piano` / SM8750P，Android 16 / HyperOS 3，KernelSU）。`beta.10` 已基于实机 `OS3.0.308.0.WPYCNXM` 日志与原厂镜像修复已知故障，并通过本地 CI 与 WebUI 回归，修复后成品包待刷入实机验证。刷入前请读[免责声明](DISCLAIMER.md)。
 >
-> **固件核对**　公开 309 版本的 OTA 元数据中有不同于公开版本号的内部编号。请用 `adb shell getprop ro.build.version.incremental` 核对。未匹配时保留系统热表，频率和总线请求仍可能改变。[本版变化和限制](release/RELEASE-NOTES-beta.9.md)
->
-> **升级提示**　先在旧版 WebUI 里关掉总开关，确认还原后再覆盖刷入，重启后核对档位与软温控。从最早的 `v1.0.0-beta` 升级请先移除旧版再装本版。
+> **升级提示**　旧版若处于开启状态，建议先在 WebUI 关闭总开关并确认还原；升级安装时会自动清理遗留的 `.restore_pending` / `.tripped` 锁。重启后请核对档位与温控状态。[本版变化和限制](release/RELEASE-NOTES-beta.10.md)
 
 ## 下载与安装
 
 <div align="center">
 
-[![下载最新版](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-PianoMax--v1.0.0--beta.9.zip-2ea44f?style=for-the-badge&logo=github)](https://github.com/ylx9000/PianoMax/releases/download/v1.0.0-beta.9/PianoMax-v1.0.0-beta.9.zip)
+[![下载最新版](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-PianoMax--v1.0.0--beta.10.zip-2ea44f?style=for-the-badge&logo=github)](https://github.com/ylx9000/PianoMax/releases/download/v1.0.0-beta.10/PianoMax-v1.0.0-beta.10.zip)
 
 </div>
 
@@ -66,16 +64,17 @@ KernelSU 管理器 → 模块 → 从本地安装 → 选择下载到的 zip（�
 </p>
 <p align="center"><sub>WebUI 界面示意（截自早期版本）</sub></p>
 
-## 四个档位
+## 五个档位
 
-每次切档一并换掉 CPU / GPU 上限、DDR / LLCC 频率、两条绊线与软温控设置。手调过的 CPU / GPU 上限、调度器与两条绊线在「重新应用」时保留，再切一次档位才写回表里的值。
+每次切档一并换掉 CPU / GPU 上限与底频、DDR / LLCC 频率、两条绊线、软温控热表及专属调优开关。**极限**档保留保护保险丝，**狂暴**档一键全锁无降档。
 
-| 档位 | 小核 | 大核 | GPU 上限 | DDR | LLCC | 芯片绊线 | 机身绊线 | 软温控 |
+| 档位 | 小核 | 大核 | CPU 底频 | GPU 上限 / 最低档 | DDR | LLCC | 芯片 / 机身绊线 | 软温控 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 省电 | 1555200 | 1958400 | 389 MHz | 1353000 | 533000 | 90 °C | 50 °C | 交还内核 |
-| 均衡 | 2400000 | 2841600 | 660 MHz | 3187000 | 933000 | 100 °C | 55 °C | 交还内核 |
-| 性能 | 3072000 | 3513600 | 832 MHz | 4224000 | 1066000 | 105 °C | 62 °C | 模块接管 |
-| 极限 | 3532800 | 4320000 | 1100 MHz | 4761000 | 1211000 | 105 °C | 75 °C | 模块接管 |
+| 省电 | 1555200 | 1958400 | 自动 | 389 MHz / 12 | 1353000 | 533000 | 90 / 50 °C | 交还内核 |
+| 均衡 | 2400000 | 2841600 | 自动 | 660 MHz / 12 | 3187000 | 933000 | 100 / 55 °C | 交还内核 |
+| 性能 | 3321600 | 3993600 | 1555200 / 1958400 | 2 档 / 6 | 4224000 | 1066000 | 108 / 68 °C | 28 场景接管 |
+| 极限 | 3532800 | 4320000 | 2400000 / 2841600 | 1100 MHz / 3 | 4761000 | 1211000 | 112 / 78 °C | 28 场景接管（保留保险丝） |
+| 狂暴 | 3532800 | 4320000 | 3532800 / 4320000 | 1100 MHz / 0 | 4761000 | 1211000 | 120 / 90 °C | 28 场景 + 无降档 |
 
 - **省电 / 均衡**默认交还内核。**性能 / 极限**仅在 `ro.build.version.incremental` 为 `OS3.0.309.0.WPYCNXM` 或 `3.0.309.0.WPYCNXM` 时默认请求接管，其他系统版本照样可以切档，软温控仍交给系统。
 - GPU 一列为**上限值**。空载降至低频属正常按需调频行为，实际硬顶看系统页的 `max_gpuclk`。
@@ -203,7 +202,7 @@ bash build.sh                              # 打包到 release/PianoMax-<version
 node tools/ci-check.mjs                    # sh -n、LF、打包清单与 zip 自检
 python3 tests/runtime.py                   # 模拟设备节点
 node tests/web.cjs                         # WebUI 回归测试
-node tools/release-gate.mjs v1.0.0-beta.9  # 发版前核对版本号与下载地址
+node tools/release-gate.mjs v1.0.0-beta.10  # 发版前核对版本号与下载地址
 node tools/release-check.mjs               # 发布后比对本地包 / tag / 线上资产
 ```
 
