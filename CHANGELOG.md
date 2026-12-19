@@ -2,7 +2,7 @@
 
 本文件记录 PianoMax 各版本的显著变更，格式参照 Keep a Changelog。
 
-## v1.0.0-beta.9
+## v1.0.0-beta.9 - 2026-12-19
 
 版本码 10。适用于小米平板 8 Pro（piano）与 KernelSU，仅经模拟测试。请先读[升级说明](release/RELEASE-NOTES-beta.9.md#升级说明)。
 

@@ -27,9 +27,9 @@
 > [!WARNING]
 > Only the Xiaomi Pad 8 Pro (`piano` / SM8750P, Android 16 / HyperOS 3, KernelSU) is supported. Tests for `beta.9` used simulated nodes and a mock WebUI bridge. This build still needs testing on the tablet. Read the [disclaimer](DISCLAIMER.en.md) before flashing.
 >
+> **Firmware check.** The public 309 build label can differ from the internal identifier in OTA metadata. Check `adb shell getprop ro.build.version.incremental`. An unmatched identifier keeps the system thermal table; CPU, GPU and bus requests can still change. See the [release notes](release/RELEASE-NOTES-beta.9.md).
+>
 > **Upgrading?** Turn off the master switch in the old WebUI and check that the settings were restored before flashing over it. Reboot and check the preset and thermal mode. If coming from the original `v1.0.0-beta`, remove that build in KernelSU Manager first.
-
-The public 309 build label can differ from the internal identifier in OTA metadata. Check `adb shell getprop ro.build.version.incremental`. An unmatched identifier keeps the system thermal table. CPU, GPU and bus requests can still change. See the [release notes](release/RELEASE-NOTES-beta.9.md).
 
 ## Download & Install
 
@@ -47,7 +47,7 @@ Older versions are on [Releases](https://github.com/ylx9000/PianoMax/releases). 
 
 ## WebUI Preview
 
-Open from the KernelSU module card. Five tabs (**performance, thermal, memory, scheduler, system**) with automatic dark/light theme, read-back verification ("applied" / "clamped" / "not written"), per-parameter `?` explanation sheets, and a live filterable audit log viewer.
+Open from the KernelSU module card. Five tabs (**performance, thermal, memory, scheduler, system**) with automatic dark/light theme, read-back verification ("applied" / "snapped" / "clamped" / "not written"), per-parameter `?` explanation sheets, and a live filterable audit log viewer.
 
 <p align="center">
 <picture>
@@ -68,7 +68,7 @@ Open from the KernelSU module card. Five tabs (**performance, thermal, memory, s
 
 ## The Four Presets
 
-Switching presets replaces the CPU / GPU caps, DDR / LLCC targets, both tripwires and the thermal mode. Re-applying keeps your manual CPU caps and tripwires. Switching presets loads the table values again.
+Switching presets replaces the CPU / GPU caps, DDR / LLCC targets, both tripwires and the thermal mode. Re-applying keeps your manual CPU / GPU caps, governor and tripwires. Switching presets loads the table values again.
 
 | Preset | LITTLE | Prime | GPU cap | DDR | LLCC | Silicon trip | Skin trip | Soft thermal |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -113,10 +113,7 @@ If coexistence is unavoidable, disable the frequency and thermal portions of the
 
 ## Known Limitations
 
-- The module tracks the last request per CPU cluster and retains observed lower external ceilings even when restoring. Two writers requesting the same value are indistinguishable.
-- If a damaged profile blocks protection recovery, a successful explicit shutdown can rebuild Balanced and clear the governor and spoof selections. The protection latch and continuous cooldown still apply. Do not remove the latch manually.
-
-- `beta.9` leaves the GPU thermal latch alone. System limits can bring either CPU or GPU caps below the preset, even on Extreme.
+- The module leaves the GPU thermal latch alone. System limits can bring either CPU or GPU caps below the preset, even on Extreme.
 - Both tripwires rely on the guard reading sensors. Neither works while the system hangs or the guard is down.
 - Heavy memory stress can still trigger kernel OOM on the 8 GB model. Background processes are reclaimed first. This module does not rewrite the launcher's or SystemUI's `oom_score_adj`, so the system's own adj calculation decides whether the launcher survives.
 - Full-speed power draw is significantly higher; use the original charger.
@@ -139,9 +136,13 @@ If coexistence is unavoidable, disable the frequency and thermal portions of the
 ### How the Guard Maintains CPU Caps
 
 1. **Preset switch.** `profile.sh` reads `presets.txt`, snaps each cluster to the nearest available frequency and saves both to `.target`. With the master switch off it only saves the settings.
-2. **Apply.** `lib/apply.sh` writes `scaling_max_freq` on both clusters and `max_pwrlevel` on the GPU. This build drops the old `cpu_limits` writes and GPU unlatching.
+2. **Apply.** `lib/apply.sh` writes `scaling_max_freq` on both clusters and `max_pwrlevel` on the GPU, leaving `cpu_limits` and GPU thermal latching untouched.
 3. **Guard.** `guard.sh` checks both ceilings roughly once a second. With Balanced targeting `2841600` on the prime cluster, the guard lowers `3513600` and leaves `2400000` alone. It checks `scaling_max_freq`. Idle `scaling_cur_freq` readings play no part.
 4. **Restore.** Original node values for this boot live in `/dev/.pianomax-values/`. Persistent `settings` keys and the thermal table go under `/data/adb/.pianomax/`. Successful restores clear the corresponding records.
+
+Thermal limits can change between request, read-back and restore. The module tracks the last request per CPU cluster and retains observed lower external ceilings, including on restore. Two writers requesting the same value are indistinguishable.
+
+If a damaged profile blocks protection recovery, a successful explicit shutdown rebuilds Balanced and clears custom governor and spoof selections. The protection latch and continuous cooldown still apply, so re-enabling can return `err:cooling`. Do not remove the latch manually.
 
 ### Thermal Table Swap
 
@@ -155,7 +156,7 @@ The active scenario determines which table `mi_thermald` reads. Previous on-devi
 | Backup | `/data/adb/.pianomax/thermal/` |
 | Reload | `setprop ctl.restart mi_thermald` |
 
-- **Why ship a Balanced table?** On the supported build you can opt into module control on Balanced. Power save has no such option.
+- **Balanced table.** Balanced defaults to kernel control; on the supported build you can opt into module control with this table. Power save has no takeover option.
 - **How is a reload checked?** The module compares the installed file byte for byte, polls the timestamp and size of `decrypt.txt` and checks that `init.svc.mi_thermald` reports `running`. A reload alone cannot tell you which scenario is active.
 - **What if the destination was empty?** The first swap records `absent` and restore removes the module’s own table. An existing third-party file is backed up and checked against SHA-256 before restore. If another writer replaces the table in the meantime, that replacement stays in place.
 
@@ -179,7 +180,7 @@ The active scenario determines which table `mi_thermald` reads. Previous on-devi
 | Normal | Same override | Report 25 °C on eligible CPU / GPU zones |
 | Max | Same override | Extend to the remaining eligible compute zones |
 
-- **What happened to the 28 / 48 counts?** The module checks each zone’s `type` and reserves skin zones and independent CPU / GPU inputs. Battery, charger, BCL, PMIC and unrecognised types are excluded. The count varies with firmware.
+- **Zone selection.** The module filters zones by `type`, reserving skin zones and independent CPU / GPU inputs. Battery, charger, BCL, PMIC and unrecognised types are excluded, so the count varies with firmware.
 - **Side effects.** A framework override changes the thermal status apps see. Normal and Max also affect processes reading `thermal_zone*/temp` and lower the skin tripwire by 3 °C. Returning to kernel control clears those two tiers. Leave spoofing off and read the [disclaimer](DISCLAIMER.en.md).
 
 ### GPU Latch Mechanism (Earlier Measurements)
@@ -190,7 +191,7 @@ The active scenario determines which table `mi_thermald` reads. Previous on-devi
   → max_gpuclk=832000000
 ```
 
-These [earlier readings](https://github.com/ylx9000/PianoMax/blob/v1.0.0-beta.7/README.en.md) show a ceiling of 832 MHz even if Extreme is selected. Find the device by `type=gpu` as numbers vary across kernels. This build leaves `cur_state` under system control.
+These [earlier readings](https://github.com/ylx9000/PianoMax/blob/v1.0.0-beta.7/README.en.md) show a ceiling of 832 MHz even if Extreme is selected. Find the device by `type=gpu` as numbers vary across kernels. The module leaves `cur_state` under system control.
 
 ### WebUI Control Surface & Development Layout
 

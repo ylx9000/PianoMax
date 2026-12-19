@@ -56,4 +56,4 @@ In short: this software was installed by choice on a personally owned device. Ov
 
 ## License
 
-[PolyForm Noncommercial License 1.0.0](LICENSE).
+This project uses the [PolyForm Noncommercial License 1.0.0](LICENSE). Free for non-commercial use; commercial use requires separate written permission.
