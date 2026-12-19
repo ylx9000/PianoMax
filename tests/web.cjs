@@ -18,7 +18,7 @@ const html = fs.readFileSync('module/webroot/index.html')
         calls.push(cmd.split('/').at(-1))
         const output = cmd.endsWith(' full')
           ? 'state=on\nguard=123\nthermald=running\nmax0=2400000\nmax6=2841600\np_target=2400000 2841600\ncur6=1017600\ngov=schedutil\nt_hot=39\nt_skin=33\ntrip_s=55\ntrip_c=100\np_min_free=20480\nprofile=均衡'
-          : 'ok:on'
+          : cmd.endsWith(' on') ? 'warn:partial:2' : 'ok:on'
         setTimeout(() => window[cb]('0',output,''),2)
       }}
     })
@@ -62,6 +62,31 @@ const html = fs.readFileSync('module/webroot/index.html')
       obs.slider=SNAP.p_min_free
       render({state:'on',guard:123})
       obs.incomplete=label()
+      render({...base,hold:'starting',state:'off',guard:'down',restore_pending:'1'})
+      const retry = document.querySelector('#vAct')
+      obs.retryLabel = retry.textContent
+      calls.length=0
+      retry.click()
+      await wait()
+      obs.retryCommand = calls[0]
+      clearTimeout(refreshT)
+      render({...base,hold:'on',restore_pending:'0',gpu_lvl:'0',p_gpu:'6'})
+      obs.gpuDrift = label()
+      render({...base,hold:'on',restore_pending:'0',gpu_lvl:'6',p_gpu:'6',max6:'4320000'})
+      obs.cpuDrift = label()
+      render({...base,rom_supported:'0',zones:'kernel',table:''})
+      obs.romNote = document.querySelector('#zoneNote').textContent
+      render({...base,sensors_valid:'0',t_skin:'-',hold:'on'})
+      obs.invalid = label()
+      obs.invalidAction = retry.dataset.command
+      render({...base,sensors_valid:'0',t_skin:'-',hold:'tripped sensors'})
+      obs.faultAction = retry.dataset.command
+      render({...base,state:'off',guard:'down',hold:'starting',sensors_valid:'1'})
+      calls.length=0
+      document.querySelector('#swMaster').click()
+      await wait()
+      clearTimeout(refreshT)
+      obs.partial=[calls[0],document.querySelector('#swMaster').checked,document.querySelector('#swDesc').textContent]
       return obs
     })
     assert.equal(result.idle,'正常运行')
@@ -73,6 +98,15 @@ const html = fs.readFileSync('module/webroot/index.html')
     assert.doesNotMatch(result.feedback,/已还原/)
     assert.equal(result.slider,'20480')
     assert.notEqual(result.incomplete,'正常运行')
+    assert.equal(result.retryLabel,'还原并关闭')
+    assert.equal(result.retryCommand,'control.sh restore')
+    assert.equal(result.cpuDrift,'上限偏离设定')
+    assert.equal(result.gpuDrift,'上限偏离设定')
+    assert.match(result.romNote,/内部版本号未匹配/)
+    assert.equal(result.invalid,'温度读数不完整')
+    assert.equal(result.invalidAction,'restore')
+    assert.equal(result.faultAction,'restore')
+    assert.deepEqual(result.partial,['control.sh on',true,'已开启，部分参数未生效'])
     assert.deepEqual(errors,[])
     console.log('WebUI regression checks passed')
   } finally { await browser.close() }

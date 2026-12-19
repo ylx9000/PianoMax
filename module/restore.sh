@@ -16,6 +16,9 @@ if [ -d "$PM_SAVED" ]; then
     while IFS= read -r saved; do
         path=${saved#"$PM_SAVED"}
         case "$path" in
+            "$CFG/policy0/scaling_max_freq"|"$CFG/policy6/scaling_max_freq")
+                pm_restore_cap "$path" || { pm_loge "restore_failed: $path"; PM_FAILS=$((PM_FAILS+1)); }
+                continue ;;
             /services/*)
                 svc=${path##*/}
                 start "$svc" && rm -f "$saved" || PM_FAILS=$((PM_FAILS+1))
@@ -37,6 +40,6 @@ if [ "$PM_FAILS" -ne 0 ]; then
     echo "err:restore_failed"
     exit 1
 fi
-rm -f "$PM_DIR/.restore_pending"
-pm_logn "restore_done: saved values restored"
+rm -f "$PM_DIR/.restore_pending" "$PM_DIR/.module_tweaks"
+pm_logn "restore_done: applied snapshots subject to current CPU limits"
 echo "restore done"

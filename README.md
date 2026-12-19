@@ -25,7 +25,9 @@
 - **五页签原生 WebUI** 支持单独调节 CPU / GPU、内存与调度参数。写入后回读实际值，温度伪装另分四档，默认关闭。
 
 > [!WARNING]
-> 仅支持小米平板 8 Pro（`piano` / SM8750P，Android 16 / HyperOS 3，KernelSU）。`beta.8` 跑过模拟节点与 WebUI 回归测试，尚未上机实测。刷入前请读[免责声明](DISCLAIMER.md)。
+> 仅支持小米平板 8 Pro（`piano` / SM8750P，Android 16 / HyperOS 3，KernelSU）。`beta.9` 跑过模拟节点与 WebUI 回归测试，尚未上机实测。刷入前请读[免责声明](DISCLAIMER.md)。
+>
+> **固件核对**　公开 309 版本的 OTA 元数据中有不同于公开版本号的内部编号。请用 `adb shell getprop ro.build.version.incremental` 核对。未匹配时保留系统热表，频率和总线请求仍可能改变。[本版变化和限制](release/RELEASE-NOTES-beta.9.md)
 >
 > **升级提示**　先在旧版 WebUI 里关掉总开关，确认还原后再覆盖刷入，重启后核对档位与软温控。从最早的 `v1.0.0-beta` 升级请先移除旧版再装本版。
 
@@ -33,7 +35,7 @@
 
 <div align="center">
 
-[![下载最新版](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-PianoMax--v1.0.0--beta.8.zip-2ea44f?style=for-the-badge&logo=github)](https://github.com/ylx9000/PianoMax/releases/download/v1.0.0-beta.8/PianoMax-v1.0.0-beta.8.zip)
+[![下载最新版](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-PianoMax--v1.0.0--beta.9.zip-2ea44f?style=for-the-badge&logo=github)](https://github.com/ylx9000/PianoMax/releases/download/v1.0.0-beta.9/PianoMax-v1.0.0-beta.9.zip)
 
 </div>
 
@@ -43,7 +45,7 @@ KernelSU 管理器 → 模块 → 从本地安装 → 选择下载到的 zip（�
 
 历史版本见 [Releases](https://github.com/ylx9000/PianoMax/releases)。安装后可通过模块卡片动作按钮开关，或直接打开模块 **WebUI** 调节。
 
-## WebUI 实机界面
+## WebUI 界面预览
 
 从 KernelSU 模块卡片打开，包含 **性能、温控、内存、调度、系统** 五个页签，支持明暗主题自适应、写入后真实回读状态（「已生效」「被钳制」「未写入」）、参数说明弹层（`?`）与实时审计日志过滤。
 
@@ -75,7 +77,7 @@ KernelSU 管理器 → 模块 → 从本地安装 → 选择下载到的 zip（�
 | 性能 | 3072000 | 3513600 | 832 MHz | 4224000 | 1066000 | 105 °C | 62 °C | 模块接管 |
 | 极限 | 3532800 | 4320000 | 1100 MHz | 4761000 | 1211000 | 105 °C | 75 °C | 模块接管 |
 
-- **省电 / 均衡**默认交还内核。**性能 / 极限**仅在 `OS3.0.309.0.WPYCNXM` 上默认接管，其他系统版本照样可以切档，软温控仍交给系统。
+- **省电 / 均衡**默认交还内核。**性能 / 极限**仅在 `ro.build.version.incremental` 为 `OS3.0.309.0.WPYCNXM` 或 `3.0.309.0.WPYCNXM` 时默认请求接管，其他系统版本照样可以切档，软温控仍交给系统。
 - GPU 一列为**上限值**。空载降至低频属正常按需调频行为，实际硬顶看系统页的 `max_gpuclk`。
 - 命令行以切到均衡档为例，另外三档把 `balanced` 换成 `powersave` / `performance` / `extreme`。最后一条会还原并关闭模块。
 
@@ -111,7 +113,7 @@ su -c "sh /data/adb/modules/pianomax/tune.sh restore"
 
 ## 已知限制
 
-- `beta.8` 不再清除 GPU 的热锁存。系统压低的 CPU / GPU 上限可以低于档位值，极限档同样如此。
+- `beta.9` 沿用上版行为，不清除 GPU 的热锁存。系统压低的 CPU / GPU 上限可以低于档位值，极限档同样如此。
 - 芯片、机身两条绊线都靠守护进程读温度。系统卡死或守护停跑期间，这两条绊线都不起作用。
 - 8 GB 内存运行重度内存测试仍可能触发内核 OOM。后台进程会优先被系统回收。本模块不修改桌面与 SystemUI 的 `oom_score_adj`，桌面是否被回收由系统默认机制决定。
 - 满频功耗显著上升，建议使用原装充电器。
@@ -137,6 +139,10 @@ su -c "sh /data/adb/modules/pianomax/tune.sh restore"
 2. **应用。** `lib/apply.sh` 写两簇的 `scaling_max_freq` 与 GPU 的 `max_pwrlevel`。本版取消了旧版的 `cpu_limits` 回顶与 GPU 解锁存。
 3. **守护。** `guard.sh` 约每秒读一次两簇上限。以均衡档大核 `2841600` 为例，读到 `3513600` 就往下写，读到 `2400000` 则保留。这里比的是 `scaling_max_freq`，空载时的 `scaling_cur_freq` 不参与判断。
 4. **还原。** 本次开机写过的节点原值记在 `/dev/.pianomax-values/`。刷新率等 `settings` 项与热表另存到 `/data/adb/.pianomax/`，还原成功后清掉对应记录。
+
+热限制可能在申请、回读、还原之间变化。beta.9 记录两簇最近请求，并保留运行期间观察到的更低外部上限。关闭后仍可能低于最初读到的值。两个程序同时写入同一数值时无法区分来源。
+
+如果保护期间工作配置损坏，主动关闭并完成还原后会重建均衡配置，清掉自定义调度器和温度伪装选择。保护标志仍然保留，重新开启时可能返回 `err:cooling`，请等待连续有效冷却。切勿手动清除保护标志。
 
 ### 热表替换
 
@@ -197,7 +203,7 @@ bash build.sh                              # 打包到 release/PianoMax-<version
 node tools/ci-check.mjs                    # sh -n、LF、打包清单与 zip 自检
 python3 tests/runtime.py                   # 模拟设备节点
 node tests/web.cjs                         # WebUI 回归测试
-node tools/release-gate.mjs v1.0.0-beta.8  # 发版前核对版本号与下载地址
+node tools/release-gate.mjs v1.0.0-beta.9  # 发版前核对版本号与下载地址
 node tools/release-check.mjs               # 发布后比对本地包 / tag / 线上资产
 ```
 

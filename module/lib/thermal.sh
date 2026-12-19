@@ -102,12 +102,19 @@ pm_thermal_swap() {
     _mode=$1
     _source=$T_SRC/$_mode/thermal-normal.conf
     pm_rom_supported && [ -s "$_source" ] && [ -d "$T_DIR" ] || return 1
-    if [ -d "$T_BACK" ] && [ "$(pm_cat "$T_STAMP")" = "$_mode" ] &&
+    pm_legacy_unlock
+    pm_thermal_capture || return 1
+    if [ "$(pm_cat "$T_STAMP")" = "$_mode" ] &&
        [ -s "$T_ROOT/decrypt.txt" ] && cmp -s "$_source" "$T_FILE"; then
         return 0
     fi
-    pm_legacy_unlock
-    pm_thermal_capture || return 1
+    # A previous apply may have been followed by an external policy update.
+    if ! pm_is_own_table "$T_FILE" && ! cmp -s "$T_FILE" "$T_BACK/original"; then
+        if [ ! -f "$T_BACK/absent" ] || [ -e "$T_FILE" ]; then
+            PM_COMP=thermal pm_loge "swap: external change, refusing to overwrite"
+            return 1
+        fi
+    fi
     rm -f "$T_STAMP"
     if pm_atomic "$PM_DIR/.thermal_ts" "$(date +%s)" &&
        pm_table_copy "$_source" module && pm_table_reload &&

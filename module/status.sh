@@ -22,7 +22,7 @@ while IFS= read -r _v; do
 done < "$PM_DIR/module.prop" 2>/dev/null
 kv version "$_ver"
 kv id "$_id"
-if [ -f "$PM_DIR/disable" ]; then kv state disabled
+if [ -f "$PM_DIR/disable" ] || [ -f "$PM_DIR/remove" ]; then kv state disabled
 elif [ -f "$PM_OFF" ]; then kv state off
 else kv state on; fi
 S=""
@@ -33,10 +33,10 @@ case "$S" in
 esac
 _g=$(pm_guard_pid 2>/dev/null) || _g=down
 if [ "$_g" != down ]; then
-    pm_guard_healthy || _g=down
+    pm_heartbeat_fresh || _g=down
 fi
-kv failures "$(pm_cat "$PM_DIR/.failures")"
-kv table "$(pm_cat "$PM_DIR/.thermal_mode")"
+pm_get _failures "$PM_DIR/.failures"; kv failures "$_failures"
+pm_get _table "$PM_DIR/.thermal_mode"; kv table "$_table"
 if [ -f "$PM_DIR/.restore_pending" ]; then kv restore_pending 1; else kv restore_pending 0; fi
 kv guard "$_g"
 _pn=""; IFS= read -r _pn 2>/dev/null < "$PM_PROFILE"
@@ -58,9 +58,8 @@ pm_get _v "$CFG/policy0/cpuinfo_max_freq";  kv hw0  "$_v"
 pm_get _v "$CFG/policy6/cpuinfo_max_freq";  kv hw6  "$_v"
 pm_get _v "$GPU/clock_mhz";                 kv gpu  "$_v"
 pm_get _v "$GPU/thermal_pwrlevel";          kv tp   "$_v"
-pm_get _v "$GPU/max_pwrlevel";              kv gpu_lvl "$_v"
+pm_get _gl "$GPU/max_pwrlevel";             kv gpu_lvl "$_gl"
 pm_get _v "$GPU/max_gpuclk";                kv gpu_hw "$_v"
-pm_get _v "$GPU/max_pwrlevel"; _gl=$_v
 if [ -n "$_gl" ]; then
     _v=$(awk -v n=$((_gl + 1)) '{ print $n }' "$GPU/gpu_available_frequencies" 2>/dev/null)
     [ -n "$_v" ] || _v=0
@@ -95,12 +94,16 @@ T_SKIN_MAX=0; T_HOT_MAX=0
 ZTOT=0; ZD=0; SPOOF_N=0
 V_CPU=0; V_GPU=0
 for z in /sys/class/thermal/thermal_zone*; do
+    [ -d "$z" ] || continue
     ZTOT=$((ZTOT + 1))
     v=""
     IFS= read -r v 2>/dev/null < "$z/temp" || v=""
     case "$v" in ''|*[!0-9]*) v=0 ;; esac
     zn=${z##*/}; zn=${zn#thermal_zone}
-    case "$PM_SKIN_ZONES" in
+    case "$PM_SKIN_READ$PM_SILICON_ZONES" in
+        *" $zn "*) pm_range "$v" 1000 200000 || v=0 ;;
+    esac
+    case "$PM_SKIN_READ" in
         *" $zn "*) [ "$v" -gt "$T_SKIN_MAX" ] && T_SKIN_MAX=$v ;;
     esac
     case "$PM_SILICON_ZONES" in *" $zn "*) [ "$v" -gt "$T_HOT_MAX" ] && T_HOT_MAX=$v ;; esac
@@ -109,11 +112,13 @@ for z in /sys/class/thermal/thermal_zone*; do
             case "$SPOOFABLE" in *" $zn "*) [ -f "$PM_SAVED/emulated/$zn" ] && SPOOF_N=$((SPOOF_N + 1)) ;; esac ;;
 
     esac
-    case "$PM_CPU_ZONES" in
-        *" $zn "*) [ "$v" -ne 25000 ] && [ "$v" -gt "$V_CPU" ] && V_CPU=$v ;;
-    esac
-    case "$PM_GPU_ZONES" in
-        *" $zn "*) [ "$v" -ne 25000 ] && [ "$v" -gt "$V_GPU" ] && V_GPU=$v ;;
+    # Report only the same primary CPU/GPU sensors used for protection.
+    case "$PM_PRIMARY" in
+        *" $zn "*)
+            if [ "$v" -ne 25000 ]; then
+                case "$PM_CPU_ZONES" in *" $zn "*) [ "$v" -gt "$V_CPU" ] && V_CPU=$v ;; esac
+                case "$PM_GPU_ZONES" in *" $zn "*) [ "$v" -gt "$V_GPU" ] && V_GPU=$v ;; esac
+            fi ;;
     esac
     m=""
     IFS= read -r m 2>/dev/null < "$z/mode"
@@ -121,26 +126,23 @@ for z in /sys/class/thermal/thermal_zone*; do
 done
 BATT_T=""
 IFS= read -r BATT_T 2>/dev/null < /sys/class/power_supply/battery/temp
-case "$BATT_T" in ''|*[!0-9]*) BATT_T=0 ;; esac
-TRIPC=105000; TRIPS=60000
-_trip=""
-IFS= read -r _trip 2>/dev/null < "$PM_TRIP"
-if [ -n "$_trip" ]; then
-    _x=${_trip%% *}
-    _y=${_trip#* }
-    case "$_x" in ''|*[!0-9]*) ;; *) TRIPC=$_x ;; esac
-    [ "$_y" != "$_trip" ] && case "$_y" in ''|*[!0-9]*) ;; *) TRIPS=$_y ;; esac
-fi
+case "$BATT_T" in ''|*[!0-9]*) BATT_T="" ;; esac
 pm_thresholds
+TRIPC=$PM_TRIPC; TRIPS=$PM_TRIPS_RAW
+if [ "$V_CPU" -gt 0 ] && [ "$V_GPU" -gt 0 ] && [ "$T_SKIN_MAX" -gt 0 ]; then
+    kv sensors_valid 1
+else
+    kv sensors_valid 0
+fi
 kv effective_trip_s "$((PM_TRIPS/1000))"
-kv t_skin "$((T_SKIN_MAX / 1000))"
-kv t_hot "$((T_HOT_MAX / 1000))"
+if [ "$T_SKIN_MAX" -gt 0 ]; then kv t_skin "$((T_SKIN_MAX / 1000))"; else kv t_skin "-"; fi
+if [ "$T_HOT_MAX" -gt 0 ]; then kv t_hot "$((T_HOT_MAX / 1000))"; else kv t_hot "-"; fi
 kv trip_c "$((TRIPC / 1000))"
 kv trip_s "$((TRIPS / 1000))"
 # -1 marks spoofed cluster temperatures as unobservable in WebUI.
-if [ "$SPOOF_N" -gt 0 ]; then kv t_cpu -1; else kv t_cpu $(( V_CPU / 1000 )); fi
-if [ "$SPOOF_N" -gt 0 ]; then kv t_gpu -1; else kv t_gpu $(( V_GPU / 1000 )); fi
-kv t_batt "$(( BATT_T / 10 ))"
+if [ "$SPOOF_N" -gt 0 ] || [ "$V_CPU" -eq 0 ]; then kv t_cpu -1; else kv t_cpu $(( V_CPU / 1000 )); fi
+if [ "$SPOOF_N" -gt 0 ] || [ "$V_GPU" -eq 0 ]; then kv t_gpu -1; else kv t_gpu $(( V_GPU / 1000 )); fi
+if [ -n "$BATT_T" ]; then kv t_batt "$(( BATT_T / 10 ))"; else kv t_batt "-"; fi
 if [ "$SPOOF_TIER" = "lock" ] && [ -f "$PM_SAVED/override" ]; then
     kv spoof lock
 elif [ "$SPOOF_TIER" != "off" ] && [ "$SPOOF_N" -gt 0 ]; then
@@ -198,8 +200,17 @@ _t=""; IFS= read -r _t 2>/dev/null < "$PM_DIR/.spoof"; kv d_spoof_tier "${_t:--}
 _rfr=""
 IFS= read -r _rfr 2>/dev/null < "$PM_DIR/.refresh_cache"
 if [ -z "$_rfr" ] || [ "$MODE" != snapshot ]; then
-    _rfr=$(settings get secure user_refresh_rate 2>/dev/null)
-    [ -n "$_rfr" ] && [ "$_rfr" != "null" ] && echo "$_rfr" > "$PM_DIR/.refresh_cache" 2>/dev/null
+    # Android returns literal "null" for an unset refresh rate. Cache that
+    # result too, but never cache a failed binder command.
+    if _rfr=$(settings get secure user_refresh_rate 2>/dev/null); then
+        case "$_rfr" in
+            null) echo null > "$PM_DIR/.refresh_cache" 2>/dev/null ;;
+            *) pm_num "$_rfr" && echo "$_rfr" > "$PM_DIR/.refresh_cache" 2>/dev/null ;;
+        esac
+    else
+        _rfr=""
+        rm -f "$PM_DIR/.refresh_cache"
+    fi
 fi
 kv p_refresh "$_rfr"
 
@@ -207,6 +218,7 @@ kv p_refresh "$_rfr"
 # /proc/sys/* seq_files read 1 byte per mksh builtin read, so use pm_cat there.
 if [ "$MODE" != "snapshot" ]; then
     _v=""
+    if pm_rom_supported; then kv rom_supported 1; else kv rom_supported 0; fi
     kv p_min_free   "$(pm_cat "/proc/sys/vm/min_free_kbytes")"
     kv p_extfrag    "$(pm_cat "/proc/sys/vm/extfrag_threshold")"
     kv p_proact     "$(pm_cat "/proc/sys/vm/compaction_proactiveness")"

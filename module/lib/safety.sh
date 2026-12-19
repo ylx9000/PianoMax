@@ -12,6 +12,10 @@ pm_atomic() {
     printf '%s\n' "$2" > "$1.tmp.$$" && mv -f "$1.tmp.$$" "$1"
 }
 
+pm_writer_active() {
+    _active_pid=$(readlink "$PM_DIR/.writer" 2>/dev/null) || return 1
+    pm_num "$_active_pid" && [ -d "/proc/$_active_pid" ]
+}
 pm_lock() {
     # Nested commands run synchronously under the original writer.
     _owner=$(readlink "$PM_DIR/.writer" 2>/dev/null)
@@ -43,6 +47,11 @@ pm_enter() {
 pm_range() {
     pm_num "$1" && [ "$1" -ge "$2" ] && [ "$1" -le "$3" ]
 }
+pm_valid_trips() {
+    # The shell interprets a leading zero as octal in arithmetic contexts.
+    case "$1:$2" in 0*|*:0*) return 1 ;; esac
+    pm_range "$1" 85000 110000 && pm_range "$2" 45000 75000
+}
 pm_config_valid() {
     pm_get _name "$PM_PROFILE" || return 1
     case "$_name" in 省电|均衡|性能|极限) ;; *) return 1 ;; esac
@@ -51,7 +60,7 @@ pm_config_valid() {
     read -r _a _b _extra < "$PM_TARGET" && [ -z "$_extra" ] &&
         pm_range "$_a" 556800 3532800 && pm_range "$_b" 1017600 4320000 || return 1
     read -r _a _b _extra < "$PM_TRIP" && [ -z "$_extra" ] &&
-        pm_range "$_a" 85000 110000 && pm_range "$_b" 45000 75000 || return 1
+        pm_valid_trips "$_a" "$_b" || return 1
     read -r _a _b _extra < "$PM_BUS" && [ -z "$_extra" ] &&
         pm_range "$_a" 547000 4761000 && pm_range "$_b" 350000 1211000 || return 1
     pm_get _lvl "$PM_GPU" && pm_range "$_lvl" 0 12
@@ -90,7 +99,12 @@ pm_build_zone_cache() {
         _idn=${_zd##*zone}
         pm_num "$_idn" && pm_get _typ "$_zd/type" || continue
         case "$PM_SKIN_ZONES" in
-            *" $_idn "*) PM_SKIN_READ="$PM_SKIN_READ$_idn "; continue ;;
+            *" $_idn "*)
+                # Do not count a known non-skin sensor just because an ID matched.
+                case "$_typ" in
+                    ""|*ambient*|*batt*|*charg*|*usb*|*bcl*|*ibat*|*vbat*|*wireless*|*unknown*|cpu*|gpu*|pm8550*|pmih010x*) continue ;;
+                esac
+                PM_SKIN_READ="$PM_SKIN_READ$_idn "; continue ;;
         esac
         if pm_zone_spoofable "$_idn" "$_typ"; then
             PM_COMPUTE_ZONES="$PM_COMPUTE_ZONES$_idn "
@@ -98,7 +112,10 @@ pm_build_zone_cache() {
                 cpu*|gpu*)
                     # Reserve independent readings from each cluster for protection.
                     case "$_idn" in
-                        1|8|13|23|28) PM_PRIMARY="$PM_PRIMARY$_idn " ;;
+                        1|8|13|23|28)
+                            case "$_typ:$_idn" in
+                                cpu*:1|cpu*:8|cpu*:13|gpu*:23|gpu*:28) PM_PRIMARY="$PM_PRIMARY$_idn " ;;
+                            esac ;;
                         *) PM_SPOOF_CORE="$PM_SPOOF_CORE$_idn "
                            PM_SPOOFABLE="$PM_SPOOFABLE$_idn " ;;
                     esac ;;
@@ -109,7 +126,7 @@ pm_build_zone_cache() {
                 pm8550*|pmih010x*) ;;
                 ""|*batt*|*charger*|*usb*|*bcl*|*ibat*|*vbat*|*wireless*|*unknown*) continue ;;
                 *) case "$PM_CPU_ZONES$PM_GPU_ZONES" in
-                    *" $_idn "*) PM_PRIMARY="$PM_PRIMARY$_idn " ;;
+                    *" $_idn "*) : ;; # Monitor heat, but do not certify unknown types.
                     *) continue ;;
                 esac ;;
             esac
@@ -122,7 +139,7 @@ pm_zone_cache_ok() { [ -n "$PM_SILICON_ZONES" ]; }
 pm_sample() {
     PM_TMAX=0; PM_TSKIN=0; PM_REAL=0; PM_CPU_OK=0; PM_GPU_OK=0
     for _z in $PM_SILICON_ZONES; do
-        pm_get _temp "/sys/class/thermal/thermal_zone$_z/temp" && pm_range "$_temp" 1 200000 || continue
+        pm_get _temp "/sys/class/thermal/thermal_zone$_z/temp" && pm_range "$_temp" 1000 200000 || continue
         [ "$_temp" -gt "$PM_TMAX" ] && PM_TMAX=$_temp
         [ "$_temp" -ne 25000 ] || continue
         PM_REAL=$((PM_REAL+1))
@@ -132,13 +149,14 @@ pm_sample() {
         esac
     done
     for _z in $PM_SKIN_READ; do
-        pm_get _temp "/sys/class/thermal/thermal_zone$_z/temp" && pm_range "$_temp" 1 200000 || continue
+        pm_get _temp "/sys/class/thermal/thermal_zone$_z/temp" && pm_range "$_temp" 1000 200000 || continue
         [ "$_temp" -gt "$PM_TSKIN" ] && PM_TSKIN=$_temp
     done
     [ "$PM_CPU_OK" = 1 ] && [ "$PM_GPU_OK" = 1 ] && [ "$PM_TSKIN" -gt 0 ]
 }
 pm_thresholds() {
     pm_trip_pair_vars
+    PM_TRIPS_RAW=$PM_TRIPS
     pm_get SPOOF_MODE "$PM_DIR/.spoof"
     pm_get ZONES_KERNEL "$PM_ZONES"
     case "$SPOOF_MODE" in normal|max|on)
@@ -187,6 +205,46 @@ pm_remember() {
     _orig=$(pm_cat "$1") || return 1
     [ -n "$_orig" ] && mkdir -p "${_saved%/*}" && pm_atomic "$_saved" "$_orig"
 }
+# Preserve a tighter cap if it was already there or appeared after our last
+# request. Keep the original snapshot intact. The two runtime-only fields are
+# last requested cap and the lowest external ceiling observed this session.
+pm_cap_plan() {
+    case "$1" in
+        "$CFG/policy0/scaling_max_freq") _cap_meta=$PM_SAVED/cap0 ;;
+        "$CFG/policy6/scaling_max_freq") _cap_meta=$PM_SAVED/cap6 ;;
+        *) return 1 ;;
+    esac
+    pm_get _cap_base "$PM_SAVED/${1#/}" && pm_range "$_cap_base" 1 10000000 || return 1
+    _cap_bound=$_cap_base
+    _cap_last=$_cap_base
+    if [ -e "$_cap_meta" ]; then
+        read -r _cap_last _cap_bound _cap_extra < "$_cap_meta" && [ -z "$_cap_extra" ] &&
+            pm_range "$_cap_bound" 1 "$_cap_base" && pm_range "$_cap_last" 1 "$_cap_bound" || return 1
+    fi
+    pm_get _cap_now "$1" && pm_range "$_cap_now" 1 10000000 || return 1
+    if [ "$_cap_now" -ne "$_cap_last" ] && [ "$_cap_now" -lt "$_cap_bound" ]; then
+        _cap_bound=$_cap_now
+    fi
+    return 0
+}
+pm_write_cap() {
+    pm_range "$2" 1 10000000 && pm_remember "$1" && pm_cap_plan "$1" || return 1
+    _cap_next=$2
+    [ "$_cap_next" -le "$_cap_bound" ] || _cap_next=$_cap_bound
+    pm_atomic "$_cap_meta" "$_cap_next $_cap_bound" || return 1
+    [ "$_cap_now" = "$_cap_next" ] || echo "$_cap_next" > "$1" || return 1
+    pm_get _cap_got "$1" && pm_range "$_cap_got" 1 "$_cap_next"
+}
+pm_restore_cap() {
+    pm_cap_plan "$1" || return 1
+    [ "$_cap_now" = "$_cap_bound" ] || echo "$_cap_bound" > "$1" || return 1
+    pm_get _cap_got "$1" && pm_range "$_cap_got" 1 "$_cap_bound" || return 1
+    if [ "$_cap_got" -lt "$_cap_base" ]; then
+        pm_logn "restore_cap: kept lower $1 value=$_cap_got saved=$_cap_base"
+    fi
+    rm -f "$_cap_meta" && rm -f "$PM_SAVED/${1#/}"
+}
+
 pm_setting() {
     _save="$PM_PERSIST/$1.$2"
     if [ ! -s "$_save" ]; then

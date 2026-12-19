@@ -25,15 +25,17 @@
 - **Five-tab WebUI** with per-setting adjustments, live read-back and four separate temperature spoofing tiers (off by default).
 
 > [!WARNING]
-> Only the Xiaomi Pad 8 Pro (`piano` / SM8750P, Android 16 / HyperOS 3, KernelSU) is supported. Tests for `beta.8` used simulated nodes and a mock WebUI bridge. This build still needs testing on the tablet. Read the [disclaimer](DISCLAIMER.en.md) before flashing.
+> Only the Xiaomi Pad 8 Pro (`piano` / SM8750P, Android 16 / HyperOS 3, KernelSU) is supported. Tests for `beta.9` used simulated nodes and a mock WebUI bridge. This build still needs testing on the tablet. Read the [disclaimer](DISCLAIMER.en.md) before flashing.
 >
 > **Upgrading?** Turn off the master switch in the old WebUI and check that the settings were restored before flashing over it. Reboot and check the preset and thermal mode. If coming from the original `v1.0.0-beta`, remove that build in KernelSU Manager first.
+
+The public 309 build label can differ from the internal identifier in OTA metadata. Check `adb shell getprop ro.build.version.incremental`. An unmatched identifier keeps the system thermal table. CPU, GPU and bus requests can still change. See the [release notes](release/RELEASE-NOTES-beta.9.md).
 
 ## Download & Install
 
 <div align="center">
 
-[![Download](https://img.shields.io/badge/Download-PianoMax--v1.0.0--beta.8.zip-2ea44f?style=for-the-badge&logo=github)](https://github.com/ylx9000/PianoMax/releases/download/v1.0.0-beta.8/PianoMax-v1.0.0-beta.8.zip)
+[![Download](https://img.shields.io/badge/Download-PianoMax--v1.0.0--beta.9.zip-2ea44f?style=for-the-badge&logo=github)](https://github.com/ylx9000/PianoMax/releases/download/v1.0.0-beta.9/PianoMax-v1.0.0-beta.9.zip)
 
 </div>
 
@@ -75,7 +77,7 @@ Switching presets replaces the CPU / GPU caps, DDR / LLCC targets, both tripwire
 | 性能 (performance) | 3072000 | 3513600 | 832 MHz | 4224000 | 1066000 | 105 °C | 62 °C | module |
 | 极限 (extreme) | 3532800 | 4320000 | 1100 MHz | 4761000 | 1211000 | 105 °C | 75 °C | module |
 
-- **Power save / Balanced** default to kernel thermal control. **Performance / Extreme** use the module tables by default only on `OS3.0.309.0.WPYCNXM`. Other builds keep system thermal control when you switch presets.
+- **Power save / Balanced** default to kernel thermal control. **Performance / Extreme** use the module tables by default only when `ro.build.version.incremental` matches `OS3.0.309.0.WPYCNXM` or `3.0.309.0.WPYCNXM`. Other builds keep system thermal control when you switch presets.
 - The GPU column is a **cap**. Idle clocks drop on demand. Check `max_gpuclk` on the System tab for the effective ceiling.
 - The example below selects Balanced. Substitute `powersave`, `performance` or `extreme` for the other presets. The last command restores saved values and switches the module off.
 
@@ -111,7 +113,10 @@ If coexistence is unavoidable, disable the frequency and thermal portions of the
 
 ## Known Limitations
 
-- `beta.8` leaves the GPU thermal latch alone. System limits can bring either CPU or GPU caps below the preset, even on Extreme.
+- The module tracks the last request per CPU cluster and retains observed lower external ceilings even when restoring. Two writers requesting the same value are indistinguishable.
+- If a damaged profile blocks protection recovery, a successful explicit shutdown can rebuild Balanced and clear the governor and spoof selections. The protection latch and continuous cooldown still apply. Do not remove the latch manually.
+
+- `beta.9` leaves the GPU thermal latch alone. System limits can bring either CPU or GPU caps below the preset, even on Extreme.
 - Both tripwires rely on the guard reading sensors. Neither works while the system hangs or the guard is down.
 - Heavy memory stress can still trigger kernel OOM on the 8 GB model. Background processes are reclaimed first. This module does not rewrite the launcher's or SystemUI's `oom_score_adj`, so the system's own adj calculation decides whether the launcher survives.
 - Full-speed power draw is significantly higher; use the original charger.
@@ -197,7 +202,7 @@ bash build.sh                              # build release/PianoMax-<version>.zi
 node tools/ci-check.mjs                    # sh -n, LF, manifest and zip checks
 python3 tests/runtime.py                   # simulated nodes
 node tests/web.cjs                         # WebUI regression tests
-node tools/release-gate.mjs v1.0.0-beta.8  # check versions and download URL
+node tools/release-gate.mjs v1.0.0-beta.9  # check versions and download URL
 node tools/release-check.mjs               # compare local zip, tag and published asset
 ```
 

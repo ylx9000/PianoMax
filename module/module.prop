@@ -1,7 +1,7 @@
 id=pianomax
 name=PianoMax
-version=v1.0.0-beta.8
-versionCode=9
+version=v1.0.0-beta.9
+versionCode=10
 author=夜
-description=小米平板 8 Pro（piano / SM8750P）四档调度与 WebUI。新装默认均衡，保留系统热限，温度异常时降档或恢复记录的原值。模块热表仅适配 OS3.0.309.0.WPYCNXM。测试版，请先阅读使用说明。
+description=小米平板 8 Pro（piano / SM8750P）四档调度与 WebUI。新装默认均衡，保留系统热限，温度异常时降档或恢复记录的原值。仅在 309 版内部号匹配时允许模块热表。模拟测试版，尚未上机。
 updateJson=https://raw.githubusercontent.com/ylx9000/PianoMax/main/update.json

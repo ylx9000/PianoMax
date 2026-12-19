@@ -24,7 +24,7 @@ The module has two tripwires (90–105 °C for silicon and 50–75 °C for skin,
 
 ## What is not covered
 
-**Stability.** Earlier measurements came from one Xiaomi Pad 8 Pro running HyperOS 3 (`OS3.0.309.0.WPYCNXM`). Tests for `beta.8` used simulated nodes and a mock WebUI bridge. This build has yet to be tested on the tablet. A matching firmware version alone cannot guarantee stability.
+**Stability.** Earlier measurements came from one Xiaomi Pad 8 Pro running HyperOS 3 (`OS3.0.309.0.WPYCNXM`). Tests for `beta.9` used simulated nodes and a mock WebUI bridge. This build has yet to be tested on the tablet. A matching firmware version alone cannot guarantee stability.
 
 **Data and system state.** The module changes system-level scheduler and memory parameters. A crash under these settings can lose unsaved data, and a power cut can leave the module's own state files out of step with the device.
 

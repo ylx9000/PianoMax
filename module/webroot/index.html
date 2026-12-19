@@ -538,7 +538,7 @@ var PERF_PARAMS = [
   { key: "cpu_max0", label: "小核上限", sub: "cpu0-5", step: 67200, min: 556800, max: 3532800, live: "max0", kind: "num", info: "这里是 6 个小核允许跑到的最高频率，调低更省电、发热更小。\n系统可根据温度下调上限。\n温度越过芯片绊线时，守护进程会按档位主动下调它降温。\n数值单位是 kHz，3532800 即 3.53 GHz。" },
   { key: "cpu_max6", label: "大核上限", sub: "cpu6-7", step: 67200, min: 1017600, max: 4320000, live: "max6", kind: "num", info: "两个大核的性能天花板，游戏主要吃这里，4320000 即 4.32 GHz 满血。\n实际频率随系统策略变化。\n过温降档时大核降得更深（88% → 78%），先保住温度再保性能。\n日常不必拉满：中等值发热明显更低，性能差异多数场景感知不到。" },
   { key: "gov", label: "调度器", sub: "两簇同时生效", kind: "sel", live: "gov", options: ["performance", "walt", "schedutil", "powersave"], info: "决定 CPU 频率跟得多快、多激进，保持默认 walt 即可。\n**walt**：按负载窗口预测提频，游戏跟手，选它。\n**performance**：恒定最高频，只适合锁频测试，日常空耗电。\n**schedutil**：按利用率线性给频，更省电但提频慢半拍。\n以回读为准。" },
-  { key: "gpu_lvl", label: "GPU 性能档位", sub: "0 = 1100 MHz，数字越大上限越低", step: 1, min: 0, max: 12, live: "gpu_lvl", kind: "num", info: "GPU 最高能用到第几档，0 档 = 1100 MHz 满血，共 13 档。\n**0 是最快档**，数字越大上限越低；游戏保持 0。\n温控事件后驱动会偷偷压档，守护进程检测到就锁回 0。\n日常可调到 1-2 档，肉眼几乎看不出差别，发热小一截。" },
+  { key: "gpu_lvl", label: "GPU 性能档位", sub: "0 = 1100 MHz，数字越大上限越低", step: 1, min: 0, max: 12, live: "gpu_lvl", kind: "num", info: "GPU 最高能用到第几档，0 档 = 1100 MHz 满血，共 13 档。\n**0 是最快档**，数字越大上限越低；以实际回读为准。\n系统可能进一步压低 GPU 上限，守护不会强行解除热限。\n持续负载请同时检查温度和功耗。" },
   { key: "gpu_idle", label: "GPU 空闲计时", sub: "越大越不容易降频", step: 1000000, min: 80, max: 10000000, live: "p_gpu_idle", kind: "num", info: "GPU 空闲多久后才允许降频（微秒），帧率抖动时加大它。\n**调大**：渲染间隙不掉频，帧生成更稳，代价是更耗电。\n**调小**：更省电，但场景切换时帧率容易抖。\n默认值是厂商折中；游戏掉帧先动它，再动 GPU 档位。" },
   { key: "gpu_ifpc", label: "GPU 空闲省电 IFPC", sub: "控制帧间低功耗状态", kind: "sw", live: "p_gpu_ifpc", info: "允许 GPU 在帧间进入低功耗状态。实际功耗及唤醒延迟因负载而异。" },
   { key: "ddr", label: "DDR 下限", sub: "prime 投票", step: 100000, min: 547000, max: 4761000, live: "p_ddr", kind: "num", info: "内存带宽的保底频率，大核满频时数据喂不饱就动这里。\n**调高**：CPU 满频时数据通道不堵，重载性能更稳，更耗电。\n**调低**：省电，轻负载无感，重载会卡带宽。\n4761000 是 LPDDR5X 规格上限；与 LLCC 下限一起调。" },
@@ -622,6 +622,7 @@ function describeErr(out, stderr) {
     write: "写入被内核拒绝",
     bad_value_range: "超出允许范围"
   };
+  if (code.indexOf("warn:partial:") === 0) return "部分参数未生效，请查看日志";
   if (map[code]) return map[code];
   // err:readback_<got> — the write was accepted but the read-back differs.
   if (code.indexOf("readback_") === 0) return "写入未生效（读回 " + code.slice(9) + "）";
@@ -644,6 +645,9 @@ function setValue(key, value) {
         return { ok: true, msg: "内核只接受 " + out.split(":")[2] };
       }
       if (out.indexOf("ok:") !== 0) return { ok: false, msg: "写入结果未确认" };
+      if (/^cpu_max[06]$/.test(key) && /^ok:[0-9]+$/.test(out) && out.slice(3) !== String(value)) {
+        return { ok: true, msg: "已对齐到可用频点 " + out.slice(3) + " kHz", accepted: out.slice(3) };
+      }
       return { ok: true, msg: "" };
     });
   });
@@ -812,7 +816,8 @@ function commit(row, value) {
     }
     if (res.msg) {
       toast(res.msg, true);
-      markRow(row, "ov", "被钳制");
+      if (res.accepted && !row._dirty) row._input.value = res.accepted;
+      markRow(row, "ov", res.accepted ? "已对齐" : "被钳制");
     } else {
       markRow(row, "ok", "已生效");
     }
@@ -888,16 +893,16 @@ function makeRows(list, host) {
 // ---------- verdict: who is limiting me, and am I still safe ----------
 var VERDICTS = {
   on:       { cls: "",     title: "正常运行", desc: "频率上限保持设定值，守护进程运行中。" },
-  hot:      { cls: "warn", title: "接近绊线", desc: "温度接近绊线，越线后将自动降档而非整体还原。" },
-  tripped:  { cls: "bad",  title: "过温还原", desc: "保护已触发，等待连续有效降温。" },
-  off:      { cls: "",     title: "已关闭",     desc: "参数已还原为原值。" },
+  hot:      { cls: "warn", title: "接近绊线", desc: "温度接近绊线，过热时将降档或还原。" },
+  pending:  { cls: "bad", title: "还原未完成", desc: "请重试还原并检查失败日志。" },
+  drift:    { cls: "warn", title: "上限偏离设定", desc: "实际频率上限高于设定，请核对运行状态。" },
+  sensors:  { cls: "bad", title: "温度读数不完整", desc: "请还原并关闭，检查 CPU、GPU 和机身传感器。" },
+  tripped:  { cls: "bad",  title: "保护已触发", desc: "保护已触发，等待连续有效降温。" },
+  off:      { cls: "",     title: "已关闭",     desc: "已执行还原，保留更低的系统 CPU 上限。" },
   disabled: { cls: "bad",  title: "模块已禁用", desc: "请在 KernelSU 管理器中启用本模块。" },
   dead:     { cls: "bad",  title: "守护未运行", desc: "守护进程不在，频率将被系统逐步压回。" },
   nocpu:    { cls: "warn", title: "部分参数未生效", desc: "实际上限低于设定值，正在被系统调整。" },
-  // The spoof blinds exactly the sensors the module's own tripwire reads, so
-  // the chip side of the protection story is off while it is on.  That has to
-  // be visible without opening the thermal tab, otherwise the top of the page
-  // keeps saying "running normally" about a device whose chip is unobserved.
+  // Keep the warning visible even though primary sensors are reserved.
   spoofed:  { cls: "warn", title: "保护降级中", desc: "热状态显示可能偏离真实温度，请留意独立传感器与机身读数。" }
 };
 
@@ -909,7 +914,9 @@ function setVerdict(key, override) {
   document.getElementById("vDesc").textContent = override || v.desc;
   // The action chip only makes sense when there is something to do.
   var act = document.getElementById("vAct");
-  var fixable = key === "dead" || key === "nocpu" || key === "tripped";
+  var needsRestore = key === "pending" || key === "tripped" || key === "sensors";
+  var fixable = key === "dead" || key === "nocpu" || needsRestore;
+  act.dataset.command = needsRestore ? "restore" : "apply";
   act.hidden = !fixable;
   // "tripped" means the guard handed everything back and is cooling down;
   // an apply there gets clamped back by mi_thermald within seconds, so the
@@ -921,7 +928,12 @@ function setVerdict(key, override) {
 // ---------- render ----------
 function render(d) {
   if (!d.state || !d.guard || !d.max0 || !d.max6 || !d.t_hot || !d.t_skin) {
-    setVerdict("dead", "状态不完整，请检查设备节点。");
+    if (d.state) document.getElementById("swMaster").checked = d.state === "on";
+    if (d.restore_pending === "1") setVerdict("pending");
+    else {
+      setVerdict("dead", "状态不完整，请检查设备节点。");
+      document.getElementById("vAct").hidden = true;
+    }
     return;
   }
   SNAP = Object.assign({}, SNAP, d);
@@ -953,13 +965,14 @@ function render(d) {
   var tripC = parseInt(d.trip_c, 10) || 105;
   var tripS = parseInt(d.effective_trip_s || d.trip_s, 10) || 60;
   var ts = parseInt(d.t_skin, 10);
-  if (d.restore_pending === "1") setVerdict("tripped", "恢复未完成，请重试并检查日志。");
+  if (d.restore_pending === "1") setVerdict("pending");
   else if (d.state === "disabled") setVerdict("disabled");
   else if (d.state === "off") setVerdict("off");
   else if (!d.guard || d.guard === "down") setVerdict("dead");
-  else if (d.thermald !== "running" || !d.max0 || !d.max6 || !th || !ts)
-    setVerdict("dead", "温控服务或关键读数不可用，无法确认状态。");
   else if (String(d.hold || "").indexOf("tripped") === 0) setVerdict("tripped");
+  else if (d.sensors_valid === "0" || !th || !ts) setVerdict("sensors");
+  else if (d.thermald !== "running" || !d.max0 || !d.max6)
+    setVerdict("dead", "温控服务或关键读数不可用，无法确认状态。");
   else if (String(d.hold || "").indexOf("backoff") === 0) {
     // Name the enforced ceiling, not just the stage ordinal: the extreme
     // preset's stage 1 pins the prime pair at 3801 MHz while the little
@@ -979,7 +992,9 @@ function render(d) {
     var t0 = parseInt(d.max0, 10), t6 = parseInt(d.max6, 10);
     var g0 = parseInt(d.p_target ? d.p_target.split(" ")[0] : "3532800", 10);
     var g6 = parseInt(d.p_target ? d.p_target.split(" ")[1] : "4320000", 10);
-    if ((!isNaN(t0) && t0 < g0) || (!isNaN(t6) && t6 < g6)) {
+    if (t0 > g0 || t6 > g6 || (/^[0-9]+$/.test(d.gpu_lvl) && /^[0-9]+$/.test(d.p_gpu) && Number(d.gpu_lvl) < Number(d.p_gpu))) {
+      setVerdict("drift");
+    } else if ((!isNaN(t0) && t0 < g0) || (!isNaN(t6) && t6 < g6)) {
       setVerdict("nocpu", "设定 " + (g0 / 1000000).toFixed(2) + " / " + (g6 / 1000000).toFixed(2) +
         " GHz，实际上限 " + (t0 / 1000000).toFixed(2) + " / " + (t6 / 1000000).toFixed(2) + " GHz。");
     } else {
@@ -1014,7 +1029,9 @@ function render(d) {
   setText("zoneSub", "已停用 " + zonesOff + " / " + zonesTotal + " 个温区");
   setText("zoneNote", zonesDisabled
     ? "仅接管已识别的计算温区，实际状态以节点回读为准。"
-    : "未确认模块接管，查看温区数量及热表状态。");
+    : d.rom_supported === "0"
+      ? "系统内部版本号未匹配，保留系统温控。切换档位仍可能改变频率与总线设置。"
+      : "未确认模块接管，查看温区数量及热表状态。");
 
   // Spoof tier reflects the live state, not just the mode file: control.sh
   // reports off / lock / normal / max and the count it actually reaches.
@@ -1167,6 +1184,7 @@ function doRefresh() {
     var took = Date.now() - started;
     if (!r.ok) {
       setVerdict("dead", r.err || "读取状态失败");
+      document.getElementById("vAct").hidden = true;
       pollMode = "full";
       tickMs = 6000;
       refresh(6000);
@@ -1188,13 +1206,13 @@ function doRefresh() {
 }
 
 document.addEventListener("visibilitychange", function () {
-  if (!document.hidden) refresh(0);
+  if (!document.hidden) refresh(0, "full");
 });
 
 // ---------- theme ----------
-function applyTheme(t) {
+function applyTheme(t, persist) {
   document.documentElement.setAttribute("data-theme", t);
-  try { localStorage.setItem("pianoMaxTheme", t); } catch (e) {}
+  if (persist) { try { localStorage.setItem("pianoMaxTheme", t); } catch (e) {} }
   var btn = document.getElementById("themeBtn");
   btn.textContent = t === "dark" ? "\u263e" : "\u2600";
   btn.setAttribute("aria-label", t === "dark" ? "切换到浅色" : "切换到深色");
@@ -1216,7 +1234,7 @@ function initialTheme() {
 
 document.getElementById("themeBtn").addEventListener("click", function () {
   var cur = document.documentElement.getAttribute("data-theme");
-  applyTheme(cur === "dark" ? "light" : "dark");
+  applyTheme(cur === "dark" ? "light" : "dark", true);
 });
 
 // Follow the system while the user has not picked a theme explicitly.
@@ -1304,10 +1322,10 @@ function pickProfile(key, label, btn) {
     var out = String(r.stdout || "").trim();
     if (r.errno !== 0 || out.indexOf("ok:") !== 0) {
       toast(out.indexOf("warn:partial") === 0 ? "已切档，部分参数未生效" : describeErr(out, r.stderr), true);
-      refresh(300);
+      refresh(300, "full");
       return;
     }
-    toast("已切换到" + label, false);
+    toast(out.indexOf("switched_off") >= 0 ? "已保存" + label + "，总开关仍关闭" : "已切换到" + label, false);
     markProfile(label);
     refresh(500, "full");
   });
@@ -1324,7 +1342,7 @@ document.getElementById("vAct").addEventListener("click", function () {
   // Not "toggle": on a running module that switches everything off.  The chip
   // exists to re-assert what should already be true -- except in the tripped
   // state, where the honest action is the restore-and-off path below.
-  var cmd = (SNAP && String(SNAP.hold || "").indexOf("tripped") === 0)
+  var cmd = act.dataset.command === "restore"
     ? "sh " + CTL + " restore"
     : "sh " + CTL + " apply";
   writeCommand(cmd, 25000).then(function (r) {
@@ -1333,7 +1351,7 @@ document.getElementById("vAct").addEventListener("click", function () {
     if (r.errno !== 0 || out.indexOf("ok:") !== 0) {
       toast(describeErr(out, r.stderr), true);
     } else {
-      toast(cmd.indexOf("restore") !== -1 ? "已还原并关闭，可随时重新开启" : "已重新应用全部参数", false);
+      toast(cmd.indexOf("restore") !== -1 ? "已还原并关闭，重新开启仍需满足冷却条件" : "已重新应用全部参数", false);
     }
     refresh(500, "full");
   });
@@ -1354,15 +1372,22 @@ document.getElementById("swMaster").addEventListener("change", function (e) {
     var ok = r.errno === 0 && out === (want ? "ok:on" : "ok:off");
     masterBusy = false;
     bw.disabled = false;
+    if (want && r.errno === 0 && out.indexOf("warn:partial:") === 0) {
+      bw.checked = true;
+      document.getElementById("swDesc").textContent = "已开启，部分参数未生效";
+      toast(describeErr(out, r.stderr), true);
+      refresh(300, "full");
+      return;
+    }
     if (!ok) {
-      toast(out.indexOf("warn:partial") === 0 ? "部分参数未生效，请查看日志" : describeErr(out, r.stderr), true);
+      toast(describeErr(out, r.stderr), true);
       refresh(300, "full");
       bw.checked = !want;
       document.getElementById("swDesc").textContent = "应用到设备，或还原原值";
       return;
     }
-    document.getElementById("swDesc").textContent = want ? "已应用到设备" : "已还原原值";
-    toast(want ? "已开启" : "已关闭，参数已还原为原值", false);
+    document.getElementById("swDesc").textContent = want ? "已应用到设备" : "已执行还原";
+    toast(want ? "已开启" : "已关闭，保留更低的系统 CPU 上限", false);
     refresh(600, "full");
   });
 });
@@ -1568,7 +1593,7 @@ document.getElementById("btnLog").addEventListener("click", function () {
       if (r.errno !== 0 || out !== "ok:off") {
         toast(describeErr(out, r.stderr), true);
       } else {
-        toast("已还原原值", false);
+        toast("已执行还原", false);
       }
       refresh(900, "full");
     });

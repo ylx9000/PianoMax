@@ -59,8 +59,8 @@ pin_cpu() {
     esac; }
     pm_wr "$CFG/policy0/scaling_governor" "$PM_GOV"
     pm_wr "$CFG/policy6/scaling_governor" "$PM_GOV"
-    pm_wr "$CFG/policy0/scaling_max_freq" "$a"
-    pm_wr "$CFG/policy6/scaling_max_freq" "$b"
+    pm_write_cap "$CFG/policy0/scaling_max_freq" "$a" || return 1
+    pm_write_cap "$CFG/policy6/scaling_max_freq" "$b" || return 1
     pm_get _p0 "$CFG/policy0/scaling_max_freq" && pm_get _p6 "$CFG/policy6/scaling_max_freq" &&
         pm_range "$_p0" 1 "$a" && pm_range "$_p6" 1 "$b" || return 1
     if [ "$_p0" != "$a" ] || [ "$_p6" != "$b" ]; then PM_FAILS=$((PM_FAILS+1)); fi
@@ -215,6 +215,7 @@ pm_apply_all() {
     pm_sample && [ "$PM_TMAX" -lt "$PM_TRIPC" ] && [ "$PM_TSKIN" -lt "$PM_TRIPS" ] || return 1
     pin_cpu || return 1
     pin_bus
+    if [ "$(pm_zones_kernel)" = no ]; then touch "$PM_DIR/.module_tweaks" || return 1; fi
     pin_gpu
     if [ "$(pm_zones_kernel)" = no ]; then
         pm_wr /sys/module/perfmgr/parameters/perfmgr_enable 0

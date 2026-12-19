@@ -35,7 +35,7 @@ else
         [ -f "$PM_DIR/guard.sh" ] || exit 0
         [ -f "$PM_DIR/disable" ] && exit 0
         [ -f "$PM_OFF" ] && continue
-        if ! pm_guard_healthy >/dev/null 2>&1 && [ ! -L "$PM_DIR/.writer" ]; then
+        if pm_guard_up && ! pm_guard_healthy >/dev/null 2>&1 && ! pm_writer_active; then
             pm_logw "watchdog: guard gone, restarting"
             pm_guard_start >/dev/null 2>&1
         fi

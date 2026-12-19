@@ -84,7 +84,8 @@ case "$1" in
 
         pm_enter profile
         # When leaving module control, undo the old profile's optional tweaks.
-        if [ ! -f "$PM_OFF" ] && [ "$zn" = kernel ] && [ "$(pm_zones_kernel)" = no ]; then
+        if [ ! -f "$PM_OFF" ] && [ "$zn" = kernel ] &&
+           { [ "$(pm_zones_kernel)" = no ] || [ -f "$PM_DIR/.module_tweaks" ]; }; then
             sh "$PM_DIR/restore.sh" >/dev/null || { echo err:restore_failed; exit 1; }
         fi
         pm_save_profile "$name" "$c0" "$c6" "$gl" "$ddr" "$llcc" "$tc" "$ts" "$zn" ||
