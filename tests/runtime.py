@@ -198,6 +198,7 @@ class Runtime(unittest.TestCase):
         self.run_sh('tune.sh','off')
         self.assertEqual(n.read_text().strip(),'1')
         self.assertEqual(oct(n.stat().st_mode & 0o777),'0o644')
+        (self.root/'data/adb/modules/.pianomax_off').unlink(missing_ok=True)
         self.run_sh('post-fs-data.sh')
         self.assertTrue((self.mod/'.boot_probe').exists())
         self.run_sh('post-fs-data.sh')

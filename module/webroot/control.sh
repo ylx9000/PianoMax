@@ -73,8 +73,9 @@ cmd_snapshot() { . "$MODDIR/status.sh"; }
 
 cmd_clear_trip() {
     pm_enter start
+    pm_guard_stop || true
     rm -f "$PM_STAGE" "$PM_DIR/.level" "$PM_DIR/.tripped" "$PM_OFF"
-    sh "$MODDIR/tune.sh" apply
+    sh "$MODDIR/tune.sh" on
 }
 
 cmd_set() {

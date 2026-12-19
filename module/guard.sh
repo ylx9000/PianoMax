@@ -120,6 +120,10 @@ while pm_guard_up; do
     if [ -f "$PM_DIR/.tripped" ] && [ "$STAGE" -ne 3 ]; then
         STAGE=3; COOL_SINCE=""; REASON=apply_failed
     fi
+    if [ "$STAGE" -gt 0 ] && [ ! -f "$PM_STAGE" ] && [ ! -f "$PM_DIR/.level" ] &&
+       [ ! -f "$PM_DIR/.tripped" ] && [ ! -f "$PM_DIR/.restore_pending" ]; then
+        STAGE=0; COOL_SINCE=""; REASON=""
+    fi
     pm_decide
     if [ "$STAGE" = 3 ] && [ -f "$PM_DIR/.restore_pending" ]; then
         COOL_SINCE=""
