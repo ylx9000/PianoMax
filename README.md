@@ -14,7 +14,7 @@
 ![release](https://img.shields.io/github/v/release/ylx9000/PianoMax?style=flat-square)
 ![downloads](https://img.shields.io/github/downloads/ylx9000/PianoMax/total?style=flat-square)
 ![stars](https://img.shields.io/github/stars/ylx9000/PianoMax?style=social)
-![platform](https://img.shields.io/badge/platform-Android%2016%20%2F%20HyperOS%203-blue?style=flat-square)
+![platform](https://img.shields.io/badge/platform-Android%2016%E2%80%9317%20%2F%20HyperOS%203%E2%80%934-blue?style=flat-square)
 ![device](https://img.shields.io/badge/device-piano%20(Xiaomi%20Pad%208%20Pro)-orange?style=flat-square)
 ![license](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-lightgrey?style=flat-square)
 
@@ -25,7 +25,7 @@
 - **五页签原生 WebUI**：提供无降档模式、Joyose 云控抑制、CPU 底频、GPU 最低档位、禁 CPU 深睡、WALT 上迁阈值与一键解除冷却锁；所有修改节点（含权限锁）均保留首次快照以便完整还原，并自带 40 秒开机防环启保护。
 
 > [!WARNING]
-> 仅支持小米平板 8 Pro（`piano` / SM8750P，Android 16 / HyperOS 3，KernelSU）。`beta.10` 已基于实机 `OS3.0.308.0.WPYCNXM` 日志与原厂镜像修复已知故障，并通过本地 CI 与 WebUI 回归，修复后成品包待刷入实机验证。刷入前请读[免责声明](DISCLAIMER.md)。
+> 仅支持小米平板 8 Pro（`piano` / SM8750P，Android 16–17 / HyperOS 3–4，KernelSU）。**新装默认狂暴档且默认开启 `nolimit=1`（关闭守护进程软件降档与跳闸保护）**，会大幅提高表面温度、功耗与电池负担。本版已对照 HyperOS 3（`OS3.0.3.0`–`OS3.0.309.0`）与 HyperOS 4（`OS4.0.4.0`–`OS4.0.6.0`）共 7 个国行官方镜像剖析热表与温区，并通过本地 CI 与离线回归，修复后成品包待刷入实机验证。**刷入前必读[免责声明与风险告知](DISCLAIMER.md)。**
 >
 > **升级提示**　旧版若处于开启状态，建议先在 WebUI 关闭总开关并确认还原；升级安装时会自动清理遗留的 `.restore_pending` / `.tripped` 锁。重启后请核对档位与温控状态。[本版变化和限制](release/RELEASE-NOTES-beta.10.md)
 
@@ -45,7 +45,7 @@ KernelSU 管理器 → 模块 → 从本地安装 → 选择下载到的 zip（�
 
 ## WebUI 界面预览
 
-从 KernelSU 模块卡片打开，包含 **性能、温控、内存、调度、系统** 五个页签，支持明暗主题自适应、写入后真实回读状态（「已生效」「已对齐」「被钳制」「未写入」）、参数说明弹层（`?`）与实时审计日志过滤。
+从 KernelSU 模块卡片打开，包含 **性能、温控、内存、调度、系统** 五个页签，采用单通道 SVG 液态玻璃底栏（静息胶囊与浮起水滴双层 GPU 交叉渐变、零回流动效）、全站光学折射液态开关与系统页「液态玻璃」独立降级开关，支持明暗主题自适应、写入后真实回读状态（「已生效」「已对齐」「被钳制」「未写入」）、参数说明弹层（`?`）与实时审计日志过滤。
 
 <p align="center">
 <picture>
@@ -76,9 +76,9 @@ KernelSU 管理器 → 模块 → 从本地安装 → 选择下载到的 zip（�
 | 极限 | 3532800 | 4320000 | 2400000 / 2841600 | 1100 MHz / 3 | 4761000 | 1211000 | 112 / 78 °C | 28 场景接管（保留保险丝） |
 | 狂暴 | 3532800 | 4320000 | 3532800 / 4320000 | 1100 MHz / 0 | 4761000 | 1211000 | 120 / 90 °C | 28 场景 + 无降档 |
 
-- **省电 / 均衡**默认交还内核。**性能 / 极限**仅在 `ro.build.version.incremental` 为 `OS3.0.309.0.WPYCNXM` 或 `3.0.309.0.WPYCNXM` 时默认请求接管，其他系统版本照样可以切档，软温控仍交给系统。
+- **省电 / 均衡**默认交还内核；**性能 / 极限 / 狂暴**在 `piano` 且存在 `/data/vendor/thermal/config` 时默认部署 28 场景热表。
 - GPU 一列为**上限值**。空载降至低频属正常按需调频行为，实际硬顶看系统页的 `max_gpuclk`。
-- 命令行以切到均衡档为例，另外三档把 `balanced` 换成 `powersave` / `performance` / `extreme`。最后一条会还原并关闭模块。
+- 命令行以切到均衡档为例，其余档位可替换为 `powersave` / `performance` / `extreme` / `overdrive`。最后一条会还原并关闭模块。
 
 ```sh
 su -c "sh /data/adb/modules/pianomax/profile.sh list"
@@ -104,18 +104,18 @@ su -c "sh /data/adb/modules/pianomax/tune.sh restore"
 
 ## 常见问题
 
-- **续航影响多大？** 本版还没有同机同负载的对照数据。建议先用均衡档，按需升档。
-- **性能档选上了，为什么软温控还是「交还内核」？** 先看系统版本。热表跟着固件走，`ro.build.version.incremental` 对不上时不换表。手动打开接管会返回 `err:unsupported_rom`。
+- **续航影响多大？** 本版还没有同机同负载的对照数据。建议日常先用均衡档，按需升档。
+- **为什么软温控无法打开？** 省电档不提供接管选项；其余档位需设备为 `piano` 且存在 `/data/vendor/thermal/config`。
 - **为什么 GPU 显示 389 MHz？** 先分清当前频率与上限。均衡档空载跑在 389 MHz，上限仍可能是 660 MHz。判断有没有被热限压住，还要看 `thermal_pwrlevel` 与 `max_gpuclk`。
-- **已经低于绊线，怎么还不能切档？** 以均衡档为例，芯片从 100 °C 降到 99 °C 还不够。普通降档后要降到 92 °C 及以下，机身同时降到 50 °C 及以下，连续保持两分钟才回升一级。中途再热起来，从头计时。
+- **已经低于绊线，怎么还不能切档？** 常规模式下，降档后芯片 / 机身需分别低于绊线至少 `5 / 3 °C` 并连续保持 **20 秒**（整机还原后为 `10 / 5 °C` 连续 20 秒）才回升；也可在温控页点击 `clear_trip` 一键解除冷却锁。
 - **关掉总开关提示 `err:restore_failed` 怎么办？** 在日志里找 `restore_failed`，核对失败的节点或热表，再重试还原。先别删 `/data/adb/.pianomax/`，原热表和刷新率等设置还在里面。
 
 ## 已知限制
 
-- 模块不清除 GPU 的热锁存。系统压低的 CPU / GPU 上限可以低于档位值，极限档同样如此。
-- 芯片、机身两条绊线都靠守护进程读温度。系统卡死或守护停跑期间，这两条绊线都不起作用。
+- 狂暴档默认开启无降档模式（`nolimit=1`），会关闭守护进程的两条软件绊线，此时仅依赖芯片自身的硬件级高温断电保护；严禁边充电边高负载运行。
+- 常规模式下芯片、机身两条绊线依赖守护进程读温度。系统卡死、内核崩溃或守护停跑期间，这两条绊线都不起作用。
 - 8 GB 内存运行重度内存测试仍可能触发内核 OOM。后台进程会优先被系统回收。本模块不修改桌面与 SystemUI 的 `oom_score_adj`，桌面是否被回收由系统默认机制决定。
-- 满频功耗显著上升，建议使用原装充电器。
+- 满频功耗显著上升，建议使用原装充电器并配置充分散热条件。
 
 ---
 
@@ -134,41 +134,41 @@ su -c "sh /data/adb/modules/pianomax/tune.sh restore"
 
 ### 上限是怎么维持的
 
-1. **切档。** `profile.sh` 读 `presets.txt`，把两簇频率对齐到内核给出的频点，写入 `.target`。总开关关闭时只存参数。
-2. **应用。** `lib/apply.sh` 写两簇的 `scaling_max_freq` 与 GPU 的 `max_pwrlevel`，不写 `cpu_limits`，也不清除 GPU 锁存。
-3. **守护。** `guard.sh` 约每秒读一次两簇上限。以均衡档大核 `2841600` 为例，读到 `3513600` 就往下写，读到 `2400000` 则保留。这里比的是 `scaling_max_freq`，空载时的 `scaling_cur_freq` 不参与判断。
-4. **还原。** 本次开机写过的节点原值记在 `/dev/.pianomax-values/`。刷新率等 `settings` 项与热表另存到 `/data/adb/.pianomax/`，还原成功后清掉对应记录。
+1. **切档。** `profile.sh` 读 `presets.txt`，把两簇频率对齐到内核给出的频点，写入 `.target`。从狂暴切至其他档位、从极限降至性能或返回内核档时，会先调用 `restore.sh` 清理高档位遗留锁定。总开关关闭时只存参数。
+2. **应用。** 模块接管时，`lib/apply.sh` 同步写入 `cpu_limits`、`scaling_max_freq`、`scaling_min_freq`、`sconfig=-1` 与 GPU 档位，并主动清除 `cooling_device(type=gpu)` 与 `thermal_pwrlevel` 热锁存；内核温控档（省电 / 均衡）仅写上限并保留系统热限。
+3. **守护。** `guard.sh` 约每秒检查一次两簇上限。模块接管时双向维持目标上下限并清除 GPU 锁存；内核温控档仅在读数高于目标时往下压，读数更低时保留系统热限。这里比的是 `scaling_max_freq`，空载时的 `scaling_cur_freq` 不参与判断。
+4. **还原。** 本次开机写过的节点原值与原权限记在 `/dev/.pianomax-values/`（拒写节点不留脏快照）。还原按先清伪装、再恢复热表、第一遍还原服务与 `scaling_min_freq` 等普通节点、第二遍还原 `scaling_max_freq` 的顺序执行；刷新率等 `settings` 项与热表另存到 `/data/adb/.pianomax/`，还原成功后清掉对应记录。
 
-热限制可能在申请、回读、还原之间变化。模块记录两簇最近请求，并保留运行期间观察到的更低外部上限。关闭后仍可能低于最初读到的值。两个程序同时写入同一数值时无法区分来源。
+热限制可能在申请、回读、还原之间变化。若上限回读处于 `[1, 原值]` 区间内即视为还原完成。
 
 如果保护期间工作配置损坏，主动关闭并完成还原后会重建均衡配置，清掉自定义调度器和温度伪装选择。保护标志仍然保留，重新开启时可能返回 `err:cooling`，请等待连续有效冷却。切勿手动清除保护标志。
 
 ### 热表替换
 
-`mi_thermald` 读取哪张表还取决于场景。旧版实测切入游戏场景时读的是 `thermal-cgame.conf`，切回默认场景才读 `thermal-normal.conf`。PianoMax 只替换后者。
+`mi_thermald` 按当前场景加载不同的 `thermal-*.conf`。PianoMax 将选定档位的热表同步部署至 `T_SCENES` 所列的 28 张场景文件（覆盖 HyperOS 3/4 全部 23 张国行原厂场景表及常见映射表，不触碰非 `thermalopenssl.h` 加密的 `thermal-boost.conf`），并对每个已部署文件施加 `chattr +i` 防云控回写。
 
 | 项 | 值 |
 | --- | --- |
-| 固件 | `OS3.0.309.0.WPYCNXM`（兼容去掉 `OS` 前缀的读数） |
-| 模块内 | `thermal/{balanced,performance,extreme}/thermal-normal.conf` |
-| 部署位置 | `/data/vendor/thermal/config/thermal-normal.conf` |
+| 适用条件 | `ro.product.device=piano` 且存在 `/data/vendor/thermal/config`（取消单一固件增量号限制） |
+| 模块内 | `thermal/{balanced,performance,extreme,overdrive}/thermal-normal.conf` |
+| 部署位置 | `/data/vendor/thermal/config/`（28 张场景文件） |
 | 备份位置 | `/data/adb/.pianomax/thermal/` |
 | 重载 | `setprop ctl.restart mi_thermald` |
 
-- **均衡表。** 均衡档默认交还内核；在适配固件上手动打开软温控接管时使用该表，省电档不提供接管选项。
-- **怎么确认重载？** 写入后逐字节比对文件，轮询 `decrypt.txt` 的修改时间与大小，另查 `init.svc.mi_thermald` 是否为 `running`。这能看出守护有没有重载，单凭这一项还看不出当前场景用的是哪张表。
-- **原位置没文件怎么办？** 首次换表时记 `absent`，还原时移除模块自己的表。原位置有其他表则事先备份，核对 SHA-256 后还原。中途被别处换过的文件保留。
+- **均衡表。** 均衡档默认交还内核；手动打开软温控接管时使用该表，省电档不提供接管选项。
+- **怎么确认重载？** 写入后逐字节比对文件，轮询 `decrypt.txt` 的修改时间与大小，另查 `init.svc.mi_thermald` 是否为 `running`。
+- **原位置没文件怎么办？** 首次换表时逐文件记录 `.absent` 标记，还原时解锁并移除模块新增的场景表。原位置有其他表则事先备份并记录 SHA-256，还原时校验后恢复。
 
 ### 温度策略
 
-| 组 | 传感器 | 绊线（按档位） |
+| 组 | 传感器 | 绊线（省电 / 均衡 / 性能 / 极限 / 狂暴） |
 | --- | --- | --- |
-| 芯片 | CPU 各簇、GPU、可识别的 PMIC 结温 | 90 / 100 / 105 / 105 °C |
-| 机身 | 温区 `57 58 59 60 63 64 65 66 67 68` 中的有效读数 | 50 / 55 / 62 / 75 °C |
+| 芯片 | 按真实名动态识别 `cpu-*`、`cpuss-*`、`gpuss-*` 与可识别 PMIC 结温 | `90 / 100 / 108 / 112 / 120 °C` |
+| 机身 | 动态识别 `quiet_therm`、`wifi_therm`、`display_therm`、`backlight_therm`、`charger1_therm`、`conn_therm*`、`xo-therm` 等（排除 `*bcl*` 与 PMIC） | `50 / 55 / 68 / 78 / 90 °C` |
 
-- **降档。** 任一组触线，两簇上限先取各自基准的 88%，向下对齐到可用频点。过了 15 秒仍越线，再取基准的 78%。第二级仍越线就尝试整体还原。
-- **直接还原。** 任一组高出绊线 3 °C 及以上、CPU / GPU / 机身缺一组有效输入，或降档写入、回读失败，都可以跳过前两级。
-- **回升。** 降档后芯片 / 机身分别要比绊线低至少 8 / 5 °C，连续保持 120 秒升一级。整体还原后要求低至少 15 / 8 °C，连续保持 120 秒才重新应用。读数失效或采样中断超过 3 秒，冷却重新计时。
+- **降档。** 常规模式（`nolimit=0`）下，任一组触线时先按需下调高于新上限的 `scaling_min_freq`，再将两簇上限取基准的 88% 并向下对齐可用频点。过了 15 秒仍越线，再取基准的 78%。第二级仍越线就尝试整体还原。
+- **直接还原。** 任一组高出绊线 `6 °C` 及以上、CPU / GPU / 机身缺一组有效输入（连续 5 次采样无效），或降档写入、回读失败，都可以跳过前两级。
+- **回升。** 降档后芯片 / 机身分别要比绊线低至少 `5 / 3 °C`，连续保持 **20 秒**升一级。整体还原后要求低至少 `10 / 5 °C`，连续保持 **20 秒**才重新应用。读数失效或采样中断超过 3 秒，冷却重新计时。狂暴档默认 `nolimit=1`，跳过上述软件降档与跳闸判断。
 
 ### 温度伪装（默认关闭 · 四档）
 
@@ -180,17 +180,17 @@ su -c "sh /data/adb/modules/pianomax/tune.sh restore"
 | 极致 | 同上 | 扩大到其余允许伪装的计算温区 |
 
 - **温区筛选。** 每次按温区 `type` 动态筛选，跳过机身温区与留给 CPU / GPU 采样的温区；电池、充电、BCL、PMIC 与无法识别的类型均不列入伪装范围，实际数量随固件而变。
-- **副作用。** 框架锁会影响应用读到的热状态。普通 / 极致还会影响读取 `thermal_zone*/temp` 的进程，两档都将机身绊线收紧 3 °C。交还内核时清掉这两档设置。建议保持关闭，详见[免责声明](DISCLAIMER.md)。
+- **副作用。** 框架锁会影响应用读到的热状态。普通 / 极致还会影响读取 `thermal_zone*/temp` 的进程。交还内核时清掉这两档设置。建议保持关闭，详见[免责声明与风险告知](DISCLAIMER.md)。
 
-### GPU 锁存机制（旧版实测）
+### GPU 锁存机制
 
 ```text
-/sys/class/thermal/cooling_device37  type=gpu  cur_state=4   # 本机 37；36 是 panel0-backlight。编号跨内核不稳定，务必按 type 查找
+/sys/class/thermal/cooling_device37  type=gpu  cur_state=4   # 编号跨内核会变，按 type=gpu 查找
   → thermal_pwrlevel=4
   → max_gpuclk=832000000
 ```
 
-上面是[旧版实测](https://github.com/ylx9000/PianoMax/blob/v1.0.0-beta.7/README.md)时的一组读数。`cooling_device` 编号跨内核会变，须按 `type=gpu` 找。此时即便选的是极限档，实际硬顶也只有 832 MHz。模块保留系统写下的 `cur_state`。
+上面是实测中观察到的锁存示例。`cooling_device` 编号跨内核不稳定，模块按 `type=gpu` 动态定位并缓存路径。在模块接管模式下，守护进程会主动将该节点 `cur_state` 与 `thermal_pwrlevel` 清零以解除热锁存；返回内核温控档后停止干预。
 
 ### WebUI 控制面与开发布局
 
@@ -227,8 +227,8 @@ module/
   lib/thermal.sh      热表备份、替换与重载
   lib/export.sh       状态导出
   profile.sh          预设切换
-  presets.txt         四个预设的唯一真值表
-  thermal/            各预设的热表（balanced / performance / extreme）
+  presets.txt         五个预设的唯一真值表
+  thermal/            各预设的热表（balanced / performance / extreme / overdrive）
   webroot/
     index.html
     control.sh        WebUI 的唯一控制面

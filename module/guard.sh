@@ -37,11 +37,27 @@ stage_to() {
         pm_atomic "$PM_STAGE" "$a $b" && pm_atomic "$PM_DIR/.level" "$1" || return 1
     fi
     [ "$(pm_zones_kernel)" = no ] && pm_cpu_limits_wr "$a" "$b"
+    # Lower scaling_min_freq first when backing off below a pinned floor so max >= min holds.
+    _cm0=$(pm_cat "$CFG/policy0/scaling_min_freq")
+    _cm6=$(pm_cat "$CFG/policy6/scaling_min_freq")
+    if pm_num "$_cm0" && [ "$_cm0" -gt "$a" ]; then pm_wr_opt "$CFG/policy0/scaling_min_freq" "$a"; fi
+    if pm_num "$_cm6" && [ "$_cm6" -gt "$b" ]; then pm_wr_opt "$CFG/policy6/scaling_min_freq" "$b"; fi
     pm_write_cap "$CFG/policy0/scaling_max_freq" "$a" &&
         pm_write_cap "$CFG/policy6/scaling_max_freq" "$b" || return 1
     pm_get r0 "$CFG/policy0/scaling_max_freq" && pm_range "$r0" 1 "$a" &&
         pm_get r6 "$CFG/policy6/scaling_max_freq" && pm_range "$r6" 1 "$b" || return 1
-    [ "$1" -gt 0 ] || rm -f "$PM_STAGE" "$PM_DIR/.level"
+    if [ "$1" -eq 0 ]; then
+        _m0=$(pm_min0); _m6=$(pm_min6)
+        if pm_num "$_m0"; then
+            [ "$_m0" -le "$a" ] || _m0=$a
+            pm_wr_opt "$CFG/policy0/scaling_min_freq" "$_m0"
+        fi
+        if pm_num "$_m6"; then
+            [ "$_m6" -le "$b" ] || _m6=$b
+            pm_wr_opt "$CFG/policy6/scaling_min_freq" "$_m6"
+        fi
+        rm -f "$PM_STAGE" "$PM_DIR/.level"
+    fi
     STAGE=$1
     LAST_CHANGE=$PM_NOW
     COOL_SINCE=""
@@ -197,7 +213,7 @@ while pm_guard_up; do
                     fi
                 else
                     if [ "$c0" -gt "$a" ]; then pm_write_cap "$CFG/policy0/scaling_max_freq" "$a" || trip cap_failed; fi
-                    if [ "$STAGE" = 0 ] && [ "$c6" -gt "$b" ]; then pm_write_cap "$CFG/policy6/scaling_max_freq" "$b" || trip cap_failed; fi
+                    if [ "$c6" -gt "$b" ]; then pm_write_cap "$CFG/policy6/scaling_max_freq" "$b" || trip cap_failed; fi
                 fi ;;
             gpu_repin)
                 pm_gpu_clear_latch

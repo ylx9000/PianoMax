@@ -88,6 +88,17 @@ const html = fs.readFileSync('module/webroot/index.html')
       await wait()
       clearTimeout(refreshT)
       obs.partial=[calls[0],document.querySelector('#swMaster').checked,document.querySelector('#swDesc').textContent]
+      obs.profNote = document.querySelector('#profNote').textContent
+      const swGlass = document.querySelector('#swGlass')
+      swGlass.click()
+      const glassOff = document.documentElement.dataset.glass
+      swGlass.click()
+      const glassOn = document.documentElement.dataset.glass
+      obs.glass = [glassOff, glassOn]
+      render({...base, p_slice: '', p_mig: ''})
+      const sliceIn = document.querySelector('#schedCard input[aria-label="基础时间片"]')
+      const migIn = document.querySelector('#schedCard input[aria-label="迁移代价"]')
+      obs.optDisabled = [sliceIn.disabled, migIn.disabled, sliceIn.placeholder]
       return obs
     })
     assert.equal(result.idle,'正常运行')
@@ -109,6 +120,9 @@ const html = fs.readFileSync('module/webroot/index.html')
     assert.equal(result.invalidAction,'restore')
     assert.equal(result.faultAction,'restore')
     assert.deepEqual(result.partial,['control.sh on',true,'已开启，部分参数未生效'])
+    assert.match(result.profNote,/28 场景/)
+    assert.deepEqual(result.glass,['off','on'])
+    assert.deepEqual(result.optDisabled,[true,true,'内核无此节点'])
     assert.deepEqual(errors,[])
     console.log('WebUI regression checks passed')
   } finally { await browser.close() }

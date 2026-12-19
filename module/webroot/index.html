@@ -517,7 +517,7 @@ select{border:1px solid var(--line);background:var(--surface);color:var(--fg);fo
     <div class="group">
       <h2>性能档位</h2>
       <div class="prof" id="profRow"></div>
-      <div class="note" id="profNote">五个档位各自是一组完整的参数：省电 / 均衡由内核调频；性能 / 极限启用 17 场景热表并保留保护保险丝；<b>狂暴</b>一键全核锁满、GPU 1100 锁死、禁深睡、抑云控且关闭降档保护。</div>
+      <div class="note" id="profNote">五个档位各自是一组完整的参数：省电 / 均衡由内核调频；性能 / 极限启用 28 场景热表并保留保护保险丝；<b>狂暴</b>一键全核锁满、GPU 1100 锁死、禁深睡、抑云控且关闭降档保护。</div>
     </div>
 
     <div class="group">
@@ -810,8 +810,8 @@ var MEM_PARAMS = [
 ];
 
 var SCHED_PARAMS = [
-  { key: "slice", label: "基础时间片", sub: "base_slice_ns", step: 250000, min: 500000, max: 10000000, live: "p_slice", kind: "num", info: "每个任务在一个窗口内被评估负载的时长（纳秒），影响频率升降的脾气。\n**调大**：负载统计更平滑，频率升降更保守、更省电。\n**调小**：响应更快，但更容易抖动。\n一般不动它。" },
-  { key: "mig", label: "迁移代价", sub: "migration_cost_ns", step: 50000, min: 50000, max: 2000000, live: "p_mig", kind: "num", info: "任务跨核迁移的虚拟代价，调度器据此决定挪不挪核。\n**调大**：少挪核，缓存命中率更高，重载更稳。\n**调小**：更积极挑空闲核，响应快。\n大小核切换频繁的场景（游戏+后台下载）影响最明显。" },
+  { key: "slice", label: "基础时间片", sub: "base_slice_ns", step: 250000, min: 500000, max: 10000000, live: "p_slice", kind: "num", optional: true, info: "每个任务在一个窗口内被评估负载的时长（纳秒），影响频率升降的脾气。\n**调大**：负载统计更平滑，频率升降更保守、更省电。\n**调小**：响应更快，但更容易抖动。\n一般不动它。" },
+  { key: "mig", label: "迁移代价", sub: "migration_cost_ns", step: 50000, min: 50000, max: 2000000, live: "p_mig", kind: "num", optional: true, info: "任务跨核迁移的虚拟代价，调度器据此决定挪不挪核。\n**调大**：少挪核，缓存命中率更高，重载更稳。\n**调小**：更积极挑空闲核，响应快。\n大小核切换频繁的场景（游戏+后台下载）影响最明显。" },
   { key: "uclamp_min", label: "前台最低提升", sub: "top-app uclamp.min", step: 5, min: 0, max: 100, live: "p_uclamp_min", kind: "num", info: "前台任务最低按多少利用率给频（0-100），**「跟手」的主要开关**。\n设 40 = 调度器把前台当作至少 40% 的负载来喂频率。\n**调高**：冷启动、滑动提频更快更稳，更耗电。\n**调低**：省电，但轻负载会觉得「肉」。" },
   { key: "bg_max", label: "后台频率上限", sub: "background uclamp.max", step: 5, min: 0, max: 100, live: "p_bg_max", kind: "num", info: "后台任务最多按多少利用率给频（0-100）。\n**压低**：后台下载/同步的负载信号被截断，不再抢前台的性能。\n附带省电，后台任务只是变慢、不会被杀。\n前台流畅度受后台干扰时先动这里。" },
   { key: "rtdef", label: "RT 最低提升", sub: "sched_util_clamp_min_rt_default", step: 64, min: 0, max: 1024, live: "p_rtdef", kind: "num", info: "实时（RT）线程的最低利用率下限，普通 uclamp 管不到它们。\nRT 线程是音频、触控这类「不能卡」的关键路径。\n**调高**：这类线程响应更有保障，代价是整体功耗。\n一般保持默认，除非明确在调音频/触控延迟。" }
@@ -1273,6 +1273,18 @@ function render(d) {
     var raw = d[p.live];
     if (d.p_target && (p.key === "cpu_max0" || p.key === "cpu_max6")) {
       raw = d.p_target.split(" ")[p.key === "cpu_max0" ? 0 : 1];
+    }
+    if (p.optional && row._input && Object.prototype.hasOwnProperty.call(d, p.live)) {
+      var missing = raw === "";
+      row._input.disabled = missing;
+      var stepBtns = row.querySelectorAll(".step button");
+      for (var sb = 0; sb < stepBtns.length; sb++) stepBtns[sb].disabled = missing;
+      if (missing) {
+        row._input.value = "";
+        row._input.placeholder = "内核无此节点";
+        return;
+      }
+      row._input.placeholder = "";
     }
     if (row._input && !row._dirty && raw !== undefined && raw !== "") {
       row._input.value = fmtNum(raw);

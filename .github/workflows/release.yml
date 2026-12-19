@@ -60,7 +60,7 @@ jobs:
           echo '--- SHA-256 ---'
           sha256sum "$ASSET"
 
-      # Use existing uploaded asset for checksums on re-runs when present.
+      # Use existing uploaded asset on workflow_dispatch re-runs; use freshly built zip on tag push.
       - name: 组装 Release 正文
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -68,7 +68,7 @@ jobs:
         run: |
           set -euo pipefail
           BASE="release/PianoMax-${TAG}.zip"
-          if gh release view "$TAG" >/dev/null 2>&1; then
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && gh release view "$TAG" >/dev/null 2>&1; then
             gh release download "$TAG" --pattern "PianoMax-${TAG}.zip" --dir "$RUNNER_TEMP/live" --clobber
             BASE="$RUNNER_TEMP/live/PianoMax-${TAG}.zip"
           fi
@@ -82,8 +82,14 @@ jobs:
           set -euo pipefail
           ASSET="release/PianoMax-${TAG}.zip"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "::notice::Release $TAG 已存在，只更新正文，不覆盖已上传的资产"
-            gh release edit "$TAG" --title "PianoMax $TAG" --notes-file "$RUNNER_TEMP/body.md"
+            if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+              echo "::notice::Release $TAG 已存在（手动补发），只更新正文，不覆盖已上传的资产"
+              gh release edit "$TAG" --title "PianoMax $TAG" --notes-file "$RUNNER_TEMP/body.md"
+            else
+              echo "::notice::Release $TAG 已存在（tag 重推），覆盖资产并更新正文与 Latest"
+              gh release upload "$TAG" "$ASSET" --clobber
+              gh release edit "$TAG" --title "PianoMax $TAG" --notes-file "$RUNNER_TEMP/body.md" --latest
+            fi
           else
             gh release create "$TAG" "$ASSET" \
               --title "PianoMax $TAG" \

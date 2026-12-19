@@ -215,8 +215,9 @@ pin_bus() {
             done
         fi
     fi
-    # Dynamic hw_max_freq lock across all bus_dcvs domains
-    if [ "$(pm_zones_kernel)" = no ] && [ -d "$BUS" ]; then
+    # Dynamic hw_max_freq lock across all bus_dcvs domains (extreme/overdrive/nolimit only)
+    if [ "$(pm_zones_kernel)" = no ] && [ -d "$BUS" ] &&
+       { [ "$_pk" = overdrive ] || [ "$_pk" = extreme ] || pm_nolimit_on; }; then
         for _bd in "$BUS"/*; do
             [ -f "$_bd/hw_max_freq" ] || continue
             _hw_top=$(pm_cat "$_bd/hw_max_freq")
@@ -506,8 +507,9 @@ pm_apply_all() {
         tune_cpuidle
         tune_io
         tune_joyose
-        pm_setting secure user_refresh_rate 144 && pm_setting secure miui_refresh_rate 144 &&
-            pm_setting secure speed_mode_enable 1 || PM_FAILS=$((PM_FAILS+1))
+        pm_setting secure user_refresh_rate 144 || { PM_FAILS=$((PM_FAILS+1)); pm_loge "setting_fail: secure user_refresh_rate"; }
+        pm_setting secure miui_refresh_rate 144 || { PM_FAILS=$((PM_FAILS+1)); pm_loge "setting_fail: secure miui_refresh_rate"; }
+        pm_setting secure speed_mode_enable 1 >/dev/null 2>&1 || pm_logd "setting_skip: secure speed_mode_enable"
         pm_setting system peak_refresh_rate 144.0 >/dev/null 2>&1 || true
         pm_setting system min_refresh_rate 144.0 >/dev/null 2>&1 || true
     fi

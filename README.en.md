@@ -14,7 +14,7 @@
 ![release](https://img.shields.io/github/v/release/ylx9000/PianoMax?style=flat-square)
 ![downloads](https://img.shields.io/github/downloads/ylx9000/PianoMax/total?style=flat-square)
 ![stars](https://img.shields.io/github/stars/ylx9000/PianoMax?style=social)
-![platform](https://img.shields.io/badge/platform-Android%2016%20%2F%20HyperOS%203-blue?style=flat-square)
+![platform](https://img.shields.io/badge/platform-Android%2016%E2%80%9317%20%2F%20HyperOS%203%E2%80%934-blue?style=flat-square)
 ![device](https://img.shields.io/badge/device-piano%20(Xiaomi%20Pad%208%20Pro)-orange?style=flat-square)
 ![license](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-lightgrey?style=flat-square)
 
@@ -25,7 +25,7 @@
 - **Five-tab WebUI** with `nolimit` mode, Joyose suppression, CPU floor clocks, GPU `min_pwrlevel`, `cpuidle` disable, WALT `upmigrate`, and one-tap cooldown unlock. First-write snapshots are kept for clean restore.
 
 > [!WARNING]
-> Only the Xiaomi Pad 8 Pro (`piano` / SM8750P, Android 16 / HyperOS 3, KernelSU) is supported. `beta.10` fixes all issues found in real-device `OS3.0.308.0.WPYCNXM` logs and factory image analysis, passing local CI and WebUI regression checks; the fixed package still needs on-device verification. Read the [disclaimer](DISCLAIMER.en.md) before flashing.
+> Only the Xiaomi Pad 8 Pro (`piano` / SM8750P, Android 16–17 / HyperOS 3–4, KernelSU) is supported. **Fresh installs start on Overdrive with `nolimit=1` enabled by default (software backoff and tripwires off)**, which significantly increases surface temperature, power draw, and battery stress. This build was analyzed against 7 official China images across HyperOS 3 (`OS3.0.3.0`–`OS3.0.309.0`) and HyperOS 4 (`OS4.0.4.0`–`OS4.0.6.0`), passed local CI and offline regression checks, and still needs on-device verification. **Read the [disclaimer and risk notice](DISCLAIMER.en.md) before flashing.**
 >
 > **Upgrading?** Turn off the master switch in the old WebUI and verify restoration if active; upgrading automatically clears stale `.restore_pending` / `.tripped` locks. Reboot and check the preset and thermal mode. See the [release notes](release/RELEASE-NOTES-beta.10.md).
 
@@ -45,7 +45,7 @@ Older versions are on [Releases](https://github.com/ylx9000/PianoMax/releases). 
 
 ## WebUI Preview
 
-Open from the KernelSU module card. Five tabs (**performance, thermal, memory, scheduler, system**) with automatic dark/light theme, read-back verification ("applied" / "snapped" / "clamped" / "not written"), per-parameter `?` explanation sheets, and a live filterable audit log viewer.
+Open from the KernelSU module card. Five tabs (**performance, thermal, memory, scheduler, system**) with a single-channel SVG Liquid Glass dock (dual-layer GPU cross-fade between resting pill and floating lens, zero reflow), optical-refraction toggles, a dedicated "Liquid Glass" fallback toggle on the System tab, automatic dark/light theme, read-back verification ("applied" / "snapped" / "clamped" / "not written"), per-parameter `?` explanation sheets, and a live filterable audit log viewer.
 
 <p align="center">
 <picture>
@@ -76,9 +76,9 @@ Switching presets updates CPU / GPU ceilings and floors, DDR / LLCC targets, tri
 | 极限 (extreme) | 3532800 | 4320000 | 2400000 / 2841600 | 1100 MHz / 3 | 4761000 | 1211000 | 112 / 78 °C | 28-scene (fused) |
 | 狂暴 (overdrive) | 3532800 | 4320000 | 3532800 / 4320000 | 1100 MHz / 0 | 4761000 | 1211000 | 120 / 90 °C | 28-scene + nolimit |
 
-- **Power save / Balanced** default to kernel thermal control. **Performance / Extreme** use the module tables by default only when `ro.build.version.incremental` matches `OS3.0.309.0.WPYCNXM` or `3.0.309.0.WPYCNXM`. Other builds keep system thermal control when you switch presets.
+- **Power save / Balanced** default to kernel thermal control. **Performance / Extreme / Overdrive** deploy 28 scene thermal tables by default on `piano` devices when `/data/vendor/thermal/config` exists.
 - The GPU column is a **cap**. Idle clocks drop on demand. Check `max_gpuclk` on the System tab for the effective ceiling.
-- The example below selects Balanced. Substitute `powersave`, `performance` or `extreme` for the other presets. The last command restores saved values and switches the module off.
+- The example below selects Balanced. Substitute `powersave`, `performance`, `extreme`, or `overdrive` for the other presets. The last command restores saved values and switches the module off.
 
 ```sh
 su -c "sh /data/adb/modules/pianomax/profile.sh list"
@@ -104,18 +104,18 @@ If coexistence is unavoidable, disable the frequency and thermal portions of the
 
 ## FAQ
 
-- **Battery life?** There are no comparable on-device runs for this build yet. Start with Balanced and step up as needed.
-- **Why is thermal control still with the kernel on Performance?** Check `ro.build.version.incremental`. On an unrecognised build the module skips the table swap. A manual takeover returns `err:unsupported_rom`.
+- **Battery life?** There are no comparable on-device runs for this build yet. Start with Balanced for daily use and step up as needed.
+- **Why won’t thermal takeover enable?** Power save does not offer takeover; the other presets require `ro.product.device=piano` and `/data/vendor/thermal/config`.
 - **Why does the GPU show 389 MHz?** On Balanced the GPU can idle at 389 MHz with a 660 MHz cap. Check `thermal_pwrlevel` and `max_gpuclk` for thermal limits.
-- **Why can’t I switch presets after the temperature drops below the tripwire?** On Balanced, dropping from 100 °C to 99 °C is only the start. After a normal step down, silicon must stay at or below 92 °C and skin at or below 50 °C for two minutes to climb one step. If either rises above that, the timer starts over.
+- **Why can’t I switch presets after the temperature drops below the tripwire?** In normal mode, after stepping down, silicon and skin must stay at least `5 / 3 °C` below their tripwires for **20 seconds** (`10 / 5 °C` for 20 seconds after a full restore). You can also tap `clear_trip` on the Thermal tab to clear the cooldown lock.
 - **What if switching off returns `err:restore_failed`?** Look for `restore_failed` in the log, check the affected node or thermal table and retry. Keep `/data/adb/.pianomax/` intact for the original table and saved settings.
 
 ## Known Limitations
 
-- The module leaves the GPU thermal latch alone. System limits can bring either CPU or GPU caps below the preset, even on Extreme.
-- Both tripwires rely on the guard reading sensors. Neither works while the system hangs or the guard is down.
+- Overdrive enables `nolimit=1` by default, turning off both software tripwires in the guard daemon; only hardware thermal shutdown remains active. Never run heavy load while charging.
+- In normal mode both tripwires rely on the guard reading sensors. Neither works while the system hangs, panics, or the guard is down.
 - Heavy memory stress can still trigger kernel OOM on the 8 GB model. Background processes are reclaimed first. This module does not rewrite the launcher's or SystemUI's `oom_score_adj`, so the system's own adj calculation decides whether the launcher survives.
-- Full-speed power draw is significantly higher; use the original charger.
+- Full-speed power draw is significantly higher; use the original charger and ensure adequate cooling.
 
 ---
 
@@ -134,41 +134,41 @@ If coexistence is unavoidable, disable the frequency and thermal portions of the
 
 ### How the Guard Maintains CPU Caps
 
-1. **Preset switch.** `profile.sh` reads `presets.txt`, snaps each cluster to the nearest available frequency and saves both to `.target`. With the master switch off it only saves the settings.
-2. **Apply.** `lib/apply.sh` writes `scaling_max_freq` on both clusters and `max_pwrlevel` on the GPU, leaving `cpu_limits` and GPU thermal latching untouched.
-3. **Guard.** `guard.sh` checks both ceilings roughly once a second. With Balanced targeting `2841600` on the prime cluster, the guard lowers `3513600` and leaves `2400000` alone. It checks `scaling_max_freq`. Idle `scaling_cur_freq` readings play no part.
-4. **Restore.** Original node values for this boot live in `/dev/.pianomax-values/`. Persistent `settings` keys and the thermal table go under `/data/adb/.pianomax/`. Successful restores clear the corresponding records.
+1. **Preset switch.** `profile.sh` reads `presets.txt`, snaps each cluster to the nearest available frequency and saves both to `.target`. Moving off Overdrive, stepping down from Extreme to Performance, or returning to kernel control runs `restore.sh` first to clear leftover high-tier pins. With the master switch off it only saves the settings.
+2. **Apply.** Under module control, `lib/apply.sh` writes `cpu_limits`, `scaling_max_freq`, `scaling_min_freq`, `sconfig=-1`, and GPU power levels, and clears `cooling_device(type=gpu)` and `thermal_pwrlevel` thermal latches. Kernel-governed presets (Power save / Balanced) only write ceilings and leave system limits alone.
+3. **Guard.** `guard.sh` checks both ceilings roughly once a second. Under module control it enforces targets in both directions and clears GPU latches; under kernel control it only lowers values above the target and leaves lower system limits intact. It checks `scaling_max_freq`; idle `scaling_cur_freq` plays no part.
+4. **Restore.** Original node values and modes for this boot live in `/dev/.pianomax-values/` (refused optional writes leave no stale snapshot). Restore clears spoofing, reverts thermal tables, restores services and ordinary nodes including `scaling_min_freq` in pass 1, and restores `scaling_max_freq` in pass 2. Persistent `settings` keys and thermal backups live under `/data/adb/.pianomax/` and are cleared upon success.
 
-Thermal limits can change between request, read-back and restore. The module tracks the last request per CPU cluster and retains observed lower external ceilings, including on restore. Two writers requesting the same value are indistinguishable.
+Thermal limits can change between request, read-back and restore. A ceiling read-back within `[1, original]` counts as restored.
 
 If a damaged profile blocks protection recovery, a successful explicit shutdown rebuilds Balanced and clears custom governor and spoof selections. The protection latch and continuous cooldown still apply, so re-enabling can return `err:cooling`. Do not remove the latch manually.
 
 ### Thermal Table Swap
 
-The active scenario determines which table `mi_thermald` reads. Previous on-device tests saw `thermal-cgame.conf` loaded for games and `thermal-normal.conf` on return to the default scenario. PianoMax replaces only the latter.
+`mi_thermald` loads different `thermal-*.conf` files per active scene. PianoMax deploys the selected preset table across the 28 scene files in `T_SCENES` (covering all 23 China stock scene tables across HyperOS 3/4 plus common mapped tables; `thermal-boost.conf` is untouched, as it does not use the `thermalopenssl.h` key) and applies `chattr +i` to prevent cloud overwrites.
 
 | Item | Value |
 | --- | --- |
-| Build | `OS3.0.309.0.WPYCNXM` (also recognised without the `OS` prefix) |
-| Module source | `thermal/{balanced,performance,extreme}/thermal-normal.conf` |
-| Destination | `/data/vendor/thermal/config/thermal-normal.conf` |
+| Requirement | `ro.product.device=piano` and `/data/vendor/thermal/config` present (no single-incremental gate) |
+| Module source | `thermal/{balanced,performance,extreme,overdrive}/thermal-normal.conf` |
+| Destination | `/data/vendor/thermal/config/` (28 scene files) |
 | Backup | `/data/adb/.pianomax/thermal/` |
 | Reload | `setprop ctl.restart mi_thermald` |
 
-- **Balanced table.** Balanced defaults to kernel control; on the supported build you can opt into module control with this table. Power save has no takeover option.
-- **How is a reload checked?** The module compares the installed file byte for byte, polls the timestamp and size of `decrypt.txt` and checks that `init.svc.mi_thermald` reports `running`. A reload alone cannot tell you which scenario is active.
-- **What if the destination was empty?** The first swap records `absent` and restore removes the module’s own table. An existing third-party file is backed up and checked against SHA-256 before restore. If another writer replaces the table in the meantime, that replacement stays in place.
+- **Balanced table.** Balanced defaults to kernel control; you can opt into module control with this table manually. Power save has no takeover option.
+- **How is a reload checked?** The module compares installed files byte for byte, polls the timestamp and size of `decrypt.txt`, and checks that `init.svc.mi_thermald` reports `running`.
+- **What if a destination file was missing?** First swap records per-file `.absent` markers so restore removes only module-added files. Existing third-party files are backed up with SHA-256 verification before replacement.
 
 ### Temperature Policy
 
-| Group | Sensors | Tripwire by preset |
+| Group | Sensors | Tripwire (Power save / Balanced / Performance / Extreme / Overdrive) |
 | --- | --- | --- |
-| Silicon | CPU clusters, GPU, recognised PMIC junction sensors | 90 / 100 / 105 / 105 °C |
-| Skin | Valid readings from zones `57 58 59 60 63 64 65 66 67 68` | 50 / 55 / 62 / 75 °C |
+| Silicon | Dynamically matched `cpu-*`, `cpuss-*`, `gpuss-*`, and recognised PMIC junction sensors | `90 / 100 / 108 / 112 / 120 °C` |
+| Skin | Dynamically matched `quiet_therm`, `wifi_therm`, `display_therm`, `backlight_therm`, `charger1_therm`, `conn_therm*`, `xo-therm`, etc. (excluding `*bcl*` and PMIC) | `50 / 55 / 68 / 78 / 90 °C` |
 
-- **Step down.** At either tripwire each cluster drops to 88% of its base cap, rounded down to an available frequency. After 15 seconds above the threshold the next step is 78% of the base. A further hot sample at step two triggers a restore attempt.
-- **Immediate restore.** Overshooting either tripwire by at least 3 °C, losing valid CPU, GPU or skin input, or failing to write or verify a lower cap can skip both steps.
-- **Recovery.** Silicon and skin must stay at least 8 / 5 °C below their respective tripwires for 120 seconds to climb one step. After a full restore, re-applying requires margins of 15 / 8 °C for 120 seconds. Invalid samples or a gap longer than 3 seconds reset the timer.
+- **Step down.** In normal mode (`nolimit=0`), at either tripwire the guard first lowers any `scaling_min_freq` above the new cap, then drops each cluster to 88% of its base cap rounded down to an available frequency. After 15 seconds above the threshold the next step is 78%. A further hot sample at step two triggers a restore attempt.
+- **Immediate restore.** Overshooting either tripwire by at least `6 °C`, losing valid CPU, GPU or skin input (5 consecutive invalid samples), or failing to write or verify a lower cap can skip both steps.
+- **Recovery.** Silicon and skin must stay at least `5 / 3 °C` below their respective tripwires for **20 seconds** to climb one step. After a full restore, re-applying requires margins of `10 / 5 °C` for **20 seconds**. Invalid samples or a gap longer than 3 seconds reset the timer. Overdrive defaults to `nolimit=1`, skipping software backoff and trip checks.
 
 ### Temperature Spoof (Default Off · Four Tiers)
 
@@ -180,17 +180,17 @@ The active scenario determines which table `mi_thermald` reads. Previous on-devi
 | Max | Same override | Extend to the remaining eligible compute zones |
 
 - **Zone selection.** The module filters zones by `type`, reserving skin zones and independent CPU / GPU inputs. Battery, charger, BCL, PMIC and unrecognised types are excluded, so the count varies with firmware.
-- **Side effects.** A framework override changes the thermal status apps see. Normal and Max also affect processes reading `thermal_zone*/temp` and lower the skin tripwire by 3 °C. Returning to kernel control clears those two tiers. Leave spoofing off and read the [disclaimer](DISCLAIMER.en.md).
+- **Side effects.** A framework override changes the thermal status apps see. Normal and Max also affect processes reading `thermal_zone*/temp`. Returning to kernel control clears those two tiers. Leave spoofing off and read the [disclaimer and risk notice](DISCLAIMER.en.md).
 
-### GPU Latch Mechanism (Earlier Measurements)
+### GPU Latch Mechanism
 
 ```text
-/sys/class/thermal/cooling_device37  type=gpu  cur_state=4
+/sys/class/thermal/cooling_device37  type=gpu  cur_state=4   # indices vary across kernels; lookup by type=gpu
   → thermal_pwrlevel=4
   → max_gpuclk=832000000
 ```
 
-These [earlier readings](https://github.com/ylx9000/PianoMax/blob/v1.0.0-beta.7/README.en.md) show a ceiling of 832 MHz even if Extreme is selected. Find the device by `type=gpu` as numbers vary across kernels. The module leaves `cur_state` under system control.
+This is a recorded example of a GPU thermal latch. Because `cooling_device` indices vary across kernels, the module finds and caches the device by `type=gpu`. Under module control, the guard actively clears `cur_state` and `thermal_pwrlevel` to lift the latch; kernel-governed presets leave it untouched.
 
 ### WebUI Control Surface & Development Layout
 
@@ -227,8 +227,8 @@ module/
   lib/thermal.sh      table backup, swap and reload
   lib/export.sh       status export
   profile.sh          preset switching
-  presets.txt         single source of truth for the four presets
-  thermal/            per-preset tables (balanced / performance / extreme)
+  presets.txt         single source of truth for the five presets
+  thermal/            per-preset tables (balanced / performance / extreme / overdrive)
   webroot/
     index.html
     control.sh        the WebUI's only control surface

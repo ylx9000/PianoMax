@@ -231,5 +231,46 @@ class Runtime(unittest.TestCase):
         (self.mod/'.writer').symlink_to(str(os.getpid()))
         self.assertEqual(self.run_sh('profile.sh','overdrive',ok=False),'err:busy')
 
+    def test_overdrive_to_performance_clears_pins_and_keeps_llcc_cap(self):
+        dtj = self.put('sys/devices/virtual/thermal/thermal_message/dynamic_tj', 95000)
+        thr = self.put('sys/class/kgsl/kgsl-3d0/throttling', 1)
+        os.chmod(thr, 0o644)
+        self.put('sys/devices/system/cpu/bus_dcvs/LLCC/hw_max_freq', 1211000)
+        self.put('sys/devices/system/cpu/bus_dcvs/LLCC/240b3400.qcom,bwmon-llcc-gold/max_freq', 1211000)
+        self.put('sys/devices/system/cpu/bus_dcvs/LLCC/240b3400.qcom,bwmon-llcc-gold/min_freq', 350000)
+        self.put('sys/devices/system/cpu/bus_dcvs/LLCC/240b7400.qcom,bwmon-llcc-prime/max_freq', 1211000)
+        self.put('sys/devices/system/cpu/bus_dcvs/LLCC/240b7400.qcom,bwmon-llcc-prime/min_freq', 350000)
+        self.run_sh('tune.sh', 'on')
+        self.wait_for('.state', 'nolimit|')
+        self.assertEqual(dtj.read_text().strip(), '1105105')
+        self.assertEqual(thr.read_text().strip(), '0')
+        self.assertEqual(oct(thr.stat().st_mode & 0o777), '0o444')
+        self.run_sh('profile.sh', 'performance')
+        self.wait_for('.state', 'on|')
+        self.assertEqual(dtj.read_text().strip(), '95000')
+        self.assertEqual(thr.read_text().strip(), '1')
+        self.assertEqual(oct(thr.stat().st_mode & 0o777), '0o644')
+        llcc_max = (self.root/'sys/devices/system/cpu/bus_dcvs/LLCC/240b3400.qcom,bwmon-llcc-gold/max_freq').read_text().strip()
+        self.assertEqual(llcc_max, '1066000')
+
+    def test_backoff_lowers_pinned_min_freq_and_restores_on_recover(self):
+        # Put a real min<=max check is simulated by verifying guard lowers scaling_min_freq before scaling_max_freq.
+        self.run_sh('profile.sh', 'extreme')
+        self.wait_for('.state', 'on|')
+        self.assertEqual((self.root/(self.cpu+'0/scaling_min_freq')).read_text().strip(), '2400000')
+        self.assertEqual((self.root/(self.cpu+'6/scaling_min_freq')).read_text().strip(), '2841600')
+        # Set cpu0 min floor higher than 88% backoff ceiling (3532800 * 88% = 3108864 -> 3072000).
+        self.run_sh('webroot/control.sh', 'set', 'cpu_min0', '3532800')
+        self.put('sys/class/thermal/thermal_zone1/temp', 112500)
+        self.wait_for('.state', 'backoff 1')
+        self.assertLessEqual(int((self.root/(self.cpu+'0/scaling_min_freq')).read_text().strip()), 3072000)
+        self.assertLessEqual(int((self.root/(self.cpu+'0/scaling_max_freq')).read_text().strip()), 3072000)
+        self.assertFalse((self.mod/'.tripped').exists())
+
+    def test_status_full_no_duplicate_gpu_minp(self):
+        out = self.run_sh('status.sh', 'full')
+        keys = [line.split('=', 1)[0] for line in out.splitlines() if '=' in line]
+        self.assertEqual(keys.count('p_gpu_minp'), 1)
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

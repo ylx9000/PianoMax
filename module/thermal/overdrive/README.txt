@@ -14,4 +14,5 @@
 #   [MONITOR-BCL]              target 3532800+4320000+0+0+0
 #   [MONITOR-BCL-AWARE]        target 0+3532800+4320000+0+0+0+0
 #   [MONITOR-BAT]              charging step-down shifted to 42-52 C
+#   [MONITOR-DYNAMIC-TTJ]      trig 10 C / clr 8 C / target 1105105
 # temp_state segments remain unchanged.

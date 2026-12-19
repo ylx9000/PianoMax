@@ -84,9 +84,13 @@ case "$1" in
         llcc=$(snap_bus "$BUS/LLCC" "$llcc")
 
         pm_enter profile
-        # When leaving module control, undo the old profile's optional tweaks.
-        if [ ! -f "$PM_OFF" ] && [ "$zn" = kernel ] &&
-           { [ "$(pm_zones_kernel)" = no ] || [ -f "$PM_DIR/.module_tweaks" ]; }; then
+        # Undo preset-specific pins and tweaks when moving down to a lower-control tier.
+        _cur_k=$(pm_preset_key)
+        if [ ! -f "$PM_OFF" ] && {
+            { [ "$zn" = kernel ] && { [ "$(pm_zones_kernel)" = no ] || [ -f "$PM_DIR/.module_tweaks" ]; }; } ||
+            { [ "$_cur_k" = overdrive ] && [ "$k" != overdrive ]; } ||
+            { [ "$_cur_k" = extreme ] && [ "$k" = performance ]; }
+        }; then
             sh "$PM_DIR/restore.sh" >/dev/null || { echo err:restore_failed; exit 1; }
         fi
         pm_save_profile "$name" "$c0" "$c6" "$gl" "$ddr" "$llcc" "$tc" "$ts" "$zn" ||
