@@ -81,6 +81,11 @@ jobs:
         run: |
           set -euo pipefail
           ASSET="release/PianoMax-${TAG}.zip"
+          IS_DRAFT=$(gh release view "$TAG" --json isDraft --jq '.isDraft' 2>/dev/null || echo "")
+          if [ "$IS_DRAFT" = "true" ]; then
+            echo "::notice::发现草稿态 Release $TAG，先删除旧草稿再重新创建"
+            gh release delete "$TAG" --yes
+          fi
           if gh release view "$TAG" >/dev/null 2>&1; then
             if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
               echo "::notice::Release $TAG 已存在（手动补发），只更新正文，不覆盖已上传的资产"
