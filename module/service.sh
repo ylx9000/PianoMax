@@ -22,7 +22,9 @@ sleep 8
 
 chmod 755 "$PM_DIR"/*.sh "$PM_DIR"/lib/*.sh 2>/dev/null
 sh "$PM_DIR/tune.sh" apply >/dev/null 2>&1
-pm_guard_pid >/dev/null 2>&1 || pm_guard_start >/dev/null 2>&1
+if pm_guard_up && [ ! -f "$PM_DIR/.restore_pending" ]; then
+    pm_guard_pid >/dev/null 2>&1 || pm_guard_start >/dev/null 2>&1
+fi
 pm_logn "up: guard=$(pm_guard_pid 2>/dev/null || echo down)"
 
 (
@@ -40,7 +42,7 @@ else
         [ -f "$PM_DIR/guard.sh" ] || exit 0
         [ -f "$PM_DIR/disable" ] && exit 0
         [ -f "$PM_OFF" ] && continue
-        if pm_guard_up && ! pm_guard_healthy >/dev/null 2>&1 && ! pm_writer_active; then
+        if pm_guard_up && [ ! -f "$PM_DIR/.restore_pending" ] && ! pm_guard_healthy >/dev/null 2>&1 && ! pm_writer_active; then
             pm_logw "watchdog: guard gone, restarting"
             pm_guard_start >/dev/null 2>&1
         fi

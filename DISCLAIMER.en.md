@@ -3,16 +3,16 @@
 > [!CAUTION]
 > **Read this document in full before installing or using PianoMax.** By downloading, flashing, enabling, or modifying this module, you confirm that you have full legal capacity and that you understand and voluntarily accept all terms and risks below. If you do not agree with any term, stop downloading, installing, or using this module immediately.
 >
-> **High-risk default warning**: This build (`v1.0.0-beta.10`) starts on the **Overdrive (`overdrive`)** preset with **`nolimit=1` enabled by default**. In this mode, software backoff and tripwire protection in the guard daemon are turned off, CPU clocks are locked at `3.53 / 4.32 GHz`, GPU at `1100 MHz`, DDR at `4761 MHz`, LLCC at `1211 MHz`, `dynamic_tj=1105105` is applied, and 28 scene thermal tables are deployed with `chattr +i`.
+> Experimental software. Fresh installs use Balanced. Overdrive may cause overheating, charging changes, device failure or data loss.
 
 ## 1. What This Module Modifies
 
 PianoMax is a userspace frequency and thermal governor for KernelSU, strictly limited to the Xiaomi Pad 8 Pro (codename `piano`, model `25091RP04C`, SoC `SM8750P`). It performs the following actions:
 
-1. **Five presets (Overdrive by default)**: Provides Power save / Balanced / Performance / Extreme / Overdrive. Fresh installs start on Overdrive with `nolimit=1`, `cpuidle=1` (deep sleep disabled), `joyose=1` (`com.xiaomi.joyose` disabled), pinned CPU/GPU floors and ceilings, DDR/LLCC/L3 bus tuning, WALT and `uclamp` adjustments, memory watermarks, and 144 Hz refresh rate settings.
-2. **Multi-scene thermal table override and immutable lock**: On `piano` builds with `/data/vendor/thermal/config`, Performance / Extreme / Overdrive back up existing tables, deploy 28 scene thermal tables (covering all 23 China stock scene tables across HyperOS 3/4 plus common mapped tables; `thermal-boost.conf` is untouched), apply `chattr +i`, disable selected compute thermal zone governors, and restart `mi_thermald`.
-3. **Dual-channel active repin and GPU latch clearing**: While under module control, the guard checks `cpu_limits` and `scaling_max_freq` once per second, maintains CPU/GPU floors and `sconfig=-1`, and clears `cooling_device(type=gpu)` and `thermal_pwrlevel` thermal latches.
-4. **Temperature spoofing (default off, four tiers)**: Provides Off / Lock only / Normal / Max. Lock only alters the thermal status reported to apps (`cmd thermalservice override-status 0`). Normal and Max also write `25 °C` to eligible compute zones so processes reading `thermal_zone*/temp` see emulated values.
+1. Overdrive requests peak CPU and GPU performance, changes idle and Joyose settings and retains emergency restoration. Policy thresholds do not guarantee safe operation.
+2. Performance, Extreme and Overdrive can replace 28 thermal scene files, including charging-related policies. Restoration and reload checks have limitations.
+3. The guard periodically checks CPU, GPU, bus and cooling controls. Actual hardware behavior depends on firmware.
+4. Temperature spoofing is off by default. Leave it off to avoid misleading readings.
 
 ## 2. Foreseeable Physical, Hardware, and Data Risks
 
@@ -26,8 +26,8 @@ Stock thermal and power controls reduce clocks, voltage, and current when the de
 ## 3. Scope and Verification Status
 
 - **Device restriction**: Only the Xiaomi Pad 8 Pro (`piano` / `SM8750P` / KernelSU) is supported. Do not bypass checks to flash on other devices.
-- **Cross-ROM analysis and compatibility**: This build was checked against 7 official China images spanning HyperOS 3 / Android 16 (`OS3.0.3.0`, `OS3.0.11.0`, `OS3.0.303.0`, `OS3.0.308.0`, `OS3.0.309.0`) and HyperOS 4 / Android 17 (`OS4.0.4.0`, `OS4.0.6.0`). Single-incremental version gating has been removed, though different builds, regions, or custom kernels can still differ in nodes, permissions, or thermal tables.
-- **On-device verification status**: The updated `v1.0.0-beta.10` package has passed local CI, simulated runtime checks, and offline Chromium WebUI regression tests, and is **pending on-device verification (2026-12-20)**. Back up important data before flashing. On first boot, switching to Balanced or Extreme (which retains thermal protection) to verify logs and temperatures is strongly recommended before using Overdrive.
+- Prior firmware reviews do not establish compatibility with your device.
+- This beta.11 build was checked with offline simulations only. Back up important data before use.
 
 ## 4. No Warranty and Limitation of Liability
 

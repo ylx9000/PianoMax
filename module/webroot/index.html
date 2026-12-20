@@ -2,7 +2,7 @@
 <html lang="zh" data-theme="auto">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <!-- KernelSU injects this to make the WebView respect IME insets; harmless if absent. -->
 <link rel="stylesheet" href="/internal/insets.css" media="screen">
@@ -236,8 +236,8 @@ section.on .group:nth-child(2){animation-delay:35ms}
 section.on .group:nth-child(n+3){animation-delay:70ms}
 /* Skip layout and animations on hidden panels. */
 section[hidden]{display:none}
-@keyframes pmEnterR{from{opacity:0;transform:translate3d(24px,0,0) scale(.988)}to{opacity:1;transform:none}}
-@keyframes pmEnterL{from{opacity:0;transform:translate3d(-24px,0,0) scale(.988)}to{opacity:1;transform:none}}
+@keyframes pmEnterR{from{opacity:0;transform:translate3d(14px,0,0) scale(.988)}to{opacity:1;transform:none}}
+@keyframes pmEnterL{from{opacity:0;transform:translate3d(-14px,0,0) scale(.988)}to{opacity:1;transform:none}}
 @keyframes pmCardUp{from{opacity:0;transform:translate3d(0,10px,0)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .prof{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
@@ -419,13 +419,28 @@ select{border:1px solid var(--line);background:var(--surface);color:var(--fg);fo
   transition:transform .12s cubic-bezier(.22,1,.36,1), background .14s var(--ease), box-shadow .16s var(--ease);
   transform:scale(0.955);
 }
+#logStats[hidden],#logTools[hidden],#logFilterBar[hidden],#logBox[hidden]{display:none}
+.logstats{display:flex;gap:6px;padding:8px 15px 0;flex-wrap:wrap;align-items:center;font-size:11.5px;color:var(--fg-3)}
+.logbadge{padding:2px 8px;border-radius:var(--radius-pill);background:var(--field);color:var(--fg-2);font-variant-numeric:tabular-nums;font-weight:600}
+.logbadge.e{background:var(--bad-soft);color:var(--bad)}
+.logbadge.w{background:var(--warn-soft);color:var(--warn)}
+.logbadge.n{background:var(--accent-soft);color:var(--accent)}
+.logtools{display:flex;gap:6px;padding:8px 15px 0;flex-wrap:wrap;align-items:center}
+.logtools input[type="search"]{flex:1;min-width:120px;height:32px;border:1px solid var(--line);background:var(--surface-2);color:var(--fg);border-radius:var(--radius-pill);padding:0 12px;font:inherit;font-size:12.5px}
+.logtools select{height:32px;padding:0 24px 0 10px;font-size:12px;border-radius:var(--radius-pill)}
 .logbar{display:flex;gap:6px;padding:8px 15px 0;flex-wrap:wrap}
 .logchip{border:1px solid var(--line);background:var(--surface-2);color:var(--fg-2);
   border-radius:var(--radius-pill);padding:4px 12px;font-size:12px;cursor:pointer}
 .logchip[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
+.logchip.danger-arm{background:var(--bad-soft);color:var(--bad);border-color:var(--bad);font-weight:600}
 .pre{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius-sm);
   padding:11px 12px;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--fg-2);
-  white-space:pre-wrap;word-break:break-all;max-height:220px;overflow:auto;margin-top:10px}
+  white-space:pre-wrap;word-break:break-all;max-height:340px;overflow:auto;margin-top:10px}
+.pre .ln{display:inline}
+.pre .ln-e{color:var(--bad);font-weight:600}
+.pre .ln-w{color:var(--warn)}
+.pre .ln-n{color:var(--accent)}
+.pre .ln-d{color:var(--fg-3)}
 #toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 92px);transform:translate(-50%,14px);
   background:rgba(16,18,26,.78);-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);
   border:1px solid rgba(255,255,255,.16);color:#fff;font-size:13.5px;padding:10px 18px;border-radius:var(--radius-pill);
@@ -433,6 +448,24 @@ select{border:1px solid var(--line);background:var(--surface);color:var(--fg);fo
   max-width:calc(100% - 32px);text-align:center;z-index:99;box-shadow:0 10px 28px rgba(0,0,0,.32)}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 #toast.bad{background:var(--bad)}
+#odReadback{margin-top:10px;padding:13px 15px;font-size:12px;line-height:1.6;font-variant-numeric:tabular-nums}
+#odReadback[hidden]{display:none}
+#odReadback header{padding:0;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:5px}
+#odReadback header b{font-size:13px;color:var(--fg)}
+#odReadback small{color:var(--fg-2);font-size:11px}
+#odReadback p{display:flex;justify-content:space-between;gap:10px;margin:3px 0;flex-wrap:wrap;color:var(--fg-2)}
+#odReadback p span{font-weight:600;color:var(--fg)}
+#odSummary{font-size:12px;font-weight:600;color:var(--accent)}
+#odReadback[data-state="warn"] #odSummary{color:var(--warn)}
+#odReadback[data-state="bad"] #odSummary{color:var(--bad)}
+@media(max-width:399px){
+ .tiles{grid-template-columns:1.34fr 1fr 1fr 1fr;gap:6px}
+ .tile{padding:10px 3px}
+ .tile .k{font-size:10.5px;white-space:nowrap}
+ .tile .v{font-size:clamp(12px,3.65vw,14px)}
+ .prof{gap:6px}
+ .prof button .d{font-size:10px}
+}
 </style>
 </head>
 <body>
@@ -517,7 +550,15 @@ select{border:1px solid var(--line);background:var(--surface);color:var(--fg);fo
     <div class="group">
       <h2>性能档位</h2>
       <div class="prof" id="profRow"></div>
-      <div class="note" id="profNote">五个档位各自是一组完整的参数：省电 / 均衡由内核调频；性能 / 极限启用 28 场景热表并保留保护保险丝；<b>狂暴</b>一键全核锁满、GPU 1100 锁死、禁深睡、抑云控且关闭降档保护。</div>
+      <div class="card" id="odReadback" hidden>
+        <header><b>狂暴 · 策略回读</b><span id="odSummary"></span></header>
+        <p>CPU 上限 / GHz<span id="odCaps"></span></p>
+        <p>CPU 底频 / GHz<span id="odFloors"></span></p>
+        <p>GPU 上下档<span id="odGpu"></span></p>
+        <p>DDR / LLCC 底频 · MHz<span id="odBus"></span></p>
+        <small>这里显示驱动接受的设置。顶部为瞬时频率，实际表现受负载、供电与温度影响。</small>
+      </div>
+      <div class="note" id="profNote">第四档「极限」按温度分级调节。第五档「狂暴」持续请求最高频率，启用 28 场景热表。耗电与发热显著增加，温度越限或读数失效时请求还原。</div>
     </div>
 
     <div class="group">
@@ -562,7 +603,7 @@ select{border:1px solid var(--line);background:var(--surface);color:var(--fg);fo
           </div>
         </div>
         <div class="row">
-          <div class="txt"><div class="t1">无降档模式</div><div class="t2" id="nolimitSub">关闭保护降档与过温还原，死顶满频</div></div>
+          <div class="txt"><div class="t1">无降档模式</div><div class="t2" id="nolimitSub">跳过逐级降档，过温或读数无效仍请求还原</div></div>
           <label class="sw"><input type="checkbox" id="swNolimit" aria-label="无降档模式"><span class="track"></span><span class="knob"></span></label>
         </div>
         <div class="row">
@@ -574,7 +615,7 @@ select{border:1px solid var(--line);background:var(--surface);color:var(--fg);fo
         </div>
       </div>
         <div class="note">两条绊线彼此独立（芯片 85–120 °C，机身 45–90 °C），默认值随档位变化。
-开启<b>无降档模式</b>后守护进程跳过降档与还原，持续双通道顶频并秒清 GPU 锁存。
+开启<b>无降档模式</b>后跳过逐级降档。过温或读数失效时仍请求还原。
 常规模式下越线先降一档，降温连续 20 秒即回升；也可随时点击上方按钮一键解除冷却锁。</div>
     </div>
 
@@ -657,13 +698,29 @@ select{border:1px solid var(--line);background:var(--surface);color:var(--fg);fo
           <button class="btn ghost" id="btnLog">查看模块日志</button>
         </div>
         <div class="row" style="display:block;padding:0 15px 12px">
+          <button class="btn ghost" id="btnExportLog">导出诊断 TXT 至模块私有目录</button>
+        </div>
+        <div class="row" style="display:block;padding:0 15px 12px">
           <button class="btn ghost" id="btnRestore">恢复已记录的原值</button>
         </div>
       </div>
+      <div class="logstats" id="logStats" hidden></div>
+      <div class="logtools" id="logTools" hidden>
+        <input type="search" id="logSearch" placeholder="搜索关键字…" aria-label="搜索日志">
+        <select id="logLines" aria-label="日志行数">
+          <option value="200">200 行</option>
+          <option value="500" selected>500 行</option>
+          <option value="all">全部</option>
+        </select>
+        <button class="logchip" id="logModeDiag" type="button" aria-pressed="false">运行体检</button>
+        <button class="logchip" id="logCopy" type="button">复制</button>
+        <button class="logchip" id="logExportInline" type="button">完整诊断 TXT</button>
+        <button class="logchip" id="logClear" type="button">清空</button>
+      </div>
       <div class="logbar" id="logFilterBar" hidden></div>
-<pre class="pre" id="logBox" hidden></pre>
+      <pre class="pre" id="logBox" hidden></pre>
     </div>
-    <div class="note">PianoMax · 小米平板 8 Pro（piano / SM8750P）专用。硬件保护温区（电池/充电/BCL/PMIC）不参与任何改动；计算温区的温度伪装是默认关闭的四档独立开关。</div>
+    <div class="note">PianoMax · 小米平板 8 Pro（piano / SM8750P）专用。更换场景热表可能改变充电及其他保护策略。请保留原厂温控。</div>
   </section>
 </div>
 <div class="info-ov" id="infoOverlay" hidden>
@@ -859,6 +916,8 @@ function snapshot(mode) {
 function describeErr(out, stderr) {
   var code = String(out || "").replace("err:", "");
   var map = {
+    export_full: "已保存 20 份诊断，请先整理模块 exports 目录",
+    full_restore_required: "请先还原并关闭，再选择均衡档。",
     busy: "有其他操作正在执行，请稍后重试",
     guard: "守护进程不可用，请检查状态",
     unsupported_rom: "当前系统或预设不支持热表接管",
@@ -866,7 +925,7 @@ function describeErr(out, stderr) {
     cooling: "保护中，等待有效温度持续回落后再调整",
     config: "配置保存失败",
     apply_failed: "应用失败，已进入保护状态",
-    restore_failed: "恢复未完成，请检查日志并重试",
+    restore_failed: "还原未完成，请检查诊断并保留备份",
     table_failed: "热表未确认生效，已请求恢复",
     unknown_key: "未知参数",
     not_a_number: "不是有效数字",
@@ -879,7 +938,8 @@ function describeErr(out, stderr) {
     bad_value: "取值不合法",
     missing: "缺少参数",
     write: "写入被内核拒绝",
-    bad_value_range: "超出允许范围"
+    bad_value_range: "超出允许范围",
+    export_failed: "日志导出失败，请检查存储权限"
   };
   if (code.indexOf("warn:partial:") === 0) return "部分参数未生效，请查看日志";
   if (map[code]) return map[code];
@@ -1152,13 +1212,15 @@ function makeRows(list, host) {
 // ---------- verdict: who is limiting me, and am I still safe ----------
 var VERDICTS = {
   on:       { cls: "",     title: "正常运行", desc: "频率上限保持设定值，守护进程运行中。" },
-  nolimit:  { cls: "",     title: "狂暴无降档运行中", desc: "无降档锁定已启用，守护主动维持满频、GPU 锁存清除与全场景热表。" },
+  nolimit:  { cls: "warn",     title: "狂暴无降档运行中", desc: "守护持续维持已设目标。请以策略回读和实时频率为准。" },
+  critical: { cls: "bad", title: "已达温度上限", desc: "请立即停止高负载，检查温控并确认还原结果。" },
   hot:      { cls: "warn", title: "接近绊线", desc: "温度接近绊线，过热时将降档或还原。" },
-  pending:  { cls: "bad", title: "还原未完成", desc: "请重试还原并检查失败日志。" },
+  thermalFault: { cls: "bad", title: "温控服务未就绪", desc: "无法确认系统温控。请停止高负载并检查诊断记录。" },
+  pending:  { cls: "bad", title: "还原未完成", desc: "请停止高负载并查看诊断。请勿连续重试、删除备份或覆盖安装。" },
   drift:    { cls: "warn", title: "上限偏离设定", desc: "实际频率上限高于设定，请核对运行状态。" },
   sensors:  { cls: "bad", title: "温度读数不完整", desc: "请还原并关闭，检查 CPU、GPU 和机身传感器。" },
   tripped:  { cls: "bad",  title: "保护已触发", desc: "保护已触发，可等待降温回升或在温控页一键解除。" },
-  off:      { cls: "",     title: "已关闭",     desc: "已执行还原并恢复记录的原值。" },
+  off:      { cls: "",     title: "已关闭",     desc: "已停止应用参数。系统温控的实际策略需独立确认。" },
   disabled: { cls: "bad",  title: "模块已禁用", desc: "请在 KernelSU 管理器中启用本模块。" },
   dead:     { cls: "bad",  title: "守护未运行", desc: "守护进程不在，频率将被系统逐步压回。" },
   nocpu:    { cls: "warn", title: "部分参数未生效", desc: "实际上限低于设定值，正在被系统调整。" },
@@ -1173,7 +1235,7 @@ function setVerdict(key, override) {
   document.getElementById("vDesc").textContent = override || v.desc;
   // The action chip only makes sense when there is something to do.
   var act = document.getElementById("vAct");
-  var needsRestore = key === "pending" || key === "tripped" || key === "sensors";
+  var needsRestore = key === "critical" || key === "thermalFault" || key === "pending" || key === "tripped" || key === "sensors";
   var fixable = key === "dead" || key === "nocpu" || needsRestore;
   act.dataset.command = needsRestore ? "restore" : "apply";
   act.hidden = !fixable;
@@ -1184,11 +1246,42 @@ function setVerdict(key, override) {
     : (key === "nocpu" ? "重新应用" : "还原并关闭");
 }
 
+function updateOverdrive(d) {
+  var panel = document.getElementById("odReadback");
+  panel.hidden = d.profile !== "狂暴";
+  if (panel.hidden) return "";
+  function value(x,div,n) {return /^\d+$/.test(x) ? (Number(x)/div).toFixed(n) : "—";}
+  setText("odCaps", value(d.max0,1e6,3)+" / "+value(d.max6,1e6,3));
+  setText("odFloors", value(d.min0,1e6,3)+" / "+value(d.min6,1e6,3));
+  setText("odGpu",value(d.gpu_lvl,1,0)+" / "+value(d.gpu_floor_live,1,0));
+  setText("odBus",value(d.ddr_floor,1000,0)+" / "+value(d.llcc_floor,1000,0));
+  var label="", state="warn", detail="";
+  if (d.restore_pending==="1" || d.recovery==="applying" || d.state!=="on" ||
+      d.sensors_valid==="0" || d.thermald!=="running" || d.guard==="down" || /^tripped/.test(d.hold||"")) {
+    label=d.restore_pending==="1"?"待还原":d.state!=="on"?"未启用":d.recovery==="applying"?"提交中":"暂停确认";
+  } else if(d.nolimit!=="1") label="无降档已关闭";
+  else {
+    var expected={max0:"3532800",max6:"4320000",min0:"3532800",min6:"4320000",gpu_lvl:"0",
+      gpu_floor_live:"0",ddr_floor:"4761000",llcc_floor:"1211000",gov:"performance",gov6:"performance"};
+    var fields=Object.keys(expected), missing=fields.filter(function(k){return d[k]==null||d[k]==="";});
+    var diff=fields.filter(function(k){return missing.indexOf(k)<0 && d[k]!==expected[k];});
+    if(diff.length) {
+      label=diff.length+" 项偏离最高目标";
+      detail="部分设置与第五档预设不一致，请检查策略回读与系统限制。";
+    } else if(missing.length) label="缺少 "+missing.length+" 项读数";
+    else { label="10 项目标一致"; state="ok"; }
+  }
+  panel.dataset.state=state;
+  setText("odSummary",label);
+  return detail;
+}
+
 // ---------- render ----------
 function render(d) {
   if (!d.state || !d.guard || !d.max0 || !d.max6 || !d.t_hot || !d.t_skin) {
+    document.getElementById("odReadback").hidden=true;
     if (d.state) document.getElementById("swMaster").checked = d.state === "on";
-    if (d.restore_pending === "1") setVerdict("pending");
+    if (d.restore_pending === "1") setVerdict("pending",d.recovery==="reload" ? "文件已写回，温控重载未确认。已保留备份，请停止高负载。" : "");
     else {
       setVerdict("dead", "状态不完整，请检查设备节点。");
       document.getElementById("vAct").hidden = true;
@@ -1199,8 +1292,9 @@ function render(d) {
   d = SNAP;
   if (!window._presetsPulled) { window._presetsPulled = true; refreshProfiles(); }
   buildProfiles();
-  markProfile({ "省电":"省电", "均衡":"均衡", "性能":"性能", "极限":"极限", "狂暴":"狂暴" }[d.profile] || "狂暴");
-  var isOd = d.nolimit === "1" || d.profile === "狂暴" || String(d.hold || "") === "nolimit";
+  markProfile({ "省电":"省电", "均衡":"均衡", "性能":"性能", "极限":"极限", "狂暴":"狂暴" }[d.profile] || "均衡");
+  var odDrift = updateOverdrive(d);
+  var isOd = d.state==="on" && d.restore_pending!=="1" && !/^tripped/.test(d.hold || "") && (d.nolimit==="1" || d.profile==="狂暴" || d.hold==="nolimit");
   if (document.documentElement.dataset.mode !== (isOd ? "overdrive" : "")) {
     if (isOd) document.documentElement.dataset.mode = "overdrive";
     else delete document.documentElement.dataset.mode;
@@ -1229,15 +1323,16 @@ function render(d) {
   var tripC = parseInt(d.trip_c, 10) || 105;
   var tripS = parseInt(d.effective_trip_s || d.trip_s, 10) || 60;
   var ts = parseInt(d.t_skin, 10);
-  if (d.restore_pending === "1") setVerdict("pending");
+  if (d.restore_pending === "1") setVerdict("pending",d.recovery==="reload" ? "文件已写回，温控重载未确认。已保留备份，请停止高负载。" : "");
   else if (d.state === "disabled") setVerdict("disabled");
+  else if (d.thermald !== "running") setVerdict("thermalFault");
   else if (d.state === "off") setVerdict("off");
   else if (!d.guard || d.guard === "down") setVerdict("dead");
-  else if (d.nolimit === "1" || String(d.hold || "") === "nolimit") setVerdict("nolimit");
   else if (String(d.hold || "").indexOf("tripped") === 0) setVerdict("tripped");
   else if (d.sensors_valid === "0" || !th || !ts) setVerdict("sensors");
-  else if (d.thermald !== "running" || !d.max0 || !d.max6)
+  else if (!d.max0 || !d.max6)
     setVerdict("dead", "温控服务或关键读数不可用，无法确认状态。");
+  else if ((d.nolimit === "1" || d.hold === "nolimit") && (th >= tripC || ts >= tripS)) setVerdict("critical");
   else if (String(d.hold || "").indexOf("backoff") === 0) {
     // Name the enforced ceiling, not just the stage ordinal: the extreme
     // preset's stage 1 pins the prime pair at 3801 MHz while the little
@@ -1253,6 +1348,8 @@ function render(d) {
   else if (!isNaN(ts) && ts >= tripS - 4) setVerdict("hot", "机身 " + ts + " °C，绊线 " + tripS + " °C。");
   else if (d.spoof && d.spoof !== "off" && d.spoof !== "-") setVerdict("spoofed");
   else if (Number(d.failures) > 0) setVerdict("nocpu", "部分参数未生效，请查看日志。");
+  else if (odDrift) setVerdict("drift", odDrift);
+  else if (d.nolimit === "1" || String(d.hold || "") === "nolimit") setVerdict("nolimit");
   else {
     var t0 = parseInt(d.max0, 10), t6 = parseInt(d.max6, 10);
     var g0 = parseInt(d.p_target ? d.p_target.split(" ")[0] : "3532800", 10);
@@ -1309,7 +1406,7 @@ function render(d) {
   if (jyEl) jyEl.checked = d.joyose === "1";
   setText("zoneSub", "已停用 " + zonesOff + " / " + zonesTotal + " 个温区 · 热表 " + (d.scenes_count || 0) + " 场景");
   setText("zoneNote", zonesDisabled
-    ? "已部署多场景暴力热表并启用文件防云控锁，守护进程双通道主动顶频。"
+    ? "场景数为清单内存在的文件数。请在系统页运行体检核对文件内容。"
     : "未确认模块接管，查看温区数量及热表状态。");
 
   // Spoof tier reflects the live state, not just the mode file: control.sh
@@ -1396,7 +1493,8 @@ function render(d) {
       ["无降档模式", d.nolimit === "1" ? "已开启" : "关闭"],
       ["sconfig 锁", d.sconfig || "-"],
       ["mi_thermald", d.thermald === "running" ? "运行中" : "已停止"],
-      ["调度器", d.gov || "-"],
+      ["调度器", (d.gov || "-")+" / "+(d.gov6 || "-")],
+      ["恢复状态", d.recovery === "reload" ? "等待重载确认" : d.restore_pending === "1" ? "待恢复" : "无待恢复任务"],
       ["CPU 底频", (d.p_cpu_min0 || "-") + " / " + (d.p_cpu_min6 || "-")],
       ["温区", (zonesOff + " / " + zonesTotal) + " 已停用"],
       ["GPU 热限档", d.tp === undefined ? "-" : ("thermal_pwrlevel = " + d.tp)],
@@ -1455,7 +1553,7 @@ function refresh(delay, mode) {
 
 function doRefresh() {
   if (refreshing) { refresh(tickMs); return; }
-  if (document.hidden) { refresh(tickMs); return; }
+  if (document.hidden) return;
   refreshing = true;
   var started = Date.now();
   // Steady-state polls run the light snapshot; the slider block is only
@@ -1467,6 +1565,7 @@ function doRefresh() {
     refreshing = false;
     var took = Date.now() - started;
     if (!r.ok) {
+      document.getElementById("odReadback").hidden=true;
       setVerdict("dead", r.err || "读取状态失败");
       document.getElementById("vAct").hidden = true;
       pollMode = "full";
@@ -1490,7 +1589,9 @@ function doRefresh() {
 }
 
 document.addEventListener("visibilitychange", function () {
-  if (!document.hidden) refresh(0, "full");
+  if (document.hidden) { clearTimeout(refreshT); ++logSeq; logRequest=""; return; }
+  refresh(0, "full");
+  if(logLive) pullLog();
 });
 
 // ---------- theme ----------
@@ -1537,11 +1638,11 @@ try {
 // Four presets write the same state files as the manual sliders.
 // Subtitle format: "littleG/primeG · DDR_MHz".
 var PROFILES = [
-  { k: "powersave",   n: "省电", d: "1.56/1.96G · 1353" },
-  { k: "balanced",    n: "均衡", d: "2.40/2.84G · 3187" },
-  { k: "performance", n: "性能", d: "3.32/3.99G · 4224" },
-  { k: "extreme",     n: "极限", d: "3.53/4.32G · 4761" },
-  { k: "overdrive",   n: "狂暴", d: "3.53/4.32G 全核锁满 · GPU 1100 锁死 · 无降档" }
+  { k: "powersave",   n: "省电", d: "低功耗" },
+  { k: "balanced",    n: "均衡", d: "日常调度" },
+  { k: "performance", n: "性能", d: "性能优先" },
+  { k: "extreme",     n: "极限", d: "分级调节" },
+  { k: "overdrive",   n: "狂暴", d: "持续最高目标 · 3.53 / 4.32 GHz" }
 ];
 
 // Sync preset labels from presets.txt; built-in PROFILES remains the fallback.
@@ -1558,10 +1659,9 @@ function refreshProfiles() {
       if (p[1]) t.n = p[1];
       var g0 = (Number(p[2]) / 1000000).toFixed(2);
       var g6 = (Number(p[3]) / 1000000).toFixed(2);
-      var mhz = Math.round(Number(p[5]) / 1000).toString();
       t.d = p[0] === "overdrive"
-        ? g0 + "/" + g6 + "G · " + mhz + " · 全锁无降档"
-        : g0 + "/" + g6 + "G";
+        ? "持续最高目标 · " + g0 + " / " + g6 + " GHz"
+        : ({powersave:"低功耗",balanced:"日常调度",performance:"性能优先",extreme:"分级调节"})[p[0]];
     });
     buildProfiles();
     if (SNAP && SNAP.profile) markProfile(SNAP.profile);
@@ -1595,6 +1695,7 @@ function markProfile(name) {
   Array.prototype.forEach.call(row.children, function (b) {
     var on = b.querySelector(".n").textContent === name;
     b.className = on ? "on" : "";
+    b.setAttribute("aria-pressed",String(on));
   });
 }
 
@@ -1820,42 +1921,207 @@ var TIER_TOAST = {
 // Parse v2 lines: "<date> <L> <comp> <evt> <msg> [k=v ...]".
 var LOG_FIELD_RE = /^\d{2}-\d{2} \d{2}:\d{2}:\d{2} ([ENWDI]) (\S+) (\S+) /;
 var LOG_FILTERS = [
-  { k: "all",    label: "全部",   f: null },
-  { k: "warn",   label: "异常",   f: function (lv, comp) { return lv === "E" || lv === "W"; } },
-  { k: "trip",   label: "降档",   f: function (lv, comp, evt) { return evt === "stage" || evt === "trip" || evt === "trip_hold" || evt === "recover" || evt === "rearm" || evt === "outage" || evt === "stage_reset"; } },
-  { k: "action", label: "操作",   f: function (lv, comp, evt) { return comp === "ui" && lv !== "D"; } },
-  { k: "apply",  label: "应用",   f: function (lv, comp, evt) { return evt.indexOf("apply_") === 0 || evt === "zones" || evt === "zone_protect" || evt === "spoof" || evt === "target_set" || evt === "governor_set"; } },
-  { k: "therm",  label: "热表",   f: function (lv, comp, evt) { return comp === "thermal"; } },
-  { k: "spoof",  label: "伪装",   f: function (lv, comp, evt) { return evt.indexOf("spoof") === 0; } },
-  { k: "state",  label: "状态",   f: function (lv, comp, evt) { return evt === "alive" || evt === "up" || evt === "repin" || evt === "gpu_latch" || evt === "gpu_prewarm" || evt === "gpu_ladder" || evt === "watchdog" || evt === "boot_completed"; } },
+  { k: "all",     label: "全部", f: null },
+  { k: "warn",    label: "异常", f: function (lv) { return lv === "E" || lv === "W"; } },
+  { k: "therm",   label: "热表", f: function (lv, comp) { return comp === "thermal"; } },
+  { k: "restore", label: "还原", f: function (lv, comp, evt) { return comp === "restore" || evt.indexOf("restore") === 0 || evt === "revert" || evt === "off_done" || evt === "off_fail" || evt === "service_restored" || evt === "setting_restore_fail"; } },
+  { k: "trip",    label: "降档", f: function (lv, comp, evt) { return evt === "stage" || evt === "trip" || evt === "trip_hold" || evt === "recover" || evt === "rearm" || evt === "outage" || evt === "stage_reset"; } },
+  { k: "guard",   label: "守护", f: function (lv, comp, evt) { return comp === "guard" || evt.indexOf("guard_") === 0 || evt === "watchdog" || evt === "gpu_repin" || evt === "sconfig_repin"; } },
+  { k: "apply",   label: "应用", f: function (lv, comp, evt) { return evt.indexOf("apply_") === 0 || evt === "zones" || evt === "zone_protect" || evt === "spoof" || evt === "target_set" || evt === "governor_set" || evt === "switch" || evt === "state_rebuild" || evt.indexOf("wr_") === 0 || evt === "pin_opt" || evt === "joyose" || evt === "boost" || evt.indexOf("setting_") === 0; } },
+  { k: "action",  label: "操作", f: function (lv, comp) { return comp === "ui" && lv !== "D"; } },
+  { k: "spoof",   label: "伪装", f: function (lv, comp, evt) { return evt.indexOf("spoof") === 0; } },
+  { k: "state",   label: "状态", f: function (lv, comp, evt) { return evt === "alive" || evt === "up" || evt === "repin" || evt === "gpu_latch" || evt === "gpu_prewarm" || evt === "gpu_ladder" || evt === "watchdog" || evt === "boot_completed" || evt === "boot_guard"; } }
 ];
 var logFilter = "all";
 var logLive = false;
 var logTimer = null;
+var logDiagMode = false;
+var logRawText = "";
+var logShownText = "";
 
-function renderLog(text) {
-  var box = document.getElementById("logBox");
-  var f = LOG_FILTERS.find(function (x) { return x.k === logFilter; }) || LOG_FILTERS[0];
-  var lines = (text || "").split("\n");
-  if (f.f) lines = lines.filter(function (l) {
-    var m = LOG_FIELD_RE.exec(l);
-    // Pre-v2 lines (no field prefix) always show, so an old log never
-    // renders as an empty box right after an update.
-    if (!m) return true;
-    return f.f(m[1], m[2], m[3]);
-  });
-  box.textContent = lines.length ? lines.join("\n") : "(该过滤条件下没有日志行)";
-  box.scrollTop = box.scrollHeight;
+function updateLogStats(lines) {
+  var stats = document.getElementById("logStats");
+  if (!stats) return;
+  stats.textContent = "";
+  if (logDiagMode) {
+    stats.appendChild(el("span", "logbadge n", "8 项运行体检"));
+    return;
+  }
+  var cnt = { tot: 0, E: 0, W: 0, N: 0, I: 0, D: 0 };
+  for (var i = 0; i < lines.length; i++) {
+    if (!lines[i]) continue;
+    cnt.tot++;
+    var m = LOG_FIELD_RE.exec(lines[i]);
+    if (m && cnt[m[1]] !== undefined) cnt[m[1]]++;
+  }
+  stats.appendChild(el("span", "logbadge", "共 " + cnt.tot + " 行"));
+  stats.appendChild(el("span", cnt.E > 0 ? "logbadge e" : "logbadge", "E " + cnt.E));
+  stats.appendChild(el("span", cnt.W > 0 ? "logbadge w" : "logbadge", "W " + cnt.W));
+  stats.appendChild(el("span", cnt.N > 0 ? "logbadge n" : "logbadge", "N " + cnt.N));
+  stats.appendChild(el("span", "logbadge", "D " + cnt.D));
 }
 
-var pullingLog = false;
+function renderLog(text) {
+  logRawText = text || "";
+  var box = document.getElementById("logBox");
+  var oldTop = box.scrollTop;
+  var follow = !box.childElementCount || box.scrollHeight - box.clientHeight - oldTop < 24;
+  var allLines = logRawText ? logRawText.split("\n") : [];
+  updateLogStats(allLines);
+  var qEl = document.getElementById("logSearch");
+  var q = qEl ? qEl.value.trim().toLowerCase() : "";
+  var lines = allLines;
+  if (!logDiagMode) {
+    var f = LOG_FILTERS.find(function (x) { return x.k === logFilter; }) || LOG_FILTERS[0];
+    if (f.f) {
+      lines = lines.filter(function (l) {
+        var m = LOG_FIELD_RE.exec(l);
+        if (!m) return true;
+        return f.f(m[1], m[2], m[3]);
+      });
+    }
+  }
+  if (q) {
+    lines = lines.filter(function (l) { return l.toLowerCase().indexOf(q) !== -1; });
+  }
+  var oldShown=logShownText;
+  logShownText = lines.join("\n");
+  document.getElementById("logCopy").disabled = !logShownText;
+  if(logShownText && oldShown===logShownText && box.dataset.kind===String(logDiagMode) && box.childElementCount) return;
+  box.dataset.kind=String(logDiagMode);
+  box.textContent = "";
+  if (!lines.length) {
+    box.textContent = logDiagMode ? "(没有匹配的体检结果)" : "(该过滤条件下没有日志行)";
+    return;
+  }
+  var frag = document.createDocumentFragment();
+  var chunk=[],prevClass="";
+  function emitLines(){
+    if(!chunk.length)return;
+    var sp=document.createElement("span");
+    sp.className=prevClass;
+    sp.textContent=(frag.childNodes.length ? "\n" : "")+chunk.join("\n");
+    frag.appendChild(sp);
+    chunk=[];
+  }
+  for (var i = 0; i < lines.length; i++) {
+    var line = lines[i];
+    var cls = "ln";
+    if (logDiagMode) {
+      if (line.indexOf("[FAIL]") === 0) cls = "ln ln-e";
+      else if (line.indexOf("[WARN]") === 0) cls = "ln ln-w";
+      else if (line.indexOf("====") === 0) cls = "ln ln-n";
+    } else {
+      var m = LOG_FIELD_RE.exec(line);
+      if (m) {
+        if (m[1] === "E") cls = "ln ln-e";
+        else if (m[1] === "W") cls = "ln ln-w";
+        else if (m[1] === "N") cls = "ln ln-n";
+        else if (m[1] === "D") cls = "ln ln-d";
+      }
+    }
+    if (cls!==prevClass || chunk.length>=100) emitLines();
+    prevClass=cls;
+    chunk.push(line);
+  }
+  emitLines();
+  box.appendChild(frag);
+  if (!logDiagMode) box.scrollTop = follow ? box.scrollHeight : oldTop;
+}
+
+var logSeq = 0, logRequest = "";
 function pullLog() {
-  if (document.hidden || pullingLog) return;
-  pullingLog = true;
-  ksuExec("tail -n 200 " + MOD + "/pianomax.log 2>/dev/null", 8000).then(function (r) {
-    pullingLog = false;
-    renderLog((r.stdout || "").trim());
+  if (document.hidden || document.getElementById("pSys").hidden) return;
+  var cmd;
+  if (logDiagMode) {
+    cmd = "sh " + CTL + " diag";
+  } else {
+    var sel = document.getElementById("logLines");
+    var count = sel ? sel.value : "500";
+    cmd = "sh " + CTL + " log " + count;
+  }
+  if (logRequest === cmd) return;
+  var seq = ++logSeq;
+  logRequest = cmd;
+  ksuExec(cmd, 12000).then(function (r) {
+    if (seq !== logSeq) return;
+    logRequest = "";
+    if (r.errno && !(logDiagMode && r.errno === 1 && r.stdout)) {
+      logShownText = logRawText = "";
+      updateLogStats([]);
+      document.getElementById("logBox").textContent = "读取失败，请检查连接。";
+      return;
+    }
+    var next=(r.stdout || "").replace(/\r?\n$/, "");
+    if(next && next===logRawText && document.getElementById("logBox").childElementCount) return;
+    renderLog(next);
   });
+}
+
+function fallbackCopyText(text) {
+  var ta = document.createElement("textarea");
+  ta.value = text;
+  ta.style.position = "fixed";
+  ta.style.left = "-9999px";
+  document.body.appendChild(ta);
+  ta.focus();
+  ta.select();
+  var ok = false;
+  try { ok = document.execCommand("copy"); } catch (e) {}
+  document.body.removeChild(ta);
+  return ok;
+}
+
+function copyLogText() {
+  var text = logShownText;
+  if (!text) { toast("当前没有可复制的内容", true); return; }
+  function runFallback() {
+    var ok = fallbackCopyText(text);
+    toast(ok ? "已复制当前内容" : "复制失败，请使用导出 TXT", !ok);
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(function () {
+      toast("已复制当前" + (logDiagMode ? "体检结果" : "日志"), false);
+    }, runFallback);
+    return;
+  }
+  runFallback();
+}
+
+function downloadBlobTxt(text, name) {
+  var blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+}
+
+function exportLogTxt(triggerBtn) {
+  if (triggerBtn) triggerBtn.disabled = true;
+  if (typeof ksu !== "undefined" && ksu.exec) {
+    ksuExec("sh " + CTL + " export_log", 20000).then(function (r) {
+      if (triggerBtn) triggerBtn.disabled = false;
+      var out = String(r.stdout || "").trim();
+      if (r.errno === 0 && out.indexOf("ok:") === 0) {
+        var path = out.slice(3);
+        var msg = "已存入模块私有目录，分享前请脱敏 " + path;
+        toast(msg, false);
+        if (ksu.toast) { try { ksu.toast(msg); } catch (e) {} }
+      } else {
+        toast("导出失败：" + describeErr(out, r.stderr), true);
+      }
+    });
+    return;
+  }
+  if (triggerBtn) triggerBtn.disabled = false;
+  var fallback=logShownText;
+  if(!fallback){toast("当前没有可导出的内容",true);return;}
+  downloadBlobTxt(fallback, "PianoMax-log.txt");
+  toast("已触发浏览器 TXT 下载", false);
 }
 
 function buildLogFilters() {
@@ -1866,9 +2132,13 @@ function buildLogFilters() {
     var b = el("button", "logchip", f.label);
     b.type = "button";
     b.setAttribute("data-k", f.k);
+    b.setAttribute("aria-pressed", f.k === logFilter ? "true" : "false");
     b.addEventListener("click", function () {
+      logDiagMode = false;
+      var diagBtn = document.getElementById("logModeDiag");
+      if (diagBtn) diagBtn.setAttribute("aria-pressed", "false");
       logFilter = f.k;
-      bar.querySelectorAll(".logchip").forEach(function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+      bar.querySelectorAll(".logchip[data-k]").forEach(function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
       pullLog();
     });
     bar.appendChild(b);
@@ -1883,21 +2153,95 @@ function buildLogFilters() {
     else clearInterval(logTimer);
   });
   bar.appendChild(live);
+
+  var searchEl = document.getElementById("logSearch");
+  if (searchEl) {
+    searchEl.addEventListener("input", function () { renderLog(logRawText); });
+  }
+  var linesEl = document.getElementById("logLines");
+  if (linesEl) {
+    linesEl.addEventListener("change", function () { if (!logDiagMode) pullLog(); });
+  }
+  var diagBtn = document.getElementById("logModeDiag");
+  if (diagBtn) {
+    diagBtn.addEventListener("click", function () {
+      logDiagMode = !logDiagMode;
+      renderLog("");
+      document.getElementById("logBox").textContent = "正在读取…";
+      diagBtn.setAttribute("aria-pressed", logDiagMode ? "true" : "false");
+      bar.hidden = logDiagMode;
+      pullLog();
+    });
+  }
+  var copyBtn = document.getElementById("logCopy");
+  if (copyBtn) copyBtn.addEventListener("click", copyLogText);
+  var expInline = document.getElementById("logExportInline");
+  if (expInline) expInline.addEventListener("click", function () { exportLogTxt(expInline); });
+  var clearBtn = document.getElementById("logClear");
+  if (clearBtn) {
+    var armed = false, armT = null;
+    function disarmClear() {
+      armed = false;
+      clearTimeout(armT);
+      clearBtn.textContent = "清空";
+      clearBtn.classList.remove("danger-arm");
+    }
+    clearBtn.addEventListener("click", function () {
+      if (!armed) {
+        armed = true;
+        clearBtn.textContent = "再点确认";
+        clearBtn.classList.add("danger-arm");
+        armT = setTimeout(disarmClear, 3000);
+        return;
+      }
+      disarmClear();
+      clearBtn.disabled = true;
+      writeCommand("sh " + CTL + " clear_log", 8000).then(function (r) {
+        clearBtn.disabled = false;
+        if (r.errno !== 0) { toast("清空失败：" + describeErr(r.stdout, r.stderr), true); return; }
+        ++logSeq; logRequest = "";
+        renderLog("");
+        toast("日志已清空", false);
+        logDiagMode = false;
+        if (diagBtn) diagBtn.setAttribute("aria-pressed", "false");
+        bar.hidden = false;
+        pullLog();
+      });
+    });
+  }
 }
 
 document.getElementById("btnLog").addEventListener("click", function () {
   var box = document.getElementById("logBox");
+  var stats = document.getElementById("logStats");
+  var tools = document.getElementById("logTools");
+  var bar = document.getElementById("logFilterBar");
   if (!box.hidden) {
+    ++logSeq; logRequest = "";
     box.hidden = true;
-    document.getElementById("logFilterBar").hidden = true;
-    if (logLive) { logLive = false; clearInterval(logTimer); }
+    if (stats) stats.hidden = true;
+    if (tools) tools.hidden = true;
+    if (bar) bar.hidden = true;
+    if (logLive) {
+      logLive = false;
+      clearInterval(logTimer);
+      var liveBtn = bar && bar.querySelector('button:last-child');
+      if (liveBtn) liveBtn.setAttribute("aria-pressed", "false");
+    }
     return;
   }
   buildLogFilters();
   pullLog();
   box.hidden = false;
-  document.getElementById("logFilterBar").hidden = false;
+  if (stats) stats.hidden = false;
+  if (tools) tools.hidden = false;
+  if (bar) bar.hidden = logDiagMode;
 });
+
+var btnExportLog = document.getElementById("btnExportLog");
+if (btnExportLog) {
+  btnExportLog.addEventListener("click", function () { exportLogTxt(btnExportLog); });
+}
 
 // Two-tap inline arming avoids relying on WebView window.confirm().
 (function () {
@@ -1935,6 +2279,10 @@ document.getElementById("btnLog").addEventListener("click", function () {
 // ---------- 240 Hz sub-stepped spring scheduler & prism optics ----------
 var pmReduced = false;
 try { pmReduced = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); } catch (e) {}
+if (window.matchMedia) {
+  var motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+  if (motionQuery.addEventListener) motionQuery.addEventListener("change", function (e) { pmReduced = e.matches; });
+}
 var pmGlassOn = true;
 var pmDockBake = null;
 
@@ -2261,6 +2609,7 @@ function pmInitDock() {
     var target = document.getElementById(b.getAttribute("data-p"));
     if (target) {
       target.hidden = false;
+      if (target.id === "pSys" && !document.getElementById("logBox").hidden) pullLog();
       void target.offsetWidth;
       target.classList.add("on", idx < prevIdx ? "enter-l" : "enter-r");
     }

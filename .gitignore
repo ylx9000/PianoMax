@@ -7,3 +7,6 @@ release/*.zip
 .trip
 module/webroot/_*
 .research/
+
+__pycache__/
+*.pyc

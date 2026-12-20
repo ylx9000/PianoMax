@@ -18,7 +18,13 @@ const html = fs.readFileSync('module/webroot/index.html')
         calls.push(cmd.split('/').at(-1))
         const output = cmd.endsWith(' full')
           ? 'state=on\nguard=123\nthermald=running\nmax0=2400000\nmax6=2841600\np_target=2400000 2841600\ncur6=1017600\ngov=schedutil\nt_hot=39\nt_skin=33\ntrip_s=55\ntrip_c=100\np_min_free=20480\nprofile=均衡'
-          : cmd.endsWith(' on') ? 'warn:partial:2' : 'ok:on'
+          : cmd.includes(' log ')
+            ? '12-20 08:00:00 E thermal verify daemon reload unconfirmed\n12-20 08:00:01 N ui ui_action off (from webui)'
+            : cmd.endsWith(' diag')
+              ? '==== 1. module presence ====\n[ OK ] module enabled'
+              : cmd.endsWith(' export_log')
+                ? 'ok:/sdcard/Download/PianoMax-log-test.txt'
+                : cmd.endsWith(' on') ? 'warn:partial:2' : 'ok:on'
         setTimeout(() => window[cb]('0',output,''),2)
       }}
     })
@@ -75,8 +81,24 @@ const html = fs.readFileSync('module/webroot/index.html')
       render({...base,hold:'on',restore_pending:'0',gpu_lvl:'6',p_gpu:'6',max6:'4320000'})
       obs.cpuDrift = label()
       render({...base,nolimit:'1',hold:'nolimit',zones:'module',table:'overdrive',profile:'狂暴'})
+      obs.odDrift = label()
+      const active={...base,nolimit:'1',hold:'nolimit',zones:'module',table:'overdrive',profile:'狂暴',
+        p_target:'3532800 4320000',max0:'3532800',max6:'4320000',min0:'3532800',min6:'4320000',
+        gpu_lvl:'0',gpu_floor_live:'0',p_gpu:'0',gov:'performance',gov6:'performance',
+        ddr_floor:'4761000',llcc_floor:'1211000'}
+      render(active)
       obs.nolimit = label()
+      obs.verify = document.querySelector('#odSummary').textContent
+      render({...active,gov6:'walt',llcc_floor:'533000'})
+      obs.changed = document.querySelector('#odSummary').textContent
+      render({...active,gov6:''})
+      obs.missing = document.querySelector('#odSummary').textContent
+      render({...active,state:'off',restore_pending:'1',recovery:'reload'})
+      obs.awaiting = document.querySelector('#vDesc').textContent
+      render({...active,restore_pending:'0',recovery:'idle'})
       obs.hasOverdrive = !!document.querySelector('#profRow button[data-k="overdrive"]')
+      render({...base,nolimit:'1',hold:'tripped apply_failed',zones:'module',table:'overdrive',profile:'狂暴'})
+      obs.nolimitTripped = label()
       render({...base,nolimit:'0',sensors_valid:'0',t_skin:'-',hold:'on'})
       obs.invalid = label()
       obs.invalidAction = retry.dataset.command
@@ -99,6 +121,25 @@ const html = fs.readFileSync('module/webroot/index.html')
       const sliceIn = document.querySelector('#schedCard input[aria-label="基础时间片"]')
       const migIn = document.querySelector('#schedCard input[aria-label="迁移代价"]')
       obs.optDisabled = [sliceIn.disabled, migIn.disabled, sliceIn.placeholder]
+      document.querySelector('button[data-p=pSys]').click()
+      calls.length = 0
+      document.querySelector('#btnLog').click()
+      await wait()
+      const searchEl = document.querySelector('#logSearch')
+      searchEl.value = 'daemon'
+      searchEl.dispatchEvent(new Event('input'))
+      obs.logFiltered = document.querySelector('#logBox').textContent.trim()
+      document.querySelector('#logFilterBar button[data-k="warn"]').click()
+      await wait()
+      obs.logWarnOnly = document.querySelector('#logBox').textContent.trim()
+      searchEl.value = ''
+      document.querySelector('#logModeDiag').click()
+      await wait()
+      obs.diagView = document.querySelector('#logBox').textContent.trim()
+      calls.length = 0
+      document.querySelector('#btnExportLog').click()
+      await wait()
+      obs.exportCmd = calls[0]
       return obs
     })
     assert.equal(result.idle,'正常运行')
@@ -114,7 +155,13 @@ const html = fs.readFileSync('module/webroot/index.html')
     assert.equal(result.retryCommand,'control.sh restore')
     assert.equal(result.cpuDrift,'上限偏离设定')
     assert.equal(result.gpuDrift,'上限偏离设定')
+    assert.equal(result.odDrift,'上限偏离设定')
+    assert.equal(result.verify,'10 项目标一致')
+    assert.equal(result.changed,'2 项偏离最高目标')
+    assert.equal(result.missing,'缺少 1 项读数')
+    assert.match(result.awaiting,/重载未确认/)
     assert.equal(result.nolimit,'狂暴无降档运行中')
+    assert.equal(result.nolimitTripped,'保护已触发')
     assert.equal(result.hasOverdrive,true)
     assert.equal(result.invalid,'温度读数不完整')
     assert.equal(result.invalidAction,'restore')
@@ -123,6 +170,10 @@ const html = fs.readFileSync('module/webroot/index.html')
     assert.match(result.profNote,/28 场景/)
     assert.deepEqual(result.glass,['off','on'])
     assert.deepEqual(result.optDisabled,[true,true,'内核无此节点'])
+    assert.match(result.logFiltered,/daemon reload unconfirmed/)
+    assert.doesNotMatch(result.logWarnOnly,/ui_action/)
+    assert.match(result.diagView,/module enabled/)
+    assert.equal(result.exportCmd,'control.sh export_log')
     assert.deepEqual(errors,[])
     console.log('WebUI regression checks passed')
   } finally { await browser.close() }

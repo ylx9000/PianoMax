@@ -19,16 +19,28 @@ disable_compute_zones() {
         for _f in "$PM_SAVED"/sys/class/thermal/thermal_zone*/mode; do
             [ -f "$_f" ] || continue
             _node=${_f#"$PM_SAVED"}
-            echo enabled > "$_node" && [ "$(pm_cat "$_node")" = enabled ] && rm -f "$_f" || return 1
+            if ! { echo enabled > "$_node" && [ "$(pm_cat "$_node")" = enabled ] && rm -f "$_f"; }; then
+                pm_loge "zones: failed to re-enable $_node"
+                return 1
+            fi
         done
         return 0
     fi
-    [ "$PM_COMPUTE_ZONES" != " " ] || return 1
+    if [ "$PM_COMPUTE_ZONES" = " " ]; then
+        pm_loge "zones: compute zone list is empty"
+        return 1
+    fi
     for z in $PM_COMPUTE_ZONES; do
         node="/sys/class/thermal/thermal_zone$z"
-        pm_get _type "$node/type" && pm_zone_spoofable "$z" "$_type" || return 1
+        if ! { pm_get _type "$node/type" && pm_zone_spoofable "$z" "$_type"; }; then
+            pm_loge "zones: refused unexpected zone $z"
+            return 1
+        fi
         pm_get _m "$node/mode" && [ "$_m" = enabled ] || continue
-        pm_wr "$node/mode" disabled && [ "$(pm_cat "$node/mode")" = disabled ] || return 1
+        if ! { pm_wr "$node/mode" disabled && [ "$(pm_cat "$node/mode")" = disabled ]; }; then
+            pm_loge "zones: failed to disable zone $z type=$_type"
+            return 1
+        fi
     done
     return 0
 }
@@ -253,21 +265,36 @@ apply_temp_spoof() {
     pm_build_zone_cache
     case "$TIER" in
         max|normal)
-            [ "$(pm_zones_kernel)" = no ] || return 1
+            if [ "$(pm_zones_kernel)" != no ]; then
+                pm_loge "spoof: rejected tier=$TIER under kernel thermal policy"
+                return 1
+            fi
             [ "$TIER" = normal ] && _keep=$PM_SPOOF_CORE || _keep=$PM_SPOOFABLE
-            [ "$_keep" != " " ] && pm_sample || return 1 ;;
+            if [ "$_keep" = " " ] || ! pm_sample; then
+                pm_loge "spoof: cannot enable tier=$TIER sensors invalid or zone set empty"
+                return 1
+            fi ;;
         *) _keep="" ;;
     esac
-    pm_clear_spoof || return 1
+    pm_clear_spoof || { pm_loge "spoof: failed to clear previous spoof state"; return 1; }
     for _sz in $_keep; do
         _zone=/sys/class/thermal/thermal_zone$_sz
-        pm_get _type "$_zone/type" && pm_zone_spoofable "$_sz" "$_type" || return 1
-        mkdir -p "$PM_SAVED/emulated" && echo "$_type" > "$PM_SAVED/emulated/$_sz" &&
-            echo 25000 > "$_zone/emul_temp" || return 1
+        if ! { pm_get _type "$_zone/type" && pm_zone_spoofable "$_sz" "$_type"; }; then
+            pm_loge "spoof: refused zone=$_sz"
+            return 1
+        fi
+        if ! { mkdir -p "$PM_SAVED/emulated" && echo "$_type" > "$PM_SAVED/emulated/$_sz" &&
+            echo 25000 > "$_zone/emul_temp"; }; then
+            pm_loge "spoof: write emul_temp failed zone=$_sz type=$_type"
+            return 1
+        fi
     done
     if [ "$TIER" != off ]; then
-        mkdir -p "$PM_SAVED" && touch "$PM_SAVED/override" &&
-            timeout 3 cmd thermalservice override-status 0 >/dev/null 2>&1 || return 1
+        if ! { mkdir -p "$PM_SAVED" && touch "$PM_SAVED/override" &&
+            timeout 3 cmd thermalservice override-status 0 >/dev/null 2>&1; }; then
+            pm_loge "spoof: thermalservice override-status failed tier=$TIER"
+            return 1
+        fi
     fi
     pm_logn "spoof: tier=$TIER"
 }
@@ -276,12 +303,19 @@ pm_clear_spoof() {
     _fail=0
     for _f in "$PM_SAVED"/emulated/*; do
         [ -f "$_f" ] || continue
-        _zone=/sys/class/thermal/thermal_zone${_f##*/}
-        pm_get _old "$_f" && pm_get _new "$_zone/type" && [ "$_old" = "$_new" ] &&
-            echo 0 > "$_zone/emul_temp" && rm -f "$_f" || _fail=1
+        _sz=${_f##*/}
+        _zone=/sys/class/thermal/thermal_zone$_sz
+        if ! { pm_get _old "$_f" && pm_get _new "$_zone/type" && [ "$_old" = "$_new" ] &&
+            echo 0 > "$_zone/emul_temp" && rm -f "$_f"; }; then
+            pm_loge "spoof_clear_fail: zone=$_sz old=${_old:-none} new=${_new:-none}"
+            _fail=1
+        fi
     done
     if [ -f "$PM_SAVED/override" ]; then
-        timeout 3 cmd thermalservice reset >/dev/null 2>&1 && rm -f "$PM_SAVED/override" || _fail=1
+        if ! { timeout 3 cmd thermalservice reset >/dev/null 2>&1 && rm -f "$PM_SAVED/override"; }; then
+            pm_loge "spoof_clear_fail: thermalservice reset failed"
+            _fail=1
+        fi
     fi
     rm -f "$PM_DIR/.override"
     return "$_fail"
@@ -424,19 +458,24 @@ tune_io() {
 }
 
 pm_restore_joyose() {
-    if [ -f "$PM_PERSIST/joyose_disabled" ] && command -v pm >/dev/null 2>&1; then
-        pm enable com.xiaomi.joyose >/dev/null 2>&1 && rm -f "$PM_PERSIST/joyose_disabled"
+    [ -f "$PM_PERSIST/joyose_disabled" ] || return 0
+    if command -v pm >/dev/null 2>&1 && pm enable --user 0 com.xiaomi.joyose >/dev/null 2>&1 &&
+       pm list packages -e --user 0 com.xiaomi.joyose 2>/dev/null | grep -qx 'package:com.xiaomi.joyose' &&
+       rm -f "$PM_PERSIST/joyose_disabled"; then
         pm_logn "joyose: re-enabled"
+        return 0
     fi
+    pm_loge "restore_failed: joyose state unconfirmed"
+    return 1
 }
 
 tune_joyose() {
     if [ "$(pm_cat "$PM_JOYOSE")" = "1" ]; then
         command -v pm >/dev/null 2>&1 || return 0
-        pm list packages com.xiaomi.joyose 2>/dev/null | grep -qx 'package:com.xiaomi.joyose' || return 0
-        mkdir -p "$PM_PERSIST" && touch "$PM_PERSIST/joyose_disabled"
+        pm list packages -e --user 0 com.xiaomi.joyose 2>/dev/null | grep -qx 'package:com.xiaomi.joyose' || return 0
+        mkdir -p "$PM_PERSIST" && touch "$PM_PERSIST/joyose_disabled" || return 1
         command -v am >/dev/null 2>&1 && am force-stop com.xiaomi.joyose >/dev/null 2>&1
-        pm disable-user --user 0 com.xiaomi.joyose >/dev/null 2>&1
+        pm disable-user --user 0 com.xiaomi.joyose >/dev/null 2>&1 || return 1
         pm_logn "joyose: disabled"
     else
         pm_restore_joyose
@@ -475,23 +514,43 @@ pm_reconcile() {
 
 pm_apply_all() {
     PM_FAILS=0
-    pm_state_rebuild || return 1
+    if ! pm_state_rebuild; then
+        pm_loge "apply_abort: state_rebuild failed"
+        return 1
+    fi
+    pm_thresholds
+    pm_logn "apply_start: preset=$(pm_preset_key) zones=$(pm_cat "$PM_ZONES") nolimit=$NOLIMIT"
     ensure_thermald
-    [ "$(getprop init.svc.mi_thermald)" = running ] || return 1
+    if [ "$(getprop init.svc.mi_thermald)" != running ]; then
+        pm_loge "apply_abort: mi_thermald not running svc=$(getprop init.svc.mi_thermald)"
+        return 1
+    fi
     pm_build_zone_cache
     pm_thresholds
-    if [ "$NOLIMIT" != "1" ]; then
-        pm_sample && [ "$PM_TMAX" -lt "$PM_TRIPC" ] && [ "$PM_TSKIN" -lt "$PM_TRIPS" ] || return 1
+    if ! { pm_sample && [ "$PM_TMAX" -lt "$PM_TRIPC" ] && [ "$PM_TSKIN" -lt "$PM_TRIPS" ]; }; then
+        pm_loge "apply_abort: precheck temp/sensors tc=$PM_TMAX/$PM_TRIPC ts=$PM_TSKIN/$PM_TRIPS cpu=$PM_CPU_OK gpu=$PM_GPU_OK"
+        return 1
     fi
     if ! pm_rom_supported; then
         pm_atomic "$PM_ZONES" kernel || return 1
     fi
-    pm_reconcile || return 1
-    pm_thresholds
-    if [ "$NOLIMIT" != "1" ]; then
-        pm_sample && [ "$PM_TMAX" -lt "$PM_TRIPC" ] && [ "$PM_TSKIN" -lt "$PM_TRIPS" ] || return 1
+    if ! pm_reconcile; then
+        pm_loge "apply_abort: reconcile failed zones=$(pm_cat "$PM_ZONES")"
+        return 1
     fi
-    pin_cpu || return 1
+    pm_thresholds
+    if ! { pm_sample && [ "$PM_TMAX" -lt "$PM_TRIPC" ] && [ "$PM_TSKIN" -lt "$PM_TRIPS" ]; }; then
+        pm_loge "apply_abort: postcheck temp/sensors tc=$PM_TMAX/$PM_TRIPC ts=$PM_TSKIN/$PM_TRIPS cpu=$PM_CPU_OK gpu=$PM_GPU_OK"
+        return 1
+    fi
+    if [ -e "$PM_OFF" ] || [ -e "$PM_DIR/.restore_pending" ]; then
+        pm_logw "apply_abort: off requested during policy change"
+        return 1
+    fi
+    if ! pin_cpu; then
+        pm_loge "apply_abort: pin_cpu failed"
+        return 1
+    fi
     pin_bus
     if [ "$(pm_zones_kernel)" = no ]; then touch "$PM_DIR/.module_tweaks" || return 1; fi
     pin_gpu
@@ -506,7 +565,7 @@ pm_apply_all() {
         tune_walt
         tune_cpuidle
         tune_io
-        tune_joyose
+        tune_joyose || PM_FAILS=$((PM_FAILS + 1))
         pm_setting secure user_refresh_rate 144 || { PM_FAILS=$((PM_FAILS+1)); pm_loge "setting_fail: secure user_refresh_rate"; }
         pm_setting secure miui_refresh_rate 144 || { PM_FAILS=$((PM_FAILS+1)); pm_loge "setting_fail: secure miui_refresh_rate"; }
         pm_setting secure speed_mode_enable 1 >/dev/null 2>&1 || pm_logd "setting_skip: secure speed_mode_enable"

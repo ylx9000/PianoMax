@@ -16,7 +16,7 @@ PM_COMP=ui
 
 pm_device_gate() {
     case "$1" in
-        snapshot | full | presets) return 0 ;;
+        snapshot | full | presets | log | diag | export_log) return 0 ;;
     esac
     [ "$(getprop ro.product.device)" = "piano" ] || { echo "err:unsupported_device"; exit 2; }
 }
@@ -73,7 +73,13 @@ cmd_snapshot() { . "$MODDIR/status.sh"; }
 
 cmd_clear_trip() {
     pm_enter start
-    pm_guard_stop || true
+    [ ! -e "$PM_DIR/.applying" ] && [ ! -f "$PM_DIR/.restore_pending" ] && [ ! -e "$PM_PERSIST/thermal/.await_reload" ] || { echo err:restore_failed; exit 2; }
+    [ ! -f "$PM_OFF" ] || { echo err:switched_off; exit 2; }
+    pm_build_zone_cache
+    pm_thresholds
+    pm_sample && [ "$PM_TMAX" -lt $((PM_TRIPC-10000)) ] && [ "$PM_TSKIN" -lt $((PM_TRIPS-5000)) ] &&
+        [ "$(getprop init.svc.mi_thermald)" = running ] || { echo err:cooling; exit 2; }
+    pm_guard_stop || { echo err:guard; exit 2; }
     rm -f "$PM_STAGE" "$PM_DIR/.level" "$PM_DIR/.tripped" "$PM_OFF"
     sh "$MODDIR/tune.sh" on
 }
@@ -81,17 +87,13 @@ cmd_clear_trip() {
 cmd_set() {
     k=$1; v=$2
     [ -n "$k" ] && [ -n "$v" ] || { echo "err:missing"; exit 2; }
-    if [ "$k" = "nolimit" ]; then
-        pm_enter start
-    else
-        pm_enter set
-    fi
+    pm_enter set
     [ -f "$PM_OFF" ] && { echo "err:switched_off"; exit 2; }
-    if [ "$k" != "nolimit" ]; then
+    if [ "$k" != "nolimit" ] || [ "$v" = "1" ] || [ "$v" = "on" ]; then
         pm_config_valid && pm_guard_healthy || { echo err:guard; exit 2; }
         pm_build_zone_cache
         pm_thresholds
-        if [ "$NOLIMIT" != "1" ]; then
+        if [ "$k" != "zones" ] || [ "$v" != "off" ]; then
             pm_sample && [ "$PM_TMAX" -lt "$PM_TRIPC" ] && [ "$PM_TSKIN" -lt "$PM_TRIPS" ] ||
                 { echo err:cooling; exit 2; }
         fi
@@ -105,9 +107,12 @@ cmd_set() {
                     pm_rom_supported || { echo err:unsupported_rom; exit 2; }
                     pm_atomic "$PM_ZONES" module || { echo err:config; exit 3; }
                     pm_atomic "$PM_NOLIMIT" 1 || { echo err:config; exit 3; }
-                    rm -f "$PM_STAGE" "$PM_DIR/.level" "$PM_DIR/.tripped"
-                    pm_apply_all || { echo err:apply_failed; exit 3; }
-                    pm_guard_start || { echo err:guard; exit 3; }
+                    _res=$(sh "$MODDIR/tune.sh" apply)
+                    case "$_res" in
+                        ok:on) ;;
+                        warn:*) echo "$_res"; exit 0 ;;
+                        *) echo "$_res"; exit 3 ;;
+                    esac
                     echo "ok:1"; exit 0 ;;
                 0|off)
                     pm_atomic "$PM_NOLIMIT" 0 || { echo err:config; exit 3; }
@@ -124,8 +129,8 @@ cmd_set() {
         joyose)
             . "$MODDIR/lib/apply.sh"
             case "$v" in
-                1|on) pm_atomic "$PM_JOYOSE" 1 || { echo err:config; exit 3; }; tune_joyose; echo "ok:1"; exit 0 ;;
-                0|off) pm_atomic "$PM_JOYOSE" 0 || { echo err:config; exit 3; }; tune_joyose; echo "ok:0"; exit 0 ;;
+                1|on) pm_atomic "$PM_JOYOSE" 1 || { echo err:config; exit 3; }; tune_joyose || { echo err:write; exit 3; }; echo "ok:1"; exit 0 ;;
+                0|off) pm_atomic "$PM_JOYOSE" 0 || { echo err:config; exit 3; }; tune_joyose || { echo err:restore_failed; exit 3; }; echo "ok:0"; exit 0 ;;
                 *) echo err:bad_value; exit 2 ;;
             esac ;;
         upmigrate)
@@ -163,8 +168,14 @@ cmd_set() {
                 pair="$(pm_min0) $v"
                 [ -n "$(pm_min0)" ] || pair="556800 $v"
             fi
-            pm_atomic "$PM_MIN_TARGET" "$pair" || { echo err:config; exit 3; }
+            pm_get _old "$node" && pm_get _bound "${node%/*}/scaling_max_freq" &&
+                pm_range "$v" 1 "$_bound" || { echo err:bad_value_range; exit 2; }
             pm_wr "$node" "$v" || { echo err:write; exit 3; }
+            if ! pm_atomic "$PM_MIN_TARGET" "$pair"; then
+                pm_wr "$node" "$_old" || touch "$PM_DIR/.restore_pending"
+                echo err:config; exit 3
+            fi
+            pm_get got "$node" && [ "$got" = "$v" ] || { echo "warn:clamped:$got"; exit 0; }
             echo "ok:$v"; exit 0 ;;
         cpu_max0|cpu_max6)
             pm_num "$v" || { echo "err:not_a_number"; exit 2; }
@@ -183,6 +194,13 @@ cmd_set() {
                 node=$CFG/policy6/scaling_max_freq
                 pair="$(pm_base0) $v"
             fi
+            case "$k" in
+                cpu_max0) _floor=$(pm_min0) ;;
+                cpu_max6) _floor=$(pm_min6) ;;
+            esac
+            if pm_num "$_floor" && [ "$_floor" -gt "$v" ]; then echo err:bad_value_range; exit 2; fi
+            pm_get _now_min "${node%/*}/scaling_min_freq" && pm_num "$_now_min" &&
+                [ "$_now_min" -le "$v" ] || { echo err:bad_value_range; exit 2; }
             pm_write_cap "$node" "$v" && pm_get got "$node" || { echo err:write; exit 3; }
             pm_atomic "$PM_TARGET" "$pair" || { echo err:config; exit 3; }
             [ "$got" = "$v" ] || { echo "warn:clamped:$got"; exit 0; }
@@ -248,7 +266,12 @@ cmd_set() {
                     pm_rom_supported && [ "$(pm_preset_key)" != powersave ] ||
                         { echo err:unsupported_rom; exit 2; }
                     new=module ;;
-                off) new=kernel ;;
+                off)
+                    if [ -f "$PM_DIR/.module_tweaks" ]; then
+                        echo err:full_restore_required
+                        exit 2
+                    fi
+                    new=kernel ;;
                 *) echo err:bad_value; exit 2 ;;
             esac
             pm_atomic "$PM_ZONES" "$new" && pm_reconcile || {
@@ -315,6 +338,11 @@ cmd_set() {
     [ "$v" -ge "$lo" ] && [ "$v" -le "$hi" ] || { echo "err:out_of_range"; exit 2; }
 
     if pm_wr "$node" "$v"; then
+        if [ "$k" = ddr ] || [ "$k" = llcc ]; then
+            read -r _d _l < "$PM_BUS" || { echo err:config; exit 3; }
+            if [ "$k" = ddr ]; then _d=$v; else _l=$v; fi
+            pm_atomic "$PM_BUS" "$_d $_l" || { echo err:config; exit 3; }
+        fi
         back=$(cat "$node" 2>/dev/null)
         # Strip trailing ".00" from uclamp readbacks before comparing.
         set -- $back; back=${1%%.*}
@@ -333,19 +361,63 @@ cmd_presets() {
 }
 
 audit() { pm_logn "ui_action: $1 (from $2)"; }
+audit_result() {
+    _ar_op=$1; _ar_rc=$2; _ar_out=$(printf %s "$3" | head -n 1 | tr '\r\n' ' ')
+    if [ "$_ar_rc" -ne 0 ]; then
+        pm_logw "ui_result: op=$_ar_op rc=$_ar_rc out=$_ar_out"
+    else
+        pm_logd "ui_result: op=$_ar_op rc=$_ar_rc out=$_ar_out"
+    fi
+}
 caller_surface="webui"
 case "$1" in
     presets)  cmd_presets ;;
     snapshot) cmd_snapshot "${2:-full}" ;;
     full)     cmd_snapshot "full" ;;
-    set)        audit "set $2=$3" "$caller_surface"; cmd_set "$2" "$3" ;;
-    clear_trip) audit "clear_trip" "$caller_surface"; cmd_clear_trip ;;
+    log)
+        [ -f "$PM_LOG" ] || exit 0
+        _ln="${2:-500}"
+        if [ "$_ln" = "all" ]; then
+            [ -f "$PM_LOG" ] && cat "$PM_LOG" 2>/dev/null
+        else
+            pm_num "$_ln" || _ln=500
+            [ "$_ln" -ge 50 ] || _ln=50
+            [ "$_ln" -le 2000 ] || _ln=2000
+            [ -f "$PM_LOG" ] && tail -n "$_ln" "$PM_LOG" 2>/dev/null
+        fi ;;
+    diag)
+        sh "$MODDIR/piano_diag.sh" ;;
+    export_log)
+        . "$MODDIR/lib/export.sh"
+        pm_export_log_txt ;;
+    clear_log)
+        : > "$PM_LOG" 2>/dev/null || { echo err:write_failed; exit 3; }
+        pm_logn "log_cleared: cleared from $caller_surface"
+        echo ok:cleared ;;
+    set)
+        audit "set $2=$3" "$caller_surface"
+        _res=$(cmd_set "$2" "$3")
+        _rc=$?
+        audit_result "set:$2=$3" "$_rc" "$_res"
+        [ -n "$_res" ] && printf '%s\n' "$_res"
+        exit "$_rc" ;;
+    clear_trip)
+        audit "clear_trip" "$caller_surface"
+        _res=$(cmd_clear_trip)
+        _rc=$?
+        audit_result "clear_trip" "$_rc" "$_res"
+        [ -n "$_res" ] && printf '%s\n' "$_res"
+        exit "$_rc" ;;
     toggle|on|off|apply|restore)
         op=$1
         if [ "$op" = toggle ]; then
-            if [ -f "$PM_OFF" ]; then op=on; else op=off; fi
+            if [ -f "$PM_OFF" ] && [ ! -e "$PM_DIR/.restore_pending" ]; then op=on; else op=off; fi
         fi
         audit "$op" "$caller_surface"
-        sh "$MODDIR/tune.sh" "$op" ;;
+        _res=$(sh "$MODDIR/tune.sh" "$op")
+        _rc=$?
+        audit_result "$op" "$_rc" "$_res"
+        [ -n "$_res" ] && printf '%s\n' "$_res"
+        exit "$_rc" ;;
     *) echo err:bad_command; exit 1 ;;
 esac

@@ -37,7 +37,9 @@ if [ "$_g" != down ]; then
 fi
 pm_get _failures "$PM_DIR/.failures"; kv failures "$_failures"
 pm_get _table "$PM_DIR/.thermal_mode"; kv table "$_table"
-if [ -f "$PM_DIR/.restore_pending" ]; then kv restore_pending 1; else kv restore_pending 0; fi
+if [ -f "$PM_DIR/.restore_pending" ] || [ -e "$PM_PERSIST/thermal/.await_reload" ] ||
+   { [ -e "$PM_DIR/.applying" ] && ! pm_writer_active; } ||
+   { [ -f "$PM_OFF" ] && { [ -s "$PM_DIR/.thermal_mode" ] || [ -d "$PM_PERSIST/thermal" ]; }; }; then kv restore_pending 1; else kv restore_pending 0; fi
 if pm_nolimit_on; then kv nolimit 1; else kv nolimit 0; fi
 [ "$(pm_cat "$PM_CPUIDLE")" = "1" ] && kv cpuidle 1 || kv cpuidle 0
 [ "$(pm_cat "$PM_JOYOSE")" = "1" ] && kv joyose 1 || kv joyose 0
@@ -53,14 +55,21 @@ fi
 kv upmigrate "$_upm"
 _scn=0
 if [ -n "$_table" ]; then
-    for _sf in /data/vendor/thermal/config/thermal-*.conf; do
-        [ -f "$_sf" ] && _scn=$((_scn + 1))
+    . "$PM_DIR/lib/thermal.sh"
+    for _sf in $T_SCENES; do
+        [ -f "$T_DIR/$_sf" ] && _scn=$((_scn+1))
     done
 fi
 kv scenes_count "$_scn"
+if [ -e "$PM_PERSIST/thermal/.await_reload" ]; then kv recovery reload
+elif [ -e "$PM_DIR/.restore_pending" ]; then kv recovery pending
+elif [ -e "$PM_DIR/.applying" ]; then kv recovery applying
+else kv recovery idle; fi
+pm_get _retry "$PM_DIR/.restore_retry"
+kv retry_count "${_retry%% *}"
 kv guard "$_g"
 _pn=""; IFS= read -r _pn 2>/dev/null < "$PM_PROFILE"
-case $_pn in "") _pn=狂暴 ;; esac
+case $_pn in "") _pn=均衡 ;; esac
 kv profile "$_pn"
 _z=""; IFS= read -r _z 2>/dev/null < "$PM_ZONES"
 kv zones "$_z"
@@ -85,6 +94,10 @@ if [ -n "$_gl" ]; then
     [ -n "$_v" ] || _v=0
     kv gpu_cap "$_v"
 fi
+pm_get _v "$CFG/policy6/scaling_governor"; kv gov6 "$_v"
+pm_get _v "$BUS/DDR/soc:qcom,memlat:ddr:prime/min_freq"; kv ddr_floor "$_v"
+pm_get _v "$BUS/LLCC/soc:qcom,memlat:llcc:prime/min_freq"; kv llcc_floor "$_v"
+pm_get _v "$PM_BUS"; kv bus_target "$_v"
 pm_get _v "$BUS/DDR/cur_freq";              kv ddr  "$_v"
 pm_get _v "$BUS/LLCC/cur_freq";             kv llcc "$_v"
 
@@ -133,7 +146,7 @@ for z in /sys/class/thermal/thermal_zone*; do
 
     esac
     # Report only the same primary CPU/GPU sensors used for protection.
-    if [ "$v" -ne 25000 ]; then
+    if [ ! -e "$PM_SAVED/emulated/$zn" ]; then
         case "$PM_PRIMARY_CPU" in *" $zn "*) [ "$v" -gt "$V_CPU" ] && V_CPU=$v ;; esac
         case "$PM_PRIMARY_GPU" in *" $zn "*) [ "$v" -gt "$V_GPU" ] && V_GPU=$v ;; esac
     fi
@@ -215,6 +228,7 @@ kv p_stage        "${_st:--}"
 _t=""
 IFS= read -r _t 2>/dev/null < "$PM_DIR/.gpu";      kv p_gpu "${_t:--}"
 pm_get _gm "$GPU/min_pwrlevel"
+kv gpu_floor_live "$_gm"
 if [ -n "$_gm" ]; then kv p_gpu_minp "$_gm"; else kv p_gpu_minp "$(pm_gpu_minp)"; fi
 _t=""; IFS= read -r _t 2>/dev/null < "$PM_DIR/.gov";  kv d_gov "${_t:--}"
 _t=""; IFS= read -r _t 2>/dev/null < "$PM_DIR/.trip"; kv d_trip "${_t:--}"

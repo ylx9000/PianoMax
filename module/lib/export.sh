@@ -130,11 +130,86 @@ pm_export_run() {
 
 }
 
+pm_export_log_txt() {
+    _ts=$(date +%Y%m%d-%H%M%S)
+    umask 077
+    _dir="$PM_DIR/exports"
+    [ ! -L "$_dir" ] && mkdir -p "$_dir" && chmod 700 "$_dir" || { echo err:export_failed; return 1; }
+    # Bound storage without deleting any files, even user-renamed copies.
+    set -- "$_dir"/PianoMax-log-*.txt
+    [ "$#" -lt 20 ] || { echo err:export_full; return 1; }
+    _out=$(mktemp "$_dir/PianoMax-log-$_ts-XXXXXX") || { echo err:export_failed; return 1; }
+    _ver=$(grep -m1 '^version=' "$PM_DIR/module.prop" 2>/dev/null | cut -d= -f2)
+    _vcode=$(grep -m1 '^versionCode=' "$PM_DIR/module.prop" 2>/dev/null | cut -d= -f2)
+    _env=$(pm_detect_root 2>/dev/null || echo "unknown|unknown")
+    _tp=$(pidof mi_thermald 2>/dev/null | awk '{print $1}')
+    _dstat=$(stat -c '%y %s bytes' /data/vendor/thermal/decrypt.txt 2>/dev/null || echo missing)
+    {
+        echo "==== 1. Export & Device Info ===="
+        echo "exported_at=$(date '+%Y-%m-%d %H:%M:%S %z')"
+        echo "version=${_ver:-unknown}"
+        echo "versionCode=${_vcode:-unknown}"
+        echo "device=$(getprop ro.product.device 2>/dev/null)"
+        echo "model=$(getprop ro.product.model 2>/dev/null)"
+        echo "rom=$(getprop ro.build.version.incremental 2>/dev/null)"
+        echo "android=$(getprop ro.build.version.release 2>/dev/null)"
+        echo "kernel=$(uname -r 2>/dev/null)"
+        echo "root_manager=$_env"
+        echo "uptime=$(cat /proc/uptime 2>/dev/null)"
+        echo ""
+        echo "==== 2. Module State & Thermal Files ===="
+        for _sf in .profile .target .min_target .trip .gpu .gpu_minp .bus .zones .nolimit .cpuidle .joyose .spoof .gov .thermal_mode .state .stage .level .tripped .restore_pending .failures; do
+            if [ -e "$PM_DIR/$_sf" ]; then
+                echo "$_sf=$(cat "$PM_DIR/$_sf" 2>/dev/null | tr '\n' ' ' | sed 's/ $//')"
+            else
+                echo "$_sf=<absent>"
+            fi
+        done
+        echo "pm_off=$([ -f "$PM_OFF" ] && echo 1 || echo 0)"
+        echo "mi_thermald_svc=$(getprop init.svc.mi_thermald 2>/dev/null)"
+        echo "mi_thermald_pid=${_tp:-none}"
+        echo "decrypt_txt=$_dstat"
+        if [ -d "$PM_PERSIST/thermal" ]; then
+            echo "thermal_backup_dir=$PM_PERSIST/thermal"
+            ls -la "$PM_PERSIST/thermal" 2>/dev/null | sed 's/^/  /'
+        else
+            echo "thermal_backup_dir=<absent>"
+        fi
+        echo ""
+        echo "==== 3. Live Status Snapshot ===="
+        sh "$PM_DIR/status.sh" full 2>&1 || echo "status.sh exited non-zero"
+        echo ""
+        echo "==== 4. 8-Section Diagnostic Sweep ===="
+        sh "$PM_DIR/piano_diag.sh" 2>&1 || true
+        echo ""
+        echo "==== 5. Full Module Log ===="
+        if [ -f "$PM_LOG" ]; then
+            awk '{n[$3]++} END {printf "log_lines=%d E=%d W=%d N=%d I=%d D=%d\n",NR,n["E"],n["W"],n["N"],n["I"],n["D"]}' "$PM_LOG"
+            echo "---- log start ----"
+            cat "$PM_LOG" 2>/dev/null
+            echo "---- log end ----"
+        else
+            echo "log_lines=0 (pianomax.log absent)"
+        fi
+        echo "---- export complete ----"
+    } > "$_out" 2>/dev/null || { rm -f "$_out"; echo err:export_failed; return 1; }
+    if [ "$(tail -n 1 "$_out")" != "---- export complete ----" ] ||
+        [ -e "$_out.txt" ] || ! mv "$_out" "$_out.txt"; then
+        rm -f "$_out"
+        echo err:export_failed
+        return 1
+    fi
+    _out="$_out.txt"
+    PM_COMP=diag pm_logn "export_log: path=$_out"
+    echo "ok:$_out"
+}
+
 case "${0##*/}" in
     export.sh)
         case "$1" in
             run) pm_export_run ;;
-            *)   echo "usage: export.sh run" ;;
+            log) pm_export_log_txt ;;
+            *)   echo "usage: export.sh {run|log}" ;;
         esac
         ;;
 esac

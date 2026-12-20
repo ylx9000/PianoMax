@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# PianoMax - cold boot GPU ladder unlock & stale snapshot cleanup
+# PianoMax - boot health probe and transient lock cleanup
 # Copyright (C) 2026 ylx9000
 # Licensed under the PolyForm Noncommercial License 1.0.0.
 
@@ -19,20 +19,9 @@ if [ ! -f "$PM_OFF" ]; then
     touch "$PM_DIR/.boot_probe"
 fi
 
-rm -f "$PM_DIR/.writer" "$PM_STATE" "$PM_STATE.tmp" "$PM_DIR/.override" "$PM_DIR/.override.tmp"
+rmdir "$PM_DIR/.reclaim" 2>/dev/null || true
+rm -f "$PM_DIR/.restore_retry" "$PM_DIR/.writer" "$PM_STATE" "$PM_STATE.tmp" "$PM_DIR/.override" "$PM_DIR/.override.tmp"
 rm -f "$PM_DIR/.refresh_cache" "$PM_DIR/.heartbeat" "$PM_DIR/.ladder-policy0" "$PM_DIR/.ladder-policy6"
 
-[ -f "$PM_OFF" ] && exit 0
-[ -d "$GPU" ] || exit 0
-
-tp=$(pm_cat "$GPU/thermal_pwrlevel")
-if [ "$tp" != "0" ]; then
-    echo 0 > "$GPU/thermal_pwrlevel" 2>/dev/null
-    tp=$(pm_cat "$GPU/thermal_pwrlevel")
-fi
-if [ "$tp" = "0" ]; then
-    echo 0 > "$GPU/max_pwrlevel" 2>/dev/null
-    pm_logn "gpu_ladder: cold boot opened (tp=0)"
-else
-    pm_logd "gpu_prewarm: tp=$tp"
-fi
+# No early GPU changes before policy and recovery checks.
+exit 0

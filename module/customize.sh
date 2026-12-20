@@ -12,12 +12,31 @@ fi
 chmod 755 "$MODPATH"/*.sh 2>/dev/null
 chmod 755 "$MODPATH"/lib/*.sh 2>/dev/null
 chmod 755 "$MODPATH/webroot" "$MODPATH/webroot/control.sh" 2>/dev/null
-# Clear stale trip/restore latches from previous builds on upgrade.
-rm -f /data/adb/modules/pianomax/.restore_pending /data/adb/modules/pianomax/.tripped /data/adb/modules/pianomax/.stage /data/adb/modules/pianomax/.level "$MODPATH/.restore_pending" "$MODPATH/.tripped" 2>/dev/null || true
+# Preserve pending recovery evidence on upgrade.
+_old=/data/adb/modules/pianomax
+if [ -f "$_old/module.prop" ] && [ "$_old" != "$MODPATH" ]; then
+    [ -f /data/adb/modules/.pianomax_off ] || abort "! Restore and switch off the existing module before upgrading"
+    if [ -f "$_old/.profile" ]; then
+        IFS= read -r _profile < "$_old/.profile"
+        case "$_profile" in
+            省电|均衡|性能|极限|狂暴) printf '%s\n' "$_profile" > "$MODPATH/.profile" || abort "! Cannot preserve profile" ;;
+        esac
+    fi
+fi
+for _state in /data/adb/.pianomax/secure.* /data/adb/.pianomax/system.* /data/adb/.pianomax/global.*; do
+    [ ! -s "$_state" ] || abort "! Old settings still require restoration"
+done
+for _latch in .restore_pending .tripped .stage .level .applying .config_pending .module_tweaks .thermal_mode; do
+    if [ -f "/data/adb/modules/pianomax/$_latch" ]; then
+        abort "! Resolve outstanding recovery on the existing installation before upgrading"
+    fi
+done
+[ ! -e /data/adb/.pianomax/joyose_disabled ] && [ ! -e /data/adb/.pianomax/thermal ] || abort "! Existing thermal backup requires recovery first"
 
 ui_print "- PianoMax for Xiaomi Pad 8 Pro (piano / SM8750P)"
+ui_print "- Overdrive changes vendor thermal policies. Stop on abnormal heat or power draw."
 ui_print "- CPU 3532800 / 4320000, GPU up to 1100 MHz, DDR 4761000, LLCC 1211000"
-ui_print "- overdrive by default: 5 presets (powersave/balanced/performance/extreme/overdrive)"
+ui_print "- balanced by default: 5 presets (powersave/balanced/performance/extreme/overdrive)"
 ui_print "- open the WebUI from the KernelSU module card to configure"
 
 if [ -f "$MODPATH/lib/common.sh" ]; then

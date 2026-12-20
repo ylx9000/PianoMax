@@ -57,10 +57,12 @@ else
 fi
 
 hdr "3. thermal table ownership"
-[ ! -f "$PM_DIR/.restore_pending" ] || say_fail "restore pending, retry restore"
+. "$PM_DIR/lib/thermal.sh"
+[ ! -f "$PM_DIR/.restore_pending" ] || say_fail "restore pending, retain original backup"
 if [ -f "$PM_DIR/.thermal_mode" ]; then
     MODE=$(cat "$PM_DIR/.thermal_mode")
     say_ok "thermal stamp present: $MODE"
+    pm_backup_complete && say_ok "complete scene manifest" || say_fail "missing or incomplete scene manifest"
     if [ -f /data/vendor/thermal/decrypt.txt ]; then
         SZ=$(stat -c %s /data/vendor/thermal/decrypt.txt 2>/dev/null)
         say_ok "decrypt.txt live, $SZ bytes"
@@ -80,16 +82,14 @@ if [ -f "$PM_DIR/.thermal_mode" ]; then
             say_warn "no .thermal_ts reference -- check current policy"
         fi
     else
-        say_fail "stamp present but decrypt.txt missing -- daemon never reloaded; check live state"
+        say_warn "stamp present but decrypt.txt missing -- active policy unconfirmed"
     fi
     if [ -f "$PM_DIR/thermal/$MODE/thermal-normal.conf" ]; then
-        . "$PM_DIR/lib/thermal.sh"
         ENC=$(md5sum "$PM_DIR/thermal/$MODE/thermal-normal.conf" | cut -d' ' -f1)
         _okn=0; _totn=0; _badn=0
         for _s in $T_SCENES; do
             _totn=$((_totn + 1))
-            LIVE=$(md5sum "/data/vendor/thermal/config/$_s" 2>/dev/null | cut -d' ' -f1)
-            if [ "$LIVE" = "$ENC" ]; then
+            if cmp -s "$PM_DIR/thermal/$MODE/thermal-normal.conf" "$T_DIR/$_s"; then
                 _okn=$((_okn + 1))
             else
                 _badn=$((_badn + 1))
@@ -105,7 +105,7 @@ if [ -f "$PM_DIR/.thermal_mode" ]; then
             case "$_imm" in *i*) say_ok "thermal-normal.conf immutable lock active" ;; *) say_warn "thermal-normal.conf immutable flag absent ($_imm)" ;; esac
         fi
     fi
-    pm_nolimit_on && say_ok "nolimit mode active (no backoff/trip)" || say_ok "nolimit mode off"
+    pm_nolimit_on && say_ok "nolimit mode active (no staged backoff, emergency restore enabled)" || say_ok "nolimit mode off"
     _sc=$(pm_cat "$TM/sconfig")
     [ -n "$_sc" ] && echo "  sconfig=$_sc"
     echo "  gpu thermal_pwrlevel=$(pm_cat "$GPU/thermal_pwrlevel") max_pwrlevel=$(pm_cat "$GPU/max_pwrlevel") min_pwrlevel=$(pm_cat "$GPU/min_pwrlevel")"
@@ -125,7 +125,14 @@ else
     fi
 fi
 THERM=$(getprop init.svc.mi_thermald)
-[ "$THERM" = "running" ] && say_ok "mi_thermald running" || say_fail "mi_thermald state: $THERM"
+THERM_PID=$(pidof mi_thermald 2>/dev/null | awk '{print $1}')
+[ "$THERM" = "running" ] && say_ok "mi_thermald running (pid=${THERM_PID:-unknown})" || say_fail "mi_thermald state: $THERM (pid=${THERM_PID:-none})"
+if [ -f /data/vendor/thermal/decrypt.txt ]; then
+    _dsz=$(stat -c %s /data/vendor/thermal/decrypt.txt 2>/dev/null || echo unknown)
+    echo "  decrypt.txt: present (${_dsz} bytes)"
+else
+    echo "  decrypt.txt: missing"
+fi
 
 hdr "4. ceiling effectiveness"
 CFG=/sys/devices/system/cpu/cpufreq
@@ -199,6 +206,7 @@ case "$(cat "$PM_DIR/.spoof" 2>/dev/null)" in
 esac
 [ "$POLL" -eq 0 ] && say_ok "protection family clean (0 of $PROTECTED_TOT zones emulated)" \
     || say_fail "$POLL protection zone(s) emulated -- spoof escaped its set"
+[ -d "$PM_PERSIST/thermal" ] && echo "  note: $PM_PERSIST/thermal backup exists (revert data available)"
 [ -d "$PM_DIR/.thermal_orig" ] && echo "  note: .thermal_orig snapshot exists (revert data available)"
 
 hdr "6. tripwire coverage"

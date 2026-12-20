@@ -9,17 +9,31 @@ pm_atomic() {
     printf '%s\n' "$2" > "$1.tmp.$$" && mv -f "$1.tmp.$$" "$1"
 }
 
+pm_owner_live() {
+    pm_num "$1" && [ -d "/proc/$1" ] || return 1
+    # Unknown status is not proof that a living writer is gone.
+    if IFS= read -r _ps 2>/dev/null < "/proc/$1/stat"; then
+        case "${_ps##*) }" in Z\ *|X\ *) return 1 ;; esac
+    fi
+    return 0
+}
 pm_writer_active() {
     _active_pid=$(readlink "$PM_DIR/.writer" 2>/dev/null) || return 1
-    pm_num "$_active_pid" && [ -d "/proc/$_active_pid" ]
+    pm_owner_live "$_active_pid"
 }
 pm_lock() {
     # Nested commands run synchronously under the original writer.
     _owner=$(readlink "$PM_DIR/.writer" 2>/dev/null)
     if [ -n "$_owner" ]; then
-        if [ "$_owner" = "$PM_WRITER" ] && [ -d "/proc/$_owner" ]; then return 0; fi
-        [ ! -d "/proc/$_owner" ] || return 1
-        rm -f "$PM_DIR/.writer"
+        if pm_owner_live "$_owner"; then
+            [ "$_owner" = "$PM_WRITER" ]
+            return $?
+        fi
+        mkdir "$PM_DIR/.reclaim" 2>/dev/null || return 1
+        if [ "$(readlink "$PM_DIR/.writer")" = "$_owner" ] && ! pm_owner_live "$_owner"; then
+            rm -f "$PM_DIR/.writer"
+        fi
+        rmdir "$PM_DIR/.reclaim" || return 1
     fi
     ln -s "$$" "$PM_DIR/.writer" 2>/dev/null || return 1
     PM_WRITER=$$
@@ -32,12 +46,27 @@ pm_unlock() {
 }
 pm_enter() {
     [ "$(getprop ro.product.device)" = piano ] || { echo err:unsupported_device; exit 2; }
-    pm_lock || { echo err:busy; exit 2; }
+    if ! pm_lock; then
+        if [ "$1" = restore ]; then
+            _lk_tries=0
+            while [ "$_lk_tries" -lt 20 ]; do
+                sleep 0.5 2>/dev/null || sleep 1
+                pm_lock && break
+                _lk_tries=$((_lk_tries + 1))
+            done
+        fi
+        if [ "$PM_WRITER" != "$$" ]; then
+            command -v pm_logw >/dev/null 2>&1 && pm_logw "lock_busy: caller=$1 owner=$(readlink "$PM_DIR/.writer" 2>/dev/null)"
+            echo err:busy
+            exit 2
+        fi
+    fi
     trap 'pm_unlock' EXIT
     if [ "$1" != restore ]; then
         [ ! -f "$PM_DIR/disable" ] && [ ! -f "$PM_DIR/remove" ] || { echo err:disabled; exit 2; }
         [ "$1" = start ] && return 0
-        [ ! -f "$PM_DIR/.restore_pending" ] || { echo err:restore_failed; exit 2; }
+        [ ! -f "$PM_DIR/.restore_pending" ] && [ ! -e "$PM_PERSIST/thermal/.await_reload" ] && [ ! -f "$PM_DIR/.applying" ] || { echo err:restore_failed; exit 2; }
+        if [ "$1" = profile ] && [ -f "$PM_OFF" ]; then return 0; fi
         [ ! -f "$PM_STAGE" ] && [ ! -f "$PM_DIR/.tripped" ] || { echo err:cooling; exit 2; }
     fi
 }
@@ -60,7 +89,20 @@ pm_config_valid() {
         pm_valid_trips "$_a" "$_b" || return 1
     read -r _a _b _extra < "$PM_BUS" && [ -z "$_extra" ] &&
         pm_range "$_a" 547000 4761000 && pm_range "$_b" 350000 1211000 || return 1
-    pm_get _lvl "$PM_GPU" && pm_range "$_lvl" 0 12
+    pm_get _lvl "$PM_GPU" && pm_range "$_lvl" 0 12 || return 1
+    for _switch in "$PM_NOLIMIT" "$PM_CPUIDLE" "$PM_JOYOSE"; do
+        [ -e "$_switch" ] || continue
+        pm_get _flag "$_switch" && pm_range "$_flag" 0 1 || return 1
+    done
+    if [ -e "$PM_GPU_MINP" ]; then
+        pm_get _floor_gpu "$PM_GPU_MINP" && pm_range "$_floor_gpu" 0 13 || return 1
+    fi
+    if [ -e "$PM_MIN_TARGET" ]; then
+        read -r _m0v _m6v _unexpected < "$PM_MIN_TARGET" && [ -z "$_unexpected" ] &&
+        read -r _ceil0 _ceil6 < "$PM_TARGET" && pm_range "$_m0v" 556800 "$_ceil0" &&
+            pm_range "$_m6v" 1017600 "$_ceil6" || return 1
+    fi
+    return 0
 }
 pm_save_profile() {
     [ "$#" -eq 9 ] || return 1
@@ -68,7 +110,24 @@ pm_save_profile() {
         pm_atomic "$PM_TARGET" "$2 $3" && pm_atomic "$PM_TRIP" "$7 $8" &&
         pm_atomic "$PM_GPU" "$4" && pm_atomic "$PM_BUS" "$5 $6" &&
         pm_atomic "$PM_ZONES" "$9" && pm_atomic "$PM_PROFILE" "$1" &&
-        pm_config_valid && rm -f "$PM_DIR/.config_pending"
+        pm_profile_extras "$1" "$2" "$3" && pm_config_valid && rm -f "$PM_DIR/.config_pending"
+}
+pm_profile_extras() {
+    case "$1" in
+        狂暴)
+            pm_atomic "$PM_NOLIMIT" 1 && pm_atomic "$PM_CPUIDLE" 1 &&
+                pm_atomic "$PM_JOYOSE" 1 && pm_atomic "$PM_MIN_TARGET" "$2 $3" &&
+                pm_atomic "$PM_GPU_MINP" 0 || return 1 ;;
+        极限|性能|省电|均衡)
+            rm -f "$PM_NOLIMIT" "$PM_CPUIDLE" "$PM_JOYOSE" || return 1
+            case "$1" in
+                极限) pm_atomic "$PM_MIN_TARGET" "2400000 2841600" && pm_atomic "$PM_GPU_MINP" 3 || return 1 ;;
+                性能) pm_atomic "$PM_MIN_TARGET" "1555200 1958400" && pm_atomic "$PM_GPU_MINP" 6 || return 1 ;;
+                *) rm -f "$PM_MIN_TARGET" "$PM_GPU_MINP" || return 1 ;;
+            esac ;;
+        *) return 1 ;;
+    esac
+    rm -f "$PM_DIR/.gov" "$PM_UPMIG"
 }
 pm_preset_key() {
     case "$(pm_profile_name)" in
@@ -94,7 +153,7 @@ pm_zone_is_gpu() {
 pm_zone_is_skin() {
     case "$1" in
         ""|*batt*|cpu_therm|flash_therm|*bcl*|pm8550*|pmih010x*|pm8010*|pmd802x*|pmr735d*) return 1 ;;
-        quiet_therm|wifi_therm|display_therm|backlight_therm|charger1_therm|conn_therm|conn_therm2|xo-therm|shell_front|shell_back|shell_frame|skin*|board*) return 0 ;;
+        quiet_therm|wifi_therm|display_therm|backlight_therm|charger_therm|charger1_therm|conn_therm|conn_therm2|xo-therm|shell_front|shell_back|shell_frame|skin*|board*) return 0 ;;
     esac
     return 1
 }
@@ -176,7 +235,7 @@ pm_sample() {
     for _z in $PM_SILICON_ZONES; do
         pm_get _temp "/sys/class/thermal/thermal_zone$_z/temp" && pm_range "$_temp" 1000 200000 || continue
         [ "$_temp" -gt "$PM_TMAX" ] && PM_TMAX=$_temp
-        [ "$_temp" -ne 25000 ] || continue
+        [ ! -e "$PM_SAVED/emulated/$_z" ] || continue
         PM_REAL=$((PM_REAL+1))
         case "$PM_PRIMARY_CPU" in *" $_z "*) PM_CPU_OK=1 ;; esac
         case "$PM_PRIMARY_GPU" in *" $_z "*) PM_GPU_OK=1 ;; esac
@@ -205,10 +264,13 @@ pm_now() {
     PM_NOW=${_time%%.*}
     pm_num "$PM_NOW"
 }
-# Decision step: NOLIMIT=1 holds full clocks without backing off or tripping.
+# No gradual backoff in this mode. Critical or invalid readings still force restoration.
 pm_decide() {
     DECISION=hold
     if [ "${NOLIMIT:-0}" = "1" ]; then
+        if [ "$STAGE" -lt 3 ] && { [ "$VALID" != 1 ] || [ "$TC" -ge "$TRIPC" ] || [ "$TS" -ge "$TRIPS" ]; }; then
+            DECISION=restore
+        fi
         COOL_SINCE=""
         return 0
     fi
@@ -255,16 +317,9 @@ pm_restore_cap() {
     _cap_saved="$PM_SAVED/${1#/}"
     [ -s "$_cap_saved" ] || return 0
     pm_get _cap_base "$_cap_saved" && pm_range "$_cap_base" 1 10000000 || return 1
-    pm_get _cap_cur "$1" || _cap_cur=0
-    if echo "$_cap_base" > "$1" 2>/dev/null; then
-        pm_get _cap_got "$1" && pm_range "$_cap_got" 1 "$_cap_base" && rm -f "$_cap_saved" && return 0
-    fi
-    # Stock thermal/perf HAL may keep the live ceiling below the saved baseline.
-    if pm_range "$_cap_cur" 1 "$_cap_base"; then
-        rm -f "$_cap_saved"
-        return 0
-    fi
-    return 1
+    # Keep the snapshot on refusal, even if another limiter currently holds the cap low.
+    echo "$_cap_base" > "$1" 2>/dev/null || return 1
+    pm_get _cap_got "$1" && pm_range "$_cap_got" 1 "$_cap_base" && rm -f "$_cap_saved"
 }
 
 pm_setting() {
@@ -287,9 +342,11 @@ pm_restore_settings() {
         else
             settings put "$_ns" "$_key" "$_val"
         fi
-        if [ "$(settings get "$_ns" "$_key")" = "$_val" ]; then
+        _got=$(settings get "$_ns" "$_key")
+        if [ "$_got" = "$_val" ]; then
             rm -f "$_save"
         else
+            command -v pm_loge >/dev/null 2>&1 && pm_loge "setting_restore_fail: ns=$_ns key=$_key want=$_val got=${_got:-none}"
             PM_FAILS=$((PM_FAILS+1))
         fi
     done
