@@ -51,7 +51,7 @@ show() {
     n=$(pm_profile_name)
     case "$n" in
         省电) k=powersave ;; 均衡) k=balanced ;; 性能) k=performance ;; 极限) k=extreme ;; 狂暴) k=overdrive ;;
-        *) k=balanced ;;
+        *) k=overdrive ;;
     esac
     set -- $(preset_line "$k")
     printf '%s|%s|%s|%s|%s|%s|%s|%s|%s\n' "$1" "$2" "$3" "$4" "$5" "$6" "$7" "$8" "$9"
@@ -96,10 +96,24 @@ case "$1" in
         fi
         pm_save_profile "$name" "$c0" "$c6" "$gl" "$ddr" "$llcc" "$tc" "$ts" "$zn" ||
             { echo err:config; exit 1; }
+        if [ "$k" = overdrive ]; then
+            pm_atomic "$PM_NOLIMIT" 1
+            pm_atomic "$PM_CPUIDLE" 1
+            pm_atomic "$PM_JOYOSE" 1
+            pm_atomic "$PM_MIN_TARGET" "$c0 $c6"
+            pm_atomic "$PM_GPU_MINP" 0
+        elif [ "$k" = extreme ]; then
+            rm -f "$PM_NOLIMIT" "$PM_CPUIDLE" "$PM_JOYOSE"
+            pm_atomic "$PM_MIN_TARGET" "2400000 2841600"
+            pm_atomic "$PM_GPU_MINP" 3
+        elif [ "$k" = performance ]; then
+            rm -f "$PM_NOLIMIT" "$PM_CPUIDLE" "$PM_JOYOSE"
+            pm_atomic "$PM_MIN_TARGET" "1555200 1958400"
+            pm_atomic "$PM_GPU_MINP" 6
+        else
+            rm -f "$PM_NOLIMIT" "$PM_CPUIDLE" "$PM_JOYOSE" "$PM_MIN_TARGET" "$PM_GPU_MINP"
+        fi
+        rm -f "$PM_DIR/.gov"
         if [ -f "$PM_OFF" ]; then echo "ok:$name (switched_off)"; exit 0; fi
-        _reply=$(sh "$PM_DIR/tune.sh" apply)
-        _rc=$?
-        pm_logn "switch_result: preset=$k rc=$_rc result=$_reply"
-        printf '%s\n' "$_reply"
-        exit "$_rc" ;;
+        sh "$PM_DIR/tune.sh" apply ;;
 esac

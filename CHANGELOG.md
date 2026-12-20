@@ -2,6 +2,28 @@
 
 本文件记录 PianoMax 各版本的显著变更，格式参照 Keep a Changelog。
 
+## v1.0.0-beta.12 - 2026-12-20
+
+版本码 `13`（高于 `beta.11` 的 `12` 与 `beta.10` 的 `11`）。依据 Android 17（`OS4.0.6.0.XPYCNXM` / `6.6.118`）实机反馈日志修复 70+ °C 幽灵芯片温度、省电/均衡档 `pin_cpu failed` 22 秒死循环、开机 `pm_restore_cap` 误报、`mksh` 输入重定向 stderr 泄漏及体检误报，并整合高通 `DDRQOS` / `boost_freq` 总线补全、跨 OTA 自动保护与预解锁、28 场景 `manifest.v2` 备份与归属保护、10 节只读体检、脱敏远程诊断包与安全整理。成品包**待刷入实机验证（2026-12-20）**。
+
+### 新增
+
+- **`presets.txt` & `lib/safety.sh` & `guard.sh` & `status.sh` & `webroot/index.html`** 对齐全核组真实测温（`PM_PRIMARY_CPU` 分簇抽样小核/大核/`cpuss-*`，`pm_zone_is_gpu` 补齐 `fgpuss-*`，`t_cpu`/`t_gpu` 取全核组峰值，接入 `board_sensor_temp` 兜底与展示）；放宽默认温度策略：绊线调至 `98/58`、`105/62`、`112/74`、`116/82`、`120/90 °C`，降档幅度 `92%/84%`，直跳裕量 `+10 °C`，二级观察 `20` 秒，回升条件 `3/2 °C`（还原后 `6/3 °C`）连续 `15` 秒；WebUI 温度磁贴警示阈值调至 `95/105 °C`。
+- **`lib/apply.sh` & `webroot/control.sh`** `pin_bus` 补写 `DDR` / `LLCC` / `L3` 顶层 `boost_freq` 并新增 `DDRQOS` 域（`*/min_freq` 与 `boost_freq`）；WebUI 的 DDR / LLCC 滑块同步传播至同域全部 `memlat` / `bwmon` voter 与 `boost_freq` 并更新 `.bus`。
+- **`post-fs-data.sh` & `service.sh` & `customize.sh`** 新增跨 OTA 系统更新保护：检测到 `ro.build.version.incremental` 变化时立即执行 `chattr -i` 预解锁并记录 `.ota_detected`，开机完成后自动还原原厂热表、切回 `kernel` 策略并清除 `nolimit`；安装期自动初始化 `.last_rom` 并清理残留 `.ota_detected`，同时输出活跃冲突模块警告。
+- **`lib/thermal.sh`** 新增 `pm_thermal_dir_check()`：自动修复被破坏为普通文件的 `/data/vendor/thermal` 或 `config` 目录，校验 `vendor.sys.thermal.data.path`，并在部署成功后执行目录级 `restorecon`。
+- **`lib/common.sh` & `piano_diag.sh` & `status.sh` & `webroot/control.sh` & `webroot/index.html`** 新增共享只读函数 `pm_scan_conflicts()` 与 `pm_ufs_health()`；`piano_diag.sh` 扩展为 10 节只读体检（新增第 9 节冲突模块扫描与第 10 节 UFS 寿命/ZRAM 实况）；`status.sh full` 输出 `zram_*`、`ufs_*`、`conflict_*`；新增 `control.sh compact` 与内存页「温和整理页面缓存与 ZRAM」按钮（限 512 MB 分批 ZRAM 回写 + `drop_caches=1` + `compact_memory=1`）。
+- **`webroot/index.html` & `webroot/control.sh` & `lib/export.sh` & `guard.sh` & `lib/apply.sh` & `lib/common.sh`** 系统页新增模块日志在线查看、10 节体检视图、清空日志与 10 节脱敏远程诊断包 TXT 导出（含全量温区/冷却设备表、`thermal_message`/`bus_dcvs`/`kgsl`/`qcom_lpm`/`msm_performance`/厂商 `.ko` 探测、`decrypt.txt` 摘要、精筛 `dmesg`/`logcat`、Top-15 错误聚合，零个人隐私字段）；`guard.sh` 新增 `cpu_repin` 审计日志与带 `max`/`gpu`/`tp` 的 30 秒心跳；`apply_bus` 补全 L3/DDRQOS 读回，`apply_done` 增加 `skipped` 计数。
+
+### 修复
+
+- **`lib/safety.sh` & `status.sh` & `guard.sh`** 将 `PM_SILICON_ZONES` 严格收窄至真实命名的 CPU/GPU 计算温区（排除 PMIC 节点与旧硬编码编号段 `1..14`、`23..30` 污染），修复实机 `t_hot` 恒报 70+ °C 的幽灵高温；新增 `t_hot_zone` / `tz=` 溯源。
+- **`lib/apply.sh` & `lib/safety.sh` & `guard.sh`** `pin_cpu` 与 `guard.sh` 在写 `scaling_max_freq` 前先压低高于目标上限的 `scaling_min_freq`，并在全模式下对 Perf HAL 瞬时抬频做单次延时复写且不误中止触发 `tripped apply_failed` 死循环；`pm_restore_cap` 允许回读升至 `cpuinfo_max_freq`，修复开机限频解除后的误报 `restore_failed`。
+- **`lib/common.sh` & `lib/safety.sh` & `status.sh` & `piano_diag.sh` & `lib/export.sh` & `webroot/control.sh`** 全面修正 Android `mksh` 输入重定向顺序（`2>/dev/null < "$file"`），消除 `.nolimit` 缺失时的 stderr 泄漏；`piano_diag.sh` 正确识别省电/均衡档小核设定上限，并仅对本模块禁用的温区告警覆盖率。
+- **`lib/thermal.sh` & `restore.sh` & `tune.sh` & `guard.sh` & `lib/apply.sh`** 热表改用确定性 28 场景 `manifest.v2` 备份清单、`pm_scene_check` 第三方归属检查与 `pm_match_all` 部署校验（兼容旧版完整 `checksum` 备份还原，移除 `pm_thermal_dir_check` 危险文件删除），保留 `via=pid` 与 HyperOS 还原兼容逻辑；`tune.sh` 增加 `.applying` 标记并在未完成恢复时安全退回 `ok:off`；`guard.sh` 新增零 fork 多域狂暴同步 `pm_od_sync`（自动将手动调低的上限同步钳制到底频）、拆分 `retry_restore` 与 `sync_od`；`lib/safety.sh` 新增 `pm_owner_live` 僵尸锁回收（`.lock_gc`）、统一 `pm_sample`（保留真实 `25 °C` 与 `skin_source=board`）、`apply_failed` 脱离冷却自动重试，`pm_restore_cap` 要求写入成功且容忍 HAL 硬件范围钳制。
+- **`lib/apply.sh` & `restore.sh` & `customize.sh` & `post-fs-data.sh` & `service.sh`** 省电档保留开机 `scaling_min_freq` 快照至退出，`restore.sh` 在 `orig_min > live_max` 时先抬上限再还原底频；`migt_ceiling_freq` 修正为 8 核格式 `"0:0 ... 7:0"`，新增 `pm_core_ctl_unlock()` 确保先开 `core_ctl` 拉满核上线再关闭；补充 `msm_performance` / `thermal_message` / `walt/smart_freq` / GPU `mod_percent` 可逆调优与 `tune_joyose -e` 检查；`customize.sh` 仅在 `.restore_pending` / `.applying` 存在时阻止升级并保留 `.profile`；OTA 恢复改走 `tune.sh off` 并置为关闭态。
+- **`status.sh` & `piano_diag.sh` & `lib/export.sh` & `webroot/control.sh` & `webroot/index.html`** 修复冲突扫描空格拆词与管道丢计数；`export.sh` 在 10 节诊断包的 `logcat` 片段中对包名做 `<pkg>` 脱敏并新增 `summary` 摘要模式；`control.sh` 的 `compact` 收归 `piano` 门控、支持关闭态执行并恢复 ZRAM 回写额度，`cpu_max0`/`cpu_max6` 联动压低底频，`nolimit` 仅限狂暴档；WebUI 新增动态 10 项狂暴策略核对、`warn:partial:` 兼容、窄屏换行防溢出、`visualViewport` 软键盘避让与页签滚动位置记忆。
+
 ## v1.0.0-beta.11 - 2026-12-20
 
 版本码 12。第五档持续检查两簇 CPU、GPU 和总线策略，第四档保留逐级调节。新装默认均衡。增加原件清单、恢复状态、档位切换保护、私有诊断导出和 10 项策略回读。仅离线验证。详见 [本版说明](release/RELEASE-NOTES-beta.11.md)。

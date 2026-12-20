@@ -16,7 +16,7 @@ PM_COMP=ui
 
 pm_device_gate() {
     case "$1" in
-        snapshot | full | presets | log | diag | export_log) return 0 ;;
+        snapshot | full | presets | log | diag | export_log | export_summary) return 0 ;;
     esac
     [ "$(getprop ro.product.device)" = "piano" ] || { echo "err:unsupported_device"; exit 2; }
 }
@@ -73,15 +73,63 @@ cmd_snapshot() { . "$MODDIR/status.sh"; }
 
 cmd_clear_trip() {
     pm_enter start
-    [ ! -e "$PM_DIR/.applying" ] && [ ! -f "$PM_DIR/.restore_pending" ] && [ ! -e "$PM_PERSIST/thermal/.await_reload" ] || { echo err:restore_failed; exit 2; }
+    [ ! -e "$PM_DIR/.applying" ] && [ ! -f "$PM_DIR/.restore_pending" ] || { echo err:restore_failed; exit 2; }
     [ ! -f "$PM_OFF" ] || { echo err:switched_off; exit 2; }
+    pm_config_valid || { echo err:config; exit 2; }
     pm_build_zone_cache
     pm_thresholds
-    pm_sample && [ "$PM_TMAX" -lt $((PM_TRIPC-10000)) ] && [ "$PM_TSKIN" -lt $((PM_TRIPS-5000)) ] &&
+    pm_sample && [ "$PM_TMAX" -lt "$PM_TRIPC" ] && [ "$PM_TSKIN" -lt "$PM_TRIPS" ] &&
         [ "$(getprop init.svc.mi_thermald)" = running ] || { echo err:cooling; exit 2; }
     pm_guard_stop || { echo err:guard; exit 2; }
     rm -f "$PM_STAGE" "$PM_DIR/.level" "$PM_DIR/.tripped" "$PM_OFF"
     sh "$MODDIR/tune.sh" on
+}
+
+cmd_compact() {
+    pm_enter compact
+    _before=$(awk '/^MemAvailable:/{print $2}' /proc/meminfo 2>/dev/null)
+    pm_num "$_before" || _before=0
+    _wb=0
+    if [ -e /sys/block/zram0/writeback ] && [ -r /sys/block/zram0/backing_dev ]; then
+        _bd=$(pm_cat /sys/block/zram0/backing_dev | tr -d ' \t\r\n')
+        if [ -n "$_bd" ] && [ "$_bd" != "none" ] && [ "$_bd" != "chp" ]; then
+            _lim=/sys/block/zram0/writeback_limit
+            _en=/sys/block/zram0/writeback_limit_enable
+            if pm_get _le "$_en" && pm_get _lv "$_lim" && pm_num "$_lv" &&
+               { [ "$_le" = 1 ] || [ "$_le" = 0 ]; }; then
+                _quota=131072
+                if [ "$_le" = 1 ] && [ "$_lv" -lt "$_quota" ]; then _quota=$_lv; fi
+                _touched=0
+                if [ "$_quota" -gt 0 ] && echo 1 2>/dev/null > "$_en" &&
+                   echo "$_quota" 2>/dev/null > "$_lim"; then
+                    _touched=1
+                    if [ "$(pm_cat "$_en")" = 1 ] && [ "$(pm_cat "$_lim")" = "$_quota" ] &&
+                       echo all 2>/dev/null > /sys/block/zram0/idle; then
+                        for _wt in incompressible idle; do
+                            echo "$_wt" 2>/dev/null > /sys/block/zram0/writeback && _wb=1
+                        done
+                    fi
+                fi
+                if [ "$_touched" = 1 ]; then
+                    if [ "$_le" = 0 ]; then
+                        echo "$_lv" 2>/dev/null > "$_lim" && echo 0 2>/dev/null > "$_en" || { echo err:write; exit 3; }
+                    elif [ "$_lv" -gt "$_quota" ]; then
+                        pm_get _left "$_lim" && pm_range "$_left" 0 "$_quota" &&
+                            echo $((_lv-_quota+_left)) 2>/dev/null > "$_lim" || { echo err:write; exit 3; }
+                    fi
+                fi
+            fi
+        fi
+    fi
+    # Only drop clean page cache (never bump min_free_kbytes, which stalls the UI).
+    [ -e /proc/sys/vm/drop_caches ] && echo 1 > /proc/sys/vm/drop_caches 2>/dev/null || true
+    [ -e /proc/sys/vm/compact_memory ] && echo 1 > /proc/sys/vm/compact_memory 2>/dev/null || true
+    _after=$(awk '/^MemAvailable:/{print $2}' /proc/meminfo 2>/dev/null)
+    pm_num "$_after" || _after=$_before
+    _freed=$(( (_after - _before) / 1024 ))
+    [ "$_freed" -ge 0 ] || _freed=0
+    pm_logn "compact: freed_mb=$_freed wb=$_wb"
+    echo "ok:$_freed"
 }
 
 cmd_set() {
@@ -93,7 +141,7 @@ cmd_set() {
         pm_config_valid && pm_guard_healthy || { echo err:guard; exit 2; }
         pm_build_zone_cache
         pm_thresholds
-        if [ "$k" != "zones" ] || [ "$v" != "off" ]; then
+        if [ "$NOLIMIT" != 1 ] && { [ "$k" != "zones" ] || [ "$v" != "off" ]; }; then
             pm_sample && [ "$PM_TMAX" -lt "$PM_TRIPC" ] && [ "$PM_TSKIN" -lt "$PM_TRIPS" ] ||
                 { echo err:cooling; exit 2; }
         fi
@@ -104,7 +152,7 @@ cmd_set() {
             . "$MODDIR/lib/apply.sh"
             case "$v" in
                 1|on)
-                    pm_rom_supported || { echo err:unsupported_rom; exit 2; }
+                    [ "$(pm_preset_key)" = overdrive ] && pm_rom_supported || { echo err:unsupported_rom; exit 2; }
                     pm_atomic "$PM_ZONES" module || { echo err:config; exit 3; }
                     pm_atomic "$PM_NOLIMIT" 1 || { echo err:config; exit 3; }
                     _res=$(sh "$MODDIR/tune.sh" apply)
@@ -129,8 +177,8 @@ cmd_set() {
         joyose)
             . "$MODDIR/lib/apply.sh"
             case "$v" in
-                1|on) pm_atomic "$PM_JOYOSE" 1 || { echo err:config; exit 3; }; tune_joyose || { echo err:write; exit 3; }; echo "ok:1"; exit 0 ;;
-                0|off) pm_atomic "$PM_JOYOSE" 0 || { echo err:config; exit 3; }; tune_joyose || { echo err:restore_failed; exit 3; }; echo "ok:0"; exit 0 ;;
+                1|on) pm_atomic "$PM_JOYOSE" 1 || { echo err:config; exit 3; }; tune_joyose; echo "ok:1"; exit 0 ;;
+                0|off) pm_atomic "$PM_JOYOSE" 0 || { echo err:config; exit 3; }; tune_joyose; echo "ok:0"; exit 0 ;;
                 *) echo err:bad_value; exit 2 ;;
             esac ;;
         upmigrate)
@@ -168,14 +216,8 @@ cmd_set() {
                 pair="$(pm_min0) $v"
                 [ -n "$(pm_min0)" ] || pair="556800 $v"
             fi
-            pm_get _old "$node" && pm_get _bound "${node%/*}/scaling_max_freq" &&
-                pm_range "$v" 1 "$_bound" || { echo err:bad_value_range; exit 2; }
+            pm_atomic "$PM_MIN_TARGET" "$pair" || { echo err:config; exit 3; }
             pm_wr "$node" "$v" || { echo err:write; exit 3; }
-            if ! pm_atomic "$PM_MIN_TARGET" "$pair"; then
-                pm_wr "$node" "$_old" || touch "$PM_DIR/.restore_pending"
-                echo err:config; exit 3
-            fi
-            pm_get got "$node" && [ "$got" = "$v" ] || { echo "warn:clamped:$got"; exit 0; }
             echo "ok:$v"; exit 0 ;;
         cpu_max0|cpu_max6)
             pm_num "$v" || { echo "err:not_a_number"; exit 2; }
@@ -194,13 +236,20 @@ cmd_set() {
                 node=$CFG/policy6/scaling_max_freq
                 pair="$(pm_base0) $v"
             fi
-            case "$k" in
-                cpu_max0) _floor=$(pm_min0) ;;
-                cpu_max6) _floor=$(pm_min6) ;;
-            esac
-            if pm_num "$_floor" && [ "$_floor" -gt "$v" ]; then echo err:bad_value_range; exit 2; fi
-            pm_get _now_min "${node%/*}/scaling_min_freq" && pm_num "$_now_min" &&
-                [ "$_now_min" -le "$v" ] || { echo err:bad_value_range; exit 2; }
+            # Lower live and stored floor before reducing ceiling so min <= max always holds.
+            _min_node="${node%/*}/scaling_min_freq"
+            _live_min=$(pm_cat "$_min_node")
+            if pm_num "$_live_min" && [ "$_live_min" -gt "$v" ]; then
+                pm_wr_opt "$_min_node" "$v"
+            fi
+            if [ -s "$PM_MIN_TARGET" ] && read -r _sm0 _sm6 2>/dev/null < "$PM_MIN_TARGET" &&
+               pm_num "$_sm0" && pm_num "$_sm6"; then
+                if [ "$k" = "cpu_max0" ] && [ "$_sm0" -gt "$v" ]; then
+                    pm_atomic "$PM_MIN_TARGET" "$v $_sm6" || { echo err:config; exit 3; }
+                elif [ "$k" = "cpu_max6" ] && [ "$_sm6" -gt "$v" ]; then
+                    pm_atomic "$PM_MIN_TARGET" "$_sm0 $v" || { echo err:config; exit 3; }
+                fi
+            fi
             pm_write_cap "$node" "$v" && pm_get got "$node" || { echo err:write; exit 3; }
             pm_atomic "$PM_TARGET" "$pair" || { echo err:config; exit 3; }
             [ "$got" = "$v" ] || { echo "warn:clamped:$got"; exit 0; }
@@ -215,8 +264,8 @@ cmd_set() {
                     echo "$v" > "$CFG/policy0/scaling_governor" 2>/dev/null
                     echo "$v" > "$CFG/policy6/scaling_governor" 2>/dev/null
                     g0=""; g6=""
-                    IFS= read -r g0 < "$CFG/policy0/scaling_governor" 2>/dev/null
-                    IFS= read -r g6 < "$CFG/policy6/scaling_governor" 2>/dev/null
+                    IFS= read -r g0 2>/dev/null < "$CFG/policy0/scaling_governor"
+                    IFS= read -r g6 2>/dev/null < "$CFG/policy6/scaling_governor"
                     if [ "$g0" != "$v" ] || [ "$g6" != "$v" ]; then
                         pm_loge "governor_set: REJECTED v=$v kernel_kept=$g0/$g6"
                         echo "$old0" > "$CFG/policy0/scaling_governor"
@@ -266,12 +315,7 @@ cmd_set() {
                     pm_rom_supported && [ "$(pm_preset_key)" != powersave ] ||
                         { echo err:unsupported_rom; exit 2; }
                     new=module ;;
-                off)
-                    if [ -f "$PM_DIR/.module_tweaks" ]; then
-                        echo err:full_restore_required
-                        exit 2
-                    fi
-                    new=kernel ;;
+                off) new=kernel ;;
                 *) echo err:bad_value; exit 2 ;;
             esac
             pm_atomic "$PM_ZONES" "$new" && pm_reconcile || {
@@ -285,7 +329,7 @@ cmd_set() {
             . "$MODDIR/lib/apply.sh"
             PM_SPOOF_STATE="$PM_DIR/.spoof"
             _had_sp=0; _prev_sp=""
-            [ -f "$PM_DIR/.spoof" ] && { _had_sp=1; IFS= read -r _prev_sp < "$PM_DIR/.spoof" 2>/dev/null; }
+            [ -f "$PM_DIR/.spoof" ] && { _had_sp=1; IFS= read -r _prev_sp 2>/dev/null < "$PM_DIR/.spoof"; }
             case "$v" in
                 off)    rm -f "$PM_DIR/.spoof" ;;
                 lock)   echo "lock"   > "$PM_DIR/.spoof" ;;
@@ -331,6 +375,31 @@ cmd_set() {
         pm_atomic "$PM_GPU_MINP" "$v" || { echo err:config; exit 3; }
         echo "ok:$v"; exit 0
     fi
+    if [ "$k" = "ddr" ] || [ "$k" = "llcc" ]; then
+        pm_num "$v" || { echo "err:not_a_number"; exit 2; }
+        set -- $(bounds "$k")
+        lo=$1; hi=$2
+        [ "$v" -ge "$lo" ] && [ "$v" -le "$hi" ] || { echo "err:out_of_range"; exit 2; }
+        node=$(node_of "$k") || { echo "err:unknown_key"; exit 2; }
+        pm_wr "$node" "$v" || { echo "err:write_failed"; exit 3; }
+        if [ "$k" = "ddr" ]; then
+            _bdom="$BUS/DDR"
+            _bpair="$v $(pm_bus_llcc)"
+        else
+            _bdom="$BUS/LLCC"
+            _bpair="$(pm_bus_ddr) $v"
+        fi
+        for _bn in "$_bdom"/*memlat*/min_freq "$_bdom"/*bwmon*/min_freq; do
+            [ -e "$_bn" ] && [ "$_bn" != "$node" ] && pm_wr_opt "$_bn" "$v"
+        done
+        pm_wr_opt "$_bdom/boost_freq" "$v"
+        pm_atomic "$PM_BUS" "$_bpair" || { echo err:config; exit 3; }
+        back=$(cat "$node" 2>/dev/null)
+        set -- $back; back=${1%%.*}
+        set -- $v;    v=${1%%.*}
+        if [ "$back" = "$v" ]; then echo "ok:$back"; else echo "warn:clamped:$back"; fi
+        exit 0
+    fi
     node=$(node_of "$k") || { echo "err:unknown_key"; exit 2; }
     pm_num "$v" || { echo "err:not_a_number"; exit 2; }
     set -- $(bounds "$k")
@@ -338,11 +407,6 @@ cmd_set() {
     [ "$v" -ge "$lo" ] && [ "$v" -le "$hi" ] || { echo "err:out_of_range"; exit 2; }
 
     if pm_wr "$node" "$v"; then
-        if [ "$k" = ddr ] || [ "$k" = llcc ]; then
-            read -r _d _l < "$PM_BUS" || { echo err:config; exit 3; }
-            if [ "$k" = ddr ]; then _d=$v; else _l=$v; fi
-            pm_atomic "$PM_BUS" "$_d $_l" || { echo err:config; exit 3; }
-        fi
         back=$(cat "$node" 2>/dev/null)
         # Strip trailing ".00" from uclamp readbacks before comparing.
         set -- $back; back=${1%%.*}
@@ -375,7 +439,6 @@ case "$1" in
     snapshot) cmd_snapshot "${2:-full}" ;;
     full)     cmd_snapshot "full" ;;
     log)
-        [ -f "$PM_LOG" ] || exit 0
         _ln="${2:-500}"
         if [ "$_ln" = "all" ]; then
             [ -f "$PM_LOG" ] && cat "$PM_LOG" 2>/dev/null
@@ -390,10 +453,20 @@ case "$1" in
     export_log)
         . "$MODDIR/lib/export.sh"
         pm_export_log_txt ;;
+    export_summary)
+        . "$MODDIR/lib/export.sh"
+        pm_export_summary_txt ;;
     clear_log)
         : > "$PM_LOG" 2>/dev/null || { echo err:write_failed; exit 3; }
         pm_logn "log_cleared: cleared from $caller_surface"
         echo ok:cleared ;;
+    compact)
+        audit "compact" "$caller_surface"
+        _res=$(cmd_compact)
+        _rc=$?
+        audit_result "compact" "$_rc" "$_res"
+        [ -n "$_res" ] && printf '%s\n' "$_res"
+        exit "$_rc" ;;
     set)
         audit "set $2=$3" "$caller_surface"
         _res=$(cmd_set "$2" "$3")
@@ -411,7 +484,7 @@ case "$1" in
     toggle|on|off|apply|restore)
         op=$1
         if [ "$op" = toggle ]; then
-            if [ -f "$PM_OFF" ] && [ ! -e "$PM_DIR/.restore_pending" ]; then op=on; else op=off; fi
+            if [ -f "$PM_OFF" ]; then op=on; else op=off; fi
         fi
         audit "$op" "$caller_surface"
         _res=$(sh "$MODDIR/tune.sh" "$op")

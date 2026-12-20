@@ -19,7 +19,7 @@ while IFS= read -r _v; do
         version=*) _ver=${_v#*=} ;;
         id=*)      _id=${_v#*=} ;;
     esac
-done < "$PM_DIR/module.prop" 2>/dev/null
+done 2>/dev/null < "$PM_DIR/module.prop"
 kv version "$_ver"
 kv id "$_id"
 if [ -f "$PM_DIR/disable" ] || [ -f "$PM_DIR/remove" ]; then kv state disabled
@@ -37,9 +37,7 @@ if [ "$_g" != down ]; then
 fi
 pm_get _failures "$PM_DIR/.failures"; kv failures "$_failures"
 pm_get _table "$PM_DIR/.thermal_mode"; kv table "$_table"
-if [ -f "$PM_DIR/.restore_pending" ] || [ -e "$PM_PERSIST/thermal/.await_reload" ] ||
-   { [ -e "$PM_DIR/.applying" ] && ! pm_writer_active; } ||
-   { [ -f "$PM_OFF" ] && { [ -s "$PM_DIR/.thermal_mode" ] || [ -d "$PM_PERSIST/thermal" ]; }; }; then kv restore_pending 1; else kv restore_pending 0; fi
+if [ -f "$PM_DIR/.restore_pending" ]; then kv restore_pending 1; else kv restore_pending 0; fi
 if pm_nolimit_on; then kv nolimit 1; else kv nolimit 0; fi
 [ "$(pm_cat "$PM_CPUIDLE")" = "1" ] && kv cpuidle 1 || kv cpuidle 0
 [ "$(pm_cat "$PM_JOYOSE")" = "1" ] && kv joyose 1 || kv joyose 0
@@ -55,25 +53,24 @@ fi
 kv upmigrate "$_upm"
 _scn=0
 if [ -n "$_table" ]; then
-    . "$PM_DIR/lib/thermal.sh"
-    for _sf in $T_SCENES; do
-        [ -f "$T_DIR/$_sf" ] && _scn=$((_scn+1))
+    for _sf in /data/vendor/thermal/config/thermal-*.conf; do
+        [ -f "$_sf" ] && _scn=$((_scn + 1))
     done
 fi
 kv scenes_count "$_scn"
-if [ -e "$PM_PERSIST/thermal/.await_reload" ]; then kv recovery reload
-elif [ -e "$PM_DIR/.restore_pending" ]; then kv recovery pending
-elif [ -e "$PM_DIR/.applying" ]; then kv recovery applying
-else kv recovery idle; fi
-pm_get _retry "$PM_DIR/.restore_retry"
-kv retry_count "${_retry%% *}"
 kv guard "$_g"
 _pn=""; IFS= read -r _pn 2>/dev/null < "$PM_PROFILE"
-case $_pn in "") _pn=均衡 ;; esac
+case $_pn in "") _pn=狂暴 ;; esac
 kv profile "$_pn"
 _z=""; IFS= read -r _z 2>/dev/null < "$PM_ZONES"
 kv zones "$_z"
 kv thermald "$(getprop init.svc.mi_thermald)"
+pm_get _v "$CFG/policy6/scaling_governor"; kv gov6 "$_v"
+pm_get _v "$BUS/DDR/soc:qcom,memlat:ddr:prime/min_freq"; kv ddr_floor "$_v"
+pm_get _v "$BUS/LLCC/soc:qcom,memlat:llcc:prime/min_freq"; kv llcc_floor "$_v"
+pm_get _v "$GPU/min_pwrlevel"; kv gpu_floor_live "$_v"
+kv p_ddr_target "$(pm_bus_ddr)"
+kv p_llcc_target "$(pm_bus_llcc)"
 
 # ---- live clocks ----
 pm_get _v "$CFG/policy0/scaling_cur_freq";  kv cur0 "$_v"
@@ -94,10 +91,6 @@ if [ -n "$_gl" ]; then
     [ -n "$_v" ] || _v=0
     kv gpu_cap "$_v"
 fi
-pm_get _v "$CFG/policy6/scaling_governor"; kv gov6 "$_v"
-pm_get _v "$BUS/DDR/soc:qcom,memlat:ddr:prime/min_freq"; kv ddr_floor "$_v"
-pm_get _v "$BUS/LLCC/soc:qcom,memlat:llcc:prime/min_freq"; kv llcc_floor "$_v"
-pm_get _v "$PM_BUS"; kv bus_target "$_v"
 pm_get _v "$BUS/DDR/cur_freq";              kv ddr  "$_v"
 pm_get _v "$BUS/LLCC/cur_freq";             kv llcc "$_v"
 
@@ -123,33 +116,19 @@ case "$SPOOF_TIER" in
 esac
 set -- $SPOOFABLE
 SPOOF_CAP=$#
-T_SKIN_MAX=0; T_HOT_MAX=0
+_valid=0
+pm_sample && _valid=1
+T_SKIN_MAX=$PM_TSKIN; T_HOT_MAX=$PM_TMAX; T_HOT_ZONE=""
+if pm_num "$PM_TMAX_ZONE"; then
+    pm_get T_HOT_ZONE "/sys/class/thermal/thermal_zone$PM_TMAX_ZONE/type" || T_HOT_ZONE="zone$PM_TMAX_ZONE"
+fi
+V_CPU=$PM_CPU_PEAK; V_GPU=$PM_GPU_PEAK
 ZTOT=0; ZD=0; SPOOF_N=0
-V_CPU=0; V_GPU=0
 for z in /sys/class/thermal/thermal_zone*; do
     [ -d "$z" ] || continue
     ZTOT=$((ZTOT + 1))
-    v=""
-    IFS= read -r v 2>/dev/null < "$z/temp" || v=""
-    case "$v" in ''|*[!0-9]*) v=0 ;; esac
-    zn=${z##*/}; zn=${zn#thermal_zone}
-    case "$PM_SKIN_READ$PM_SILICON_ZONES" in
-        *" $zn "*) pm_range "$v" 1000 200000 || v=0 ;;
-    esac
-    case "$PM_SKIN_READ" in
-        *" $zn "*) [ "$v" -gt "$T_SKIN_MAX" ] && T_SKIN_MAX=$v ;;
-    esac
-    case "$PM_SILICON_ZONES" in *" $zn "*) [ "$v" -gt "$T_HOT_MAX" ] && T_HOT_MAX=$v ;; esac
-    case "$v" in
-        25000)
-            case "$SPOOFABLE" in *" $zn "*) [ -f "$PM_SAVED/emulated/$zn" ] && SPOOF_N=$((SPOOF_N + 1)) ;; esac ;;
-
-    esac
-    # Report only the same primary CPU/GPU sensors used for protection.
-    if [ ! -e "$PM_SAVED/emulated/$zn" ]; then
-        case "$PM_PRIMARY_CPU" in *" $zn "*) [ "$v" -gt "$V_CPU" ] && V_CPU=$v ;; esac
-        case "$PM_PRIMARY_GPU" in *" $zn "*) [ "$v" -gt "$V_GPU" ] && V_GPU=$v ;; esac
-    fi
+    zn=${z##*zone}
+    [ ! -f "$PM_SAVED/emulated/$zn" ] || SPOOF_N=$((SPOOF_N + 1))
     m=""
     IFS= read -r m 2>/dev/null < "$z/mode"
     [ "$m" = "disabled" ] && ZD=$((ZD + 1))
@@ -159,20 +138,23 @@ IFS= read -r BATT_T 2>/dev/null < /sys/class/power_supply/battery/temp
 case "$BATT_T" in ''|*[!0-9]*) BATT_T="" ;; esac
 pm_thresholds
 TRIPC=$PM_TRIPC; TRIPS=$PM_TRIPS_RAW
-if [ "$V_CPU" -gt 0 ] && [ "$V_GPU" -gt 0 ] && [ "$T_SKIN_MAX" -gt 0 ]; then
-    kv sensors_valid 1
-else
-    kv sensors_valid 0
-fi
+kv sensors_valid "$_valid"
+kv skin_source "$PM_SKIN_SOURCE"
 kv effective_trip_s "$((PM_TRIPS/1000))"
 if [ "$T_SKIN_MAX" -gt 0 ]; then kv t_skin "$((T_SKIN_MAX / 1000))"; else kv t_skin "-"; fi
 if [ "$T_HOT_MAX" -gt 0 ]; then kv t_hot "$((T_HOT_MAX / 1000))"; else kv t_hot "-"; fi
+kv t_hot_zone "${T_HOT_ZONE:--}"
 kv trip_c "$((TRIPC / 1000))"
 kv trip_s "$((TRIPS / 1000))"
 # -1 marks spoofed cluster temperatures as unobservable in WebUI.
 if [ "$SPOOF_N" -gt 0 ] || [ "$V_CPU" -eq 0 ]; then kv t_cpu -1; else kv t_cpu $(( V_CPU / 1000 )); fi
 if [ "$SPOOF_N" -gt 0 ] || [ "$V_GPU" -eq 0 ]; then kv t_gpu -1; else kv t_gpu $(( V_GPU / 1000 )); fi
 if [ -n "$BATT_T" ]; then kv t_batt "$(( BATT_T / 10 ))"; else kv t_batt "-"; fi
+_board_t=""
+if [ -r "$TM/board_sensor_temp" ]; then
+    pm_get _bt "$TM/board_sensor_temp" && pm_range "$_bt" 1000 200000 && _board_t=$((_bt / 1000))
+fi
+kv t_board "${_board_t:--}"
 if [ "$SPOOF_TIER" = "lock" ] && [ -f "$PM_SAVED/override" ]; then
     kv spoof lock
 elif [ "$SPOOF_TIER" != "off" ] && [ "$SPOOF_N" -gt 0 ]; then
@@ -202,7 +184,7 @@ while IFS= read -r _ln; do
         MemAvailable:*) set -- $_ln; MEMAVAIL=$2 ;;
         CmaFree:*)      set -- $_ln; CMAFREE=$2 ;;
     esac
-done < /proc/meminfo 2>/dev/null
+done 2>/dev/null < /proc/meminfo
 kv memfree "$MEMFREE"
 kv memavail "$MEMAVAIL"
 kv cmafree "$CMAFREE"
@@ -228,7 +210,6 @@ kv p_stage        "${_st:--}"
 _t=""
 IFS= read -r _t 2>/dev/null < "$PM_DIR/.gpu";      kv p_gpu "${_t:--}"
 pm_get _gm "$GPU/min_pwrlevel"
-kv gpu_floor_live "$_gm"
 if [ -n "$_gm" ]; then kv p_gpu_minp "$_gm"; else kv p_gpu_minp "$(pm_gpu_minp)"; fi
 _t=""; IFS= read -r _t 2>/dev/null < "$PM_DIR/.gov";  kv d_gov "${_t:--}"
 _t=""; IFS= read -r _t 2>/dev/null < "$PM_DIR/.trip"; kv d_trip "${_t:--}"
@@ -271,4 +252,37 @@ if [ "$MODE" != "snapshot" ]; then
     pm_get _v "$BUS/DDR/soc:qcom,memlat:ddr:prime/min_freq"; kv p_ddr       "$_v"
     pm_get _v "$BUS/LLCC/soc:qcom,memlat:llcc:prime/min_freq"; kv p_llcc    "$_v"
     kv p_watchdog "$(settings get global watchdog_timeout_millis 2>/dev/null)"
+    # ---- storage / zram / conflicts (full only) ----
+    _zalgo=""; _zorig=""; _zcompr=""; _zdisk=""; _zwb=0
+    if [ -d /sys/block/zram0 ]; then
+        _zalgo=$(sed -n 's/.*\[\([^]]*\)\].*/\1/p' /sys/block/zram0/comp_algorithm 2>/dev/null)
+        _zds=$(pm_cat /sys/block/zram0/disksize | tr -d ' \t\r\n')
+        pm_num "$_zds" && _zdisk=$((_zds / 1048576))
+        _zmm=$(pm_cat /sys/block/zram0/mm_stat)
+        set -- $_zmm
+        pm_num "${1:-}" && _zorig=$(( $1 / 1048576 ))
+        pm_num "${2:-}" && _zcompr=$(( $2 / 1048576 ))
+        _zbd=$(pm_cat /sys/block/zram0/backing_dev | tr -d ' \t\r\n')
+        if [ -e /sys/block/zram0/writeback ] && [ -n "$_zbd" ] && [ "$_zbd" != "none" ] && [ "$_zbd" != "chp" ]; then
+            _zwb=1
+        fi
+    fi
+    kv zram_algo "$_zalgo"
+    kv zram_orig_mb "$_zorig"
+    kv zram_compr_mb "$_zcompr"
+    kv zram_disk_mb "$_zdisk"
+    kv zram_wb "$_zwb"
+    _ufs=$(pm_ufs_health 2>/dev/null)
+    kv ufs_life "${_ufs%%|*}"
+    kv ufs_eol "${_ufs#*|}"
+    _cfn=0; _cfl=""
+    while IFS='|' read -r _cid _reason; do
+        [ -n "$_cid" ] || continue
+        _cfn=$((_cfn + 1))
+        if [ -z "$_cfl" ]; then _cfl="$_cid"; else _cfl="$_cfl,$_cid"; fi
+    done <<PM_CONFLICTS
+$(pm_scan_conflicts 2>/dev/null)
+PM_CONFLICTS
+    kv conflict_n "$_cfn"
+    kv conflicts "$_cfl"
 fi

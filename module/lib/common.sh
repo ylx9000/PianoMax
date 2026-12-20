@@ -62,7 +62,7 @@ PM_LOG_MAX=262144
 PM_LOG_KEEP=1800
 pm_log_trim() {
     [ -f "$PM_LOG" ] || return 0
-    sz=$(wc -c < "$PM_LOG" 2>/dev/null)
+    sz=$(wc -c 2>/dev/null < "$PM_LOG")
     [ "${sz:-0}" -gt "$PM_LOG_MAX" ] || return 0
     tail -n "$PM_LOG_KEEP" "$PM_LOG" > "$PM_LOG.tmp" 2>/dev/null && mv "$PM_LOG.tmp" "$PM_LOG"
 }
@@ -70,6 +70,7 @@ pm_log_trim() {
 pm_cat() { cat "$1" 2>/dev/null; }
 
 PM_FAILS=0
+PM_SKIPS=0
 pm_wr() {
     [ -e "$1" ] || { PM_FAILS=$((PM_FAILS + 1)); pm_loge "wr_miss: node absent $1"; return 1; }
     if pm_remember "$1" && echo "$2" > "$1" 2>/dev/null; then return 0; fi
@@ -77,28 +78,27 @@ pm_wr() {
 }
 
 pm_wr_opt() {
-    [ -e "$1" ] || return 0
+    [ -e "$1" ] || { PM_SKIPS=$((PM_SKIPS + 1)); return 0; }
     _pm_had=0
     [ -s "$PM_SAVED/${1#/}" ] && _pm_had=1
     if pm_remember "$1" && echo "$2" > "$1" 2>/dev/null; then return 0; fi
     [ "$_pm_had" = 1 ] || rm -f "$PM_SAVED/${1#/}"
+    PM_SKIPS=$((PM_SKIPS + 1))
     pm_logd "wr_opt: skipped $1 value=$2"
     return 0
 }
 
 pm_pin_opt() {
-    [ -e "$1" ] || return 0
+    [ -e "$1" ] || { PM_SKIPS=$((PM_SKIPS + 1)); return 0; }
     _pm_had=0; [ -s "$PM_SAVED/${1#/}" ] && _pm_had=1
     _pm_mf="$PM_SAVED/modes/${1#/}"
     _pm_hadm=0; [ -s "$_pm_mf" ] && _pm_hadm=1
     _pm_m=""
-    pm_remember "$1" || return 0
+    pm_remember "$1" || { PM_SKIPS=$((PM_SKIPS + 1)); return 0; }
     if [ "$_pm_hadm" = 0 ]; then
         _pm_m=$(stat -c %a "$1" 2>/dev/null)
-        if ! { pm_num "$_pm_m" && mkdir -p "${_pm_mf%/*}" && pm_atomic "$_pm_mf" "$_pm_m"; }; then
-            [ "$_pm_had" = 1 ] || rm -f "$PM_SAVED/${1#/}"
-            pm_logw "pin_opt: skipped without mode snapshot $1"
-            return 0
+        if pm_num "$_pm_m"; then
+            mkdir -p "${_pm_mf%/*}" && pm_atomic "$_pm_mf" "$_pm_m"
         fi
     fi
     chmod 644 "$1" 2>/dev/null || true
@@ -111,6 +111,7 @@ pm_pin_opt() {
         rm -f "$_pm_mf"
     fi
     [ "$_pm_had" = 1 ] || rm -f "$PM_SAVED/${1#/}"
+    PM_SKIPS=$((PM_SKIPS + 1))
     pm_logd "pin_opt: skipped $1 value=$2"
     return 0
 }
@@ -160,7 +161,7 @@ pm_state_rebuild() {
         pm_config_valid && return 0
     fi
     _rb=""
-    IFS= read -r _rb < "$PM_PROFILE" 2>/dev/null
+    IFS= read -r _rb 2>/dev/null < "$PM_PROFILE"
     if [ "$1" = balanced ] || [ -f "$PM_DIR/.config_pending" ]; then _rb=均衡; fi
     case "$_rb" in
         省电) _rbk=powersave ;;
@@ -168,7 +169,7 @@ pm_state_rebuild() {
         性能) _rbk=performance ;;
         极限) _rbk=extreme ;;
         狂暴) _rbk=overdrive ;;
-        *) _rbk=balanced ;;
+        *) _rbk=overdrive ;;
     esac
     _rbl=""
     [ -s "$PM_DIR/presets.txt" ] && \
@@ -177,6 +178,24 @@ pm_state_rebuild() {
     set -- $_rbl
     shift
     pm_save_profile "$@" || return 1
+    if [ "$_rbk" = overdrive ]; then
+        pm_atomic "$PM_NOLIMIT" 1
+        pm_atomic "$PM_CPUIDLE" 1
+        pm_atomic "$PM_JOYOSE" 1
+        pm_atomic "$PM_MIN_TARGET" "$2 $3"
+        pm_atomic "$PM_GPU_MINP" 0
+    elif [ "$_rbk" = extreme ]; then
+        rm -f "$PM_NOLIMIT" "$PM_CPUIDLE" "$PM_JOYOSE"
+        pm_atomic "$PM_MIN_TARGET" "2400000 2841600"
+        pm_atomic "$PM_GPU_MINP" 3
+    elif [ "$_rbk" = performance ]; then
+        rm -f "$PM_NOLIMIT" "$PM_CPUIDLE" "$PM_JOYOSE"
+        pm_atomic "$PM_MIN_TARGET" "1555200 1958400"
+        pm_atomic "$PM_GPU_MINP" 6
+    else
+        rm -f "$PM_NOLIMIT" "$PM_CPUIDLE" "$PM_JOYOSE" "$PM_MIN_TARGET" "$PM_GPU_MINP"
+    fi
+    rm -f "$PM_DIR/.gov"
     pm_logn "state_rebuild: from preset $_rbk"
     return 0
 }
@@ -187,7 +206,7 @@ PM_TRIPS=60000
 pm_trip_pair_vars() {
     PM_TRIPC=105000; PM_TRIPS=60000
     _tp_v=""
-    IFS= read -r _tp_v < "$PM_TRIP" 2>/dev/null || _tp_v=""
+    IFS= read -r _tp_v 2>/dev/null < "$PM_TRIP" || _tp_v=""
     if [ -n "$_tp_v" ]; then
         _tp_x=${_tp_v%% *}
         _tp_y=${_tp_v#* }
@@ -205,9 +224,9 @@ pm_trip_pair() {
 pm_trip_compute() { set -- $(pm_trip_pair); echo "$1"; }
 pm_trip_skin()    { set -- $(pm_trip_pair); echo "$2"; }
 
-pm_gpu_level() { pm_get v "$PM_GPU"; pm_num "$v" && echo "$v" || echo 0; }
+pm_gpu_level() { v=$(pm_cat "$PM_GPU" | tr -d ' '); pm_num "$v" && echo "$v" || echo 0; }
 pm_gpu_minp() {
-    pm_get v "$PM_GPU_MINP"
+    v=$(pm_cat "$PM_GPU_MINP" | tr -d ' ')
     if pm_num "$v" && [ "$v" -ge 0 ] && [ "$v" -le 13 ]; then
         echo "$v"
         return 0
@@ -219,18 +238,18 @@ pm_gpu_minp() {
         *)           echo 12 ;;
     esac
 }
-pm_bus_ddr()   { v=""; read -r v _unused 2>/dev/null < "$PM_BUS"; pm_num "$v" && echo "$v" || echo 4761000; }
-pm_bus_llcc()  { v=""; read -r _unused v 2>/dev/null < "$PM_BUS"; pm_num "$v" && echo "$v" || echo 1211000; }
+pm_bus_ddr()   { v=$(pm_cat "$PM_BUS" | cut -d' ' -f1); pm_num "$v" && echo "$v" || echo 4761000; }
+pm_bus_llcc()  { v=$(pm_cat "$PM_BUS" | cut -d' ' -f2); pm_num "$v" && echo "$v" || echo 1211000; }
 
 pm_zones_kernel() {
     v=""
-    IFS= read -r v < "$PM_ZONES" 2>/dev/null
+    IFS= read -r v 2>/dev/null < "$PM_ZONES"
     [ "$v" = module ] && pm_rom_supported && echo no || echo yes
 }
 pm_profile_name() {
     v=""
-    IFS= read -r v < "$PM_PROFILE" 2>/dev/null
-    [ -n "$v" ] && echo "$v" || echo 均衡
+    IFS= read -r v 2>/dev/null < "$PM_PROFILE"
+    [ -n "$v" ] && echo "$v" || echo 狂暴
 }
 
 # Only cache scaling_available_frequencies when it still includes cpuinfo_max_freq.
@@ -240,17 +259,17 @@ pm_ladder_var() {
     _pl_key=${_pl_dir##*/}
     _pl_cache="$PM_DIR/.ladder-$_pl_key"
     _pl_hw=""
-    IFS= read -r _pl_hw < "$_pl_dir/cpuinfo_max_freq" 2>/dev/null
+    IFS= read -r _pl_hw 2>/dev/null < "$_pl_dir/cpuinfo_max_freq"
     _pl=""
     if [ -s "$_pl_cache" ]; then
-        IFS= read -r _pl < "$_pl_cache" 2>/dev/null
+        IFS= read -r _pl 2>/dev/null < "$_pl_cache"
         case " $_pl " in
             *" $_pl_hw "*) ;;
             *) _pl=""; rm -f "$_pl_cache" 2>/dev/null ;;
         esac
     fi
     if [ -z "$_pl" ]; then
-        IFS= read -r _pl < "$_pl_dir/scaling_available_frequencies" 2>/dev/null
+        IFS= read -r _pl 2>/dev/null < "$_pl_dir/scaling_available_frequencies"
         case " $_pl " in
             *" $_pl_hw "*) echo "$_pl" > "$_pl_cache" 2>/dev/null ;;
         esac
@@ -285,16 +304,16 @@ pm_step_down() {
     echo "$PM_STEP_VAL"
 }
 
-pm_stage0() { v=""; read -r v _unused 2>/dev/null < "$PM_STAGE"; pm_num "$v" && echo "$v"; }
-pm_stage6() { v=""; read -r _unused v 2>/dev/null < "$PM_STAGE"; pm_num "$v" && echo "$v"; }
-pm_base0()  { v=""; read -r v _unused 2>/dev/null < "$PM_TARGET"; pm_num "$v" && echo "$v" || echo 3532800; }
-pm_base6()  { v=""; read -r _unused v 2>/dev/null < "$PM_TARGET"; pm_num "$v" && echo "$v" || echo 4320000; }
+pm_stage0() { v=$(pm_cat "$PM_STAGE" | cut -d' ' -f1); pm_num "$v" && echo "$v"; }
+pm_stage6() { v=$(pm_cat "$PM_STAGE" | cut -d' ' -f2); pm_num "$v" && echo "$v"; }
+pm_base0()  { v=$(pm_cat "$PM_TARGET" | cut -d' ' -f1); pm_num "$v" && echo "$v" || echo 3532800; }
+pm_base6()  { v=$(pm_cat "$PM_TARGET" | cut -d' ' -f2); pm_num "$v" && echo "$v" || echo 4320000; }
 
 pm_target0() { v=$(pm_stage0); [ -n "$v" ] && echo "$v" || pm_base0; }
 pm_target6() { v=$(pm_stage6); [ -n "$v" ] && echo "$v" || pm_base6; }
 
 pm_min0() {
-    v=""; read -r v _unused 2>/dev/null < "$PM_MIN_TARGET"
+    v=$(pm_cat "$PM_MIN_TARGET" | cut -d' ' -f1)
     if pm_num "$v"; then echo "$v"; return 0; fi
     [ "$(pm_zones_kernel)" = no ] || return 0
     case "$(pm_preset_key)" in
@@ -304,7 +323,7 @@ pm_min0() {
     esac
 }
 pm_min6() {
-    v=""; read -r _unused v 2>/dev/null < "$PM_MIN_TARGET"
+    v=$(pm_cat "$PM_MIN_TARGET" | cut -d' ' -f2)
     if pm_num "$v"; then echo "$v"; return 0; fi
     [ "$(pm_zones_kernel)" = no ] || return 0
     case "$(pm_preset_key)" in
@@ -317,8 +336,8 @@ pm_min6() {
 pm_guard_pid() {
     p=""
     pm_get p "$PM_DIR/.guard_lock/pid" || return 1
-    pm_owner_live "$p" &&
-        tr '\000' '\n' < "/proc/$p/cmdline" 2>/dev/null | grep -Fxq "$PM_DIR/guard.sh" || return 1
+    pm_num "$p" && [ -d "/proc/$p" ] &&
+        tr '\000' '\n' 2>/dev/null < "/proc/$p/cmdline" | grep -Fxq "$PM_DIR/guard.sh" || return 1
     echo "$p"
 }
 
@@ -364,4 +383,78 @@ pm_guard_stop() {
         sleep 0.5
         n=$((n+1))
     done
+}
+
+# Read-only scan of other active KernelSU/Magisk modules touching thermal or CPU/GPU ceilings.
+pm_scan_conflicts() {
+    _sc_root=/data/adb/modules
+    [ -d "$_sc_root" ] || return 0
+    for _md in "$_sc_root"/*; do
+        [ -d "$_md" ] || continue
+        _mid=${_md##*/}
+        [ "$_mid" = "pianomax" ] && continue
+        [ -f "$_md/disable" ] || [ -f "$_md/remove" ] && continue
+        _reason=""
+        for _sub in "$_md/system" "$_md/vendor" "$_md/odm"; do
+            [ -d "$_sub" ] || continue
+            _hit=$(find "$_sub" -type f \( -name '*thermal*' -o -name 'perfboostsconfig.xml' \) 2>/dev/null | head -n 1)
+            if [ -n "$_hit" ]; then
+                case "$_hit" in
+                    *perfboostsconfig.xml) _reason="perfboostsconfig.xml" ;;
+                    *) _reason="thermal override" ;;
+                esac
+                break
+            fi
+        done
+        if [ -z "$_reason" ]; then
+            for _sh in "$_md"/service.sh "$_md"/post-fs-data.sh; do
+                [ -f "$_sh" ] || continue
+                if grep -Eq 'mi_thermald|scaling_max_freq|max_pwrlevel' "$_sh" 2>/dev/null; then
+                    _reason="tuning script"
+                    break
+                fi
+            done
+        fi
+        [ -n "$_reason" ] && echo "$_mid|$_reason"
+    done
+    return 0
+}
+
+# Read-only UFS wear estimation helper; outputs "<life_pct>|<eol_pct>".
+pm_ufs_health() {
+    _est=""
+    _eol=""
+    _hdir=/sys/devices/platform/soc/1d84000.ufshc/health_descriptor
+    _dump=/sys/devices/virtual/mi_memory/mi_memory_device/ufshcd0/dump_health_desc
+    if [ -r "$_hdir/life_time_estimation_a" ]; then
+        _est=$(pm_cat "$_hdir/life_time_estimation_a" | tr -d ' \t\r\n')
+    fi
+    if [ -r "$_hdir/eol_info" ]; then
+        _eol=$(pm_cat "$_hdir/eol_info" | tr -d ' \t\r\n')
+    fi
+    if { [ -z "$_est" ] || [ -z "$_eol" ]; } && [ -r "$_dump" ]; then
+        [ -z "$_est" ] && _est=$(grep -m1 'bDeviceLifeTimeEstA' "$_dump" 2>/dev/null | sed 's/.*=[[:space:]]*//' | tr -d ' \t\r\n')
+        [ -z "$_eol" ] && _eol=$(grep -m1 'bPreEOLInfo' "$_dump" 2>/dev/null | sed 's/.*=[[:space:]]*//' | tr -d ' \t\r\n')
+    fi
+    case "$(printf '%s' "$_est" | tr 'A-F' 'a-f')" in
+        0x01|0x1) _life="0%-10%" ;;
+        0x02|0x2) _life="10%-20%" ;;
+        0x03|0x3) _life="20%-30%" ;;
+        0x04|0x4) _life="30%-40%" ;;
+        0x05|0x5) _life="40%-50%" ;;
+        0x06|0x6) _life="50%-60%" ;;
+        0x07|0x7) _life="60%-70%" ;;
+        0x08|0x8) _life="70%-80%" ;;
+        0x09|0x9) _life="80%-90%" ;;
+        0x0a|0xa) _life="90%-100%" ;;
+        0x0b|0xb) _life=">100%" ;;
+        *)        _life="-" ;;
+    esac
+    case "$(printf '%s' "$_eol" | tr 'A-F' 'a-f')" in
+        0x01|0x1) _eols="<80%" ;;
+        0x02|0x2) _eols="~80%" ;;
+        0x03|0x3) _eols=">90%" ;;
+        *)        _eols="-" ;;
+    esac
+    echo "$_life|$_eols"
 }

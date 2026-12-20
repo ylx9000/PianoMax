@@ -17,14 +17,16 @@ const html = fs.readFileSync('module/webroot/index.html')
       window.ksu = {exec(cmd, _, cb) {
         calls.push(cmd.split('/').at(-1))
         const output = cmd.endsWith(' full')
-          ? 'state=on\nguard=123\nthermald=running\nmax0=2400000\nmax6=2841600\np_target=2400000 2841600\ncur6=1017600\ngov=schedutil\nt_hot=39\nt_skin=33\ntrip_s=55\ntrip_c=100\np_min_free=20480\nprofile=均衡'
+          ? 'state=on\nguard=123\nthermald=running\nmax0=2400000\nmax6=2841600\np_target=2400000 2841600\ncur6=1017600\ngov=schedutil\nt_hot=39\nt_skin=33\ntrip_s=55\ntrip_c=100\np_min_free=20480\nprofile=均衡\nzram_algo=lz4\nzram_orig_mb=1200\nzram_compr_mb=400\nzram_disk_mb=4096\nufs_life=10%-20%\nufs_eol=<80%\nconflict_n=1\nconflicts=other_perf'
           : cmd.includes(' log ')
             ? '12-20 08:00:00 E thermal verify daemon reload unconfirmed\n12-20 08:00:01 N ui ui_action off (from webui)'
             : cmd.endsWith(' diag')
               ? '==== 1. module presence ====\n[ OK ] module enabled'
               : cmd.endsWith(' export_log')
                 ? 'ok:/sdcard/Download/PianoMax-log-test.txt'
-                : cmd.endsWith(' on') ? 'warn:partial:2' : 'ok:on'
+                : cmd.endsWith(' compact')
+                  ? 'ok:128'
+                  : cmd.endsWith(' on') ? 'warn:partial:2' : 'ok:on'
         setTimeout(() => window[cb]('0',output,''),2)
       }}
     })
@@ -81,21 +83,31 @@ const html = fs.readFileSync('module/webroot/index.html')
       render({...base,hold:'on',restore_pending:'0',gpu_lvl:'6',p_gpu:'6',max6:'4320000'})
       obs.cpuDrift = label()
       render({...base,nolimit:'1',hold:'nolimit',zones:'module',table:'overdrive',profile:'狂暴'})
-      obs.odDrift = label()
-      const active={...base,nolimit:'1',hold:'nolimit',zones:'module',table:'overdrive',profile:'狂暴',
-        p_target:'3532800 4320000',max0:'3532800',max6:'4320000',min0:'3532800',min6:'4320000',
-        gpu_lvl:'0',gpu_floor_live:'0',p_gpu:'0',gov:'performance',gov6:'performance',
-        ddr_floor:'4761000',llcc_floor:'1211000'}
-      render(active)
       obs.nolimit = label()
-      obs.verify = document.querySelector('#odSummary').textContent
-      render({...active,gov6:'walt',llcc_floor:'533000'})
-      obs.changed = document.querySelector('#odSummary').textContent
-      render({...active,gov6:''})
-      obs.missing = document.querySelector('#odSummary').textContent
-      render({...active,state:'off',restore_pending:'1',recovery:'reload'})
-      obs.awaiting = document.querySelector('#vDesc').textContent
-      render({...active,restore_pending:'0',recovery:'idle'})
+      const od = {...base,profile:'狂暴',hold:'nolimit',nolimit:'1',zones:'module',table:'overdrive',max0:'3532800',min0:'3532800',max6:'4320000',min6:'4320000',p_target:'3532800 4320000',p_cpu_min0:'3532800',p_cpu_min6:'4320000',gov:'performance',gov6:'performance',d_gov:'performance',gpu_lvl:'0',p_gpu:'0',gpu_floor_live:'0',p_gpu_minp:'0',ddr_floor:'4761000',p_ddr_target:'4761000',llcc_floor:'1211000',p_llcc_target:'1211000'}
+      const liveRun = () => document.querySelector('#runCard').textContent
+      render(od)
+      obs.odAligned = liveRun()
+      // Manual slider adjustment updates active targets; policy check must still report aligned.
+      render({...od,max0:'2400000',min0:'2400000',p_target:'2400000 4320000',p_cpu_min0:'2400000'})
+      obs.odCustomAligned = liveRun()
+      render({...od,gov6:'walt',ddr_floor:'',skin_source:'board',t_hot_zone:'cpuss-0'})
+      obs.odDiff = liveRun()
+      obs.skinSource = document.querySelector('#tmaxSub').textContent
+      obs.tempTitles = document.querySelector('#tempCard').textContent
+      render({...od,restore_pending:'1'})
+      obs.odPending = label()
+      render({...base,nolimit:'1',sensors_valid:'0',restore_pending:'0'})
+      obs.odNoSensor = label()
+      // setValue must accept warn:partial: responses (e.g. nolimit enable with optional node skips).
+      calls.length = 0
+      const partialExec = window.ksu.exec
+      window.ksu.exec = (cmd, opt, cb) => {
+        if (cmd.includes('set nolimit 1')) { setTimeout(() => window[cb]('0', 'warn:partial:2', ''), 2); return }
+        partialExec(cmd, opt, cb)
+      }
+      obs.partialSet = await setValue('nolimit', '1')
+      window.ksu.exec = partialExec
       obs.hasOverdrive = !!document.querySelector('#profRow button[data-k="overdrive"]')
       render({...base,nolimit:'1',hold:'tripped apply_failed',zones:'module',table:'overdrive',profile:'狂暴'})
       obs.nolimitTripped = label()
@@ -140,6 +152,13 @@ const html = fs.readFileSync('module/webroot/index.html')
       document.querySelector('#btnExportLog').click()
       await wait()
       obs.exportCmd = calls[0]
+      obs.memText = document.querySelector('#memLive').textContent
+      obs.runText = document.querySelector('#runCard').textContent
+      document.querySelector('button[data-p=pMem]').click()
+      calls.length = 0
+      document.querySelector('#btnCompact').click()
+      await wait()
+      obs.compactCmd = calls[0]
       return obs
     })
     assert.equal(result.idle,'正常运行')
@@ -155,12 +174,16 @@ const html = fs.readFileSync('module/webroot/index.html')
     assert.equal(result.retryCommand,'control.sh restore')
     assert.equal(result.cpuDrift,'上限偏离设定')
     assert.equal(result.gpuDrift,'上限偏离设定')
-    assert.equal(result.odDrift,'上限偏离设定')
-    assert.equal(result.verify,'10 项目标一致')
-    assert.equal(result.changed,'2 项偏离最高目标')
-    assert.equal(result.missing,'缺少 1 项读数')
-    assert.match(result.awaiting,/重载未确认/)
     assert.equal(result.nolimit,'狂暴无降档运行中')
+    assert.match(result.odAligned,/10 项策略一致/)
+    assert.match(result.odCustomAligned,/10 项策略一致/)
+    assert.match(result.odDiff,/偏离 大核调度.*缺读数 DDR/)
+    assert.match(result.skinSource,/cpuss-0.*主板代用/)
+    assert.match(result.tempTitles,/主板代用/)
+    assert.equal(result.odPending,'还原未完成')
+    assert.equal(result.odNoSensor,'温度读数不完整')
+    assert.equal(result.partialSet.ok,true)
+    assert.match(result.partialSet.msg,/跳过/)
     assert.equal(result.nolimitTripped,'保护已触发')
     assert.equal(result.hasOverdrive,true)
     assert.equal(result.invalid,'温度读数不完整')
@@ -174,6 +197,22 @@ const html = fs.readFileSync('module/webroot/index.html')
     assert.doesNotMatch(result.logWarnOnly,/ui_action/)
     assert.match(result.diagView,/module enabled/)
     assert.equal(result.exportCmd,'control.sh export_log')
+    assert.match(result.memText,/lz4.*1200\/400 MB/)
+    assert.match(result.runText,/10%-20%.*<80%/)
+    assert.match(result.runText,/1 个（other_perf）/)
+    assert.equal(result.compactCmd,'control.sh compact')
+    for (const [width,height] of [[360,800],[420,840],[834,1194],[1280,800]]) {
+      await page.setViewportSize({width,height})
+      const excess = await page.evaluate(async () => {
+        document.querySelector('button[data-p=pSys]').click()
+        clearTimeout(refreshT)
+        render({...SNAP,state:'on',hold:'nolimit',guard:'123',nolimit:'1',profile:'狂暴',t_hot:'59',t_skin:'31',max0:'123',max6:'456',gov:'walt',gov6:'walt',conflicts:'repeated_long_id'.repeat(9),conflict_n:'1'})
+        await new Promise(resolve => setTimeout(resolve, 150))
+        const card = document.querySelector('#runCard')
+        return Math.max(card.scrollWidth - card.clientWidth, ...Array.from(card.querySelectorAll('.val'), el => el.scrollWidth - el.clientWidth))
+      })
+      assert.ok(excess <= 1, 'runtime card overflow ' + excess + ' at ' + width)
+    }
     assert.deepEqual(errors,[])
     console.log('WebUI regression checks passed')
   } finally { await browser.close() }

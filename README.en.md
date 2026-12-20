@@ -20,20 +20,20 @@
 
 </div>
 
-- **Five presets** cover Power save / Balanced / Performance / Extreme / Overdrive. Fresh installs start on **Balanced** (kernel thermal control); clean upgrades keep the selected preset name and off-flag. Selecting **Overdrive** continuously requests `3.5328 / 4.320 GHz` CPU floors and caps, `1100 MHz` GPU (level 0 at both ends), DDR `4761 MHz`, and LLCC `1211 MHz` with `dynamic_tj=1105105` and 28-scene thermal override, while retaining emergency restoration on overheat, invalid sensors, or `mi_thermald` failure.
-- **10-item policy sync & GPU latch clearing**: the guard checks both CPU clusters (floors, ceilings, governors), GPU levels, and DDR/LLCC targets roughly once per second, re-reading and re-writing changed items under the writer lock while keeping `sconfig=-1` and clearing `cooling_device(type=gpu)` latches.
-- **Five-tab WebUI** with `nolimit` mode, Joyose suppression, CPU floor clocks, GPU `min_pwrlevel`, `cpuidle` disable, WALT `upmigrate`, 10-item policy read-back vs live clock display on Overdrive, log filtering/copying, and private diagnostic export. First-write snapshots are kept for clean restore, alongside a 40-second boot-loop guard and pre-upgrade recovery checks.
+- **Five presets** cover Power save / Balanced / Performance / Extreme / Overdrive. Fresh installs start on **Overdrive**, locking CPU at `3.53 / 4.32 GHz`, GPU at `1100 MHz`, DDR `4761 MHz`, LLCC `1211 MHz`, with 28-scene thermal override, `dynamic_tj=1105105`, and `nolimit` mode enabled.
+- **Dual-channel active repin & GPU latch clearing**: the guard actively enforces both `cpu_limits` and `scaling_max_freq`, pins CPU/GPU minimum floors, locks `sconfig=-1`, and clears `cooling_device(type=gpu)` thermal latches.
+- **Five-tab WebUI** with `nolimit` mode, Joyose suppression, CPU floor clocks, GPU `min_pwrlevel`, `cpuidle` disable, WALT `upmigrate`, one-tap cooldown unlock, ZRAM status & gentle reclaim, and live log viewer / 10-section diagnostic sweep / privacy-safe 10-section remote diagnostic bundle TXT export (full thermal zones, cooling devices, `bus_dcvs`/LPM probing, filtered `dmesg`/`logcat`, and top-15 error aggregation). First-write snapshots are kept for clean restore, alongside 40-second boot-loop protection and OTA thermal pre-unlock.
 
 > [!WARNING]
-> Only the Xiaomi Pad 8 Pro (`piano` / SM8750P, Android 16–17 / HyperOS 3–4, KernelSU) is supported. Selecting **Overdrive** continuously requests peak clocks and replaces 28 scene thermal tables, which significantly increases surface temperature, power draw, and battery stress. Emergency restoration remains active for over-temperature (`120 / 90 °C`), invalid key sensors, and `mi_thermald` failure, though those thresholds are high and not safe operating temperatures. This build was checked against 7 official China images across HyperOS 3 (`OS3.0.3.0`–`OS3.0.309.0`) and HyperOS 4 (`OS4.0.4.0`–`OS4.0.6.0`), passed CI, dual-shell Linux simulation, 60-second sustained correction, and offline Chromium WebUI tests, and still needs on-device measurements of clocks, temperature, power, and frame rates. **Read the [disclaimer and risk notice](DISCLAIMER.en.md) before flashing.**
+> Only the Xiaomi Pad 8 Pro (`piano` / SM8750P, Android 16–17 / HyperOS 3–4, KernelSU) is supported. **Fresh installs start on Overdrive with `nolimit=1` enabled by default (software backoff and tripwires off)**, which significantly increases surface temperature, power draw, and battery stress. This build was analyzed against 7 official China images across HyperOS 3 (`OS3.0.3.0`–`OS3.0.309.0`) and HyperOS 4 (`OS4.0.4.0`–`OS4.0.6.0`), passed local CI and offline regression checks, and still needs on-device verification. **Read the [disclaimer and risk notice](DISCLAIMER.en.md) before flashing.**
 >
-> **Upgrading?** Turn off the master switch in the old WebUI and confirm restoration is complete before installing. Incomplete restorations, pending reloads, or incomplete legacy backups block upgrades and preserve existing originals. Reboot and check diagnostics and thermal service state. See the [release notes](release/RELEASE-NOTES-beta.11.md).
+> **Upgrading?** Turn off the master switch in the old WebUI and verify restoration if active. Upgrades abort if `.restore_pending` or `.applying` is still present; clean upgrades preserve the selected preset name and clear stale `.tripped` / `.stage` / `.level` / `.ota_detected` latches. Reboot and check the preset and thermal mode. See the [release notes](release/RELEASE-NOTES-beta.12.md).
 
 ## Download & Install
 
 <div align="center">
 
-[![Download](https://img.shields.io/badge/Download-PianoMax--v1.0.0--beta.11.zip-2ea44f?style=for-the-badge&logo=github)](https://github.com/ylx9000/PianoMax/releases/download/v1.0.0-beta.11/PianoMax-v1.0.0-beta.11.zip)
+[![Download](https://img.shields.io/badge/Download-PianoMax--v1.0.0--beta.12.zip-2ea44f?style=for-the-badge&logo=github)](https://github.com/ylx9000/PianoMax/releases/download/v1.0.0-beta.12/PianoMax-v1.0.0-beta.12.zip)
 
 </div>
 
@@ -45,7 +45,7 @@ Older versions are on [Releases](https://github.com/ylx9000/PianoMax/releases). 
 
 ## WebUI Preview
 
-Open from the KernelSU module card. Five tabs (**performance, thermal, memory, scheduler, system**) with a single-channel SVG Liquid Glass dock (dual-layer GPU cross-fade between resting pill and floating lens, zero reflow), optical-refraction toggles, "Liquid Glass" fallback and reduced-motion options on the System tab, automatic dark/light theme, narrow-screen layout, 10-item policy comparison separated from live clocks on Overdrive, read-back verification ("applied" / "snapped" / "clamped" / "not written"), distinct pending-restore / pending-reload / off states, per-parameter `?` explanation sheets, and filtered log copy.
+Open from the KernelSU module card. Five tabs (**performance, thermal, memory, scheduler, system**) with a single-channel SVG Liquid Glass dock (dual-layer GPU cross-fade between resting pill and floating lens, zero reflow), optical-refraction toggles, a dedicated "Liquid Glass" fallback toggle on the System tab, automatic dark/light theme, read-back verification ("applied" / "snapped" / "clamped" / "not written"), per-parameter `?` explanation sheets, and a live filterable audit log viewer.
 
 <p align="center">
 <picture>
@@ -66,18 +66,18 @@ Open from the KernelSU module card. Five tabs (**performance, thermal, memory, s
 
 ## The Five Presets
 
-Switching presets commits CPU / GPU floors and ceilings, governors, DDR / LLCC targets, tripwires, thermal tables, and preset-specific flags together. **Extreme** keeps staged thermal backoff and recovery; **Overdrive** has no timed window and skips staged backoff while retaining emergency restoration.
+Switching presets updates CPU / GPU ceilings and floors, DDR / LLCC targets, tripwires, thermal tables, and preset-specific flags. **Extreme** keeps thermal protection active; **Overdrive** locks full clocks without backoff.
 
 | Preset | LITTLE | Prime | CPU floor | GPU cap / floor | DDR | LLCC | Silicon / Skin trip | Soft thermal |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 省电 (powersave) | 1555200 | 1958400 | auto | 389 MHz / 12 | 1353000 | 533000 | 90 / 50 °C | kernel |
-| 均衡 (balanced) | 2400000 | 2841600 | auto | 660 MHz / 12 | 3187000 | 933000 | 100 / 55 °C | kernel |
-| 性能 (performance) | 3321600 | 3993600 | 1555200 / 1958400 | level 2 / 6 | 4224000 | 1066000 | 108 / 68 °C | 28-scene module |
-| 极限 (extreme) | 3532800 | 4320000 | 2400000 / 2841600 | 1100 MHz / 3 | 4761000 | 1211000 | 112 / 78 °C | 28-scene (staged) |
-| 狂暴 (overdrive) | 3532800 | 4320000 | 3532800 / 4320000 | 1100 MHz / 0 | 4761000 | 1211000 | 120 / 90 °C | 28-scene + sustained target |
+| 省电 (powersave) | 1555200 | 1958400 | auto | 389 MHz / 12 | 1353000 | 533000 | 98 / 58 °C | kernel |
+| 均衡 (balanced) | 2400000 | 2841600 | auto | 660 MHz / 12 | 3187000 | 933000 | 105 / 62 °C | kernel |
+| 性能 (performance) | 3321600 | 3993600 | 1555200 / 1958400 | level 2 / 6 | 4224000 | 1066000 | 112 / 74 °C | 28-scene module |
+| 极限 (extreme) | 3532800 | 4320000 | 2400000 / 2841600 | 1100 MHz / 3 | 4761000 | 1211000 | 116 / 82 °C | 28-scene (fused) |
+| 狂暴 (overdrive) | 3532800 | 4320000 | 3532800 / 4320000 | 1100 MHz / 0 | 4761000 | 1211000 | 120 / 90 °C | 28-scene + nolimit |
 
 - **Power save / Balanced** default to kernel thermal control. **Performance / Extreme / Overdrive** deploy 28 scene thermal tables by default on `piano` devices when `/data/vendor/thermal/config` exists.
-- The GPU column is a **cap**. Idle clocks drop on demand. Check `max_gpuclk` on the System tab for the effective ceiling; Overdrive displays the 10 policy settings separately from live clocks.
+- The GPU column is a **cap**. Idle clocks drop on demand. Check `max_gpuclk` on the System tab for the effective ceiling.
 - The example below selects Balanced. Substitute `powersave`, `performance`, `extreme`, or `overdrive` for the other presets. The last command restores saved values and switches the module off.
 
 ```sh
@@ -104,16 +104,16 @@ If coexistence is unavoidable, disable the frequency and thermal portions of the
 
 ## FAQ
 
-- **Battery life?** There are no comparable on-device runs for this build yet. Fresh installs default to Balanced; step up as needed.
+- **Battery life?** There are no comparable on-device runs for this build yet. Start with Balanced for daily use and step up as needed.
 - **Why won’t thermal takeover enable?** Power save does not offer takeover; the other presets require `ro.product.device=piano` and `/data/vendor/thermal/config`.
 - **Why does the GPU show 389 MHz?** On Balanced the GPU can idle at 389 MHz with a 660 MHz cap. Check `thermal_pwrlevel` and `max_gpuclk` for thermal limits.
-- **Why can’t I switch presets after the temperature drops below the tripwire?** In normal mode, after stepping down, silicon and skin must stay at least `5 / 3 °C` below their tripwires for **20 seconds** (`10 / 5 °C` for 20 seconds after a full restore). You can also tap `clear_trip` on the Thermal tab to clear the cooldown lock.
-- **What if switching off returns `err:restore_failed` or shows pending reload?** The System tab separates pending restore, pending reload, and normal off states. Check the log or private `exports/` diagnostic file for failed items, and keep `/data/adb/.pianomax/` backups, manifests, and guard markers intact.
+- **Why can’t I switch presets after the temperature drops below the tripwire?** In normal mode, after stepping down, silicon and skin must stay at least `3 / 2 °C` below their tripwires for **15 seconds** (`6 / 3 °C` for 15 seconds after a full restore). You can also tap `clear_trip` on the Thermal tab to clear the cooldown lock.
+- **What if switching off returns `err:restore_failed`?** Look for `restore_failed` in the log, check the affected node or thermal table and retry. Keep `/data/adb/.pianomax/` intact for the original table and saved settings.
 
 ## Known Limitations
 
-- Overdrive enables `nolimit=1` by default and skips staged software backoff, retaining emergency restoration only for over-temperature (`120 / 90 °C`), invalid key sensors, or `mi_thermald` failure. Those thresholds are high and uncalibrated against surface temperature; never run heavy load while charging.
-- All software tripwires and emergency restoration rely on the guard reading sensors. Neither works while the system hangs, panics, or the guard is down; hardware, power delivery, and driver limits still determine actual clocks.
+- Overdrive enables `nolimit=1` by default, turning off both software tripwires in the guard daemon; only hardware thermal shutdown remains active. Never run heavy load while charging.
+- In normal mode both tripwires rely on the guard reading sensors. Neither works while the system hangs, panics, or the guard is down.
 - Heavy memory stress can still trigger kernel OOM on the 8 GB model. Background processes are reclaimed first. This module does not rewrite the launcher's or SystemUI's `oom_score_adj`, so the system's own adj calculation decides whether the launcher survives.
 - Full-speed power draw is significantly higher; use the original charger and ensure adequate cooling.
 
@@ -134,10 +134,10 @@ If coexistence is unavoidable, disable the frequency and thermal portions of the
 
 ### How the Guard Maintains CPU Caps
 
-1. **Preset switch.** `profile.sh` reads `presets.txt`, snaps each cluster to available OPPs, and commits preset flags, floors, governors, and bus settings together (interrupted writes restore and stay off on the next boot). Moving off Overdrive, stepping down from Extreme to Performance, or returning to kernel control runs `restore.sh` first. With the master switch off it only saves settings; clean upgrades preserve the preset name and off-flag without migrating manual overrides.
+1. **Preset switch.** `profile.sh` reads `presets.txt`, snaps each cluster to the nearest available frequency and saves both to `.target`. Moving off Overdrive, stepping down from Extreme to Performance, or returning to kernel control runs `restore.sh` first to clear leftover high-tier pins. With the master switch off it only saves the settings.
 2. **Apply.** Under module control, `lib/apply.sh` writes `cpu_limits`, `scaling_max_freq`, `scaling_min_freq`, `sconfig=-1`, and GPU power levels, and clears `cooling_device(type=gpu)` and `thermal_pwrlevel` thermal latches. Kernel-governed presets (Power save / Balanced) only write ceilings and leave system limits alone.
-3. **Guard.** `guard.sh` checks active targets roughly once per second. On Overdrive, when any of the 10 policy items (CPU floors/caps/governors for both clusters, GPU levels, DDR/LLCC) drifts, it re-reads the current preset and target and re-writes changed items under the writer lock. Normal module presets enforce ceilings in both directions and clear GPU latches; kernel-governed presets only lower values above the target.
-4. **Restore.** Original node values and modes for this boot live in `/dev/.pianomax-values/` (refused optional writes leave no stale snapshot). The writer lock reclaims zombie owners; automatic restore retries use monotonic backoff (~30 / 60 / 120 s, max 3 attempts). Restore clears spoofing, reverts thermal tables, restores services and ordinary nodes including `scaling_min_freq` in pass 1, and restores `scaling_max_freq` in pass 2. Persistent `settings` keys and thermal backups live under `/data/adb/.pianomax/` and are cleared only once verified.
+3. **Guard.** `guard.sh` checks both ceilings roughly once a second. Under module control it enforces targets in both directions and clears GPU latches; under kernel control it only lowers values above the target and leaves lower system limits intact. It checks `scaling_max_freq`; idle `scaling_cur_freq` plays no part.
+4. **Restore.** Original node values and modes for this boot live in `/dev/.pianomax-values/` (refused optional writes leave no stale snapshot). Restore clears spoofing, reverts thermal tables, restores services and ordinary nodes including `scaling_min_freq` in pass 1, and restores `scaling_max_freq` in pass 2. Persistent `settings` keys and thermal backups live under `/data/adb/.pianomax/` and are cleared upon success.
 
 Thermal limits can change between request, read-back and restore. A ceiling read-back within `[1, original]` counts as restored.
 
@@ -156,19 +156,19 @@ If a damaged profile blocks protection recovery, a successful explicit shutdown 
 | Reload | `setprop ctl.restart mi_thermald` |
 
 - **Balanced table.** Balanced defaults to kernel control; you can opt into module control with this table manually. Power save has no takeover option.
-- **How is a reload checked?** The module compares installed files byte for byte, polls the timestamp and size of `decrypt.txt`, or checks `mi_thermald` PID changes and `init.svc.mi_thermald`. When reload evidence is missing, backups are retained and the state is reported as pending reload.
-- **Original & conflict protection.** First swap records per-file originals and `.absent` markers, checking for external changes before restore. Legacy single-table backups, missing records, incomplete restores, and third-party edits block conflicting operations.
+- **How is a reload checked?** The module compares installed files byte for byte, polls the timestamp and size of `decrypt.txt`, and checks that `init.svc.mi_thermald` reports `running`.
+- **What if a destination file was missing?** First swap records per-file `.absent` markers so restore removes only module-added files. Existing third-party files are backed up with SHA-256 verification before replacement.
 
 ### Temperature Policy
 
 | Group | Sensors | Tripwire (Power save / Balanced / Performance / Extreme / Overdrive) |
 | --- | --- | --- |
-| Silicon | Dynamically matched `cpu-*`, `cpuss-*`, `gpuss-*`, and recognised PMIC junction sensors | `90 / 100 / 108 / 112 / 120 °C` |
-| Skin | Dynamically matched `quiet_therm`, `wifi_therm`, `display_therm`, `backlight_therm`, `charger1_therm`, `conn_therm*`, `xo-therm`, etc. (excluding `*bcl*` and PMIC) | `50 / 55 / 68 / 78 / 90 °C` |
+| Silicon | Dynamically matched `cpu-*`, `cpuss-*`, `gpuss-*`, `fgpuss-*` (primary sensors balanced across little/prime/cpuss) | `98 / 105 / 112 / 116 / 120 °C` |
+| Skin | Dynamically matched `quiet_therm`, `wifi_therm`, `display_therm`, `backlight_therm`, `charger1_therm`, `conn_therm*`, `xo-therm`, etc. (excluding `*bcl*` and PMIC; falls back to `board_sensor_temp`) | `58 / 62 / 74 / 82 / 90 °C` |
 
-- **Step down.** In normal mode (`nolimit=0`), at either tripwire the guard first lowers any `scaling_min_freq` above the new cap, then drops each cluster to 88% of its base cap rounded down to an available frequency. After 15 seconds above the threshold the next step is 78%. A further hot sample at step two triggers a restore attempt.
-- **Immediate restore.** Overshooting either tripwire by at least `6 °C`, losing valid CPU, GPU or skin input (5 consecutive invalid samples), or failing to write or verify a lower cap can skip both steps.
-- **Recovery.** Silicon and skin must stay at least `5 / 3 °C` below their respective tripwires for **20 seconds** to climb one step. After a full restore, re-applying requires margins of `10 / 5 °C` for **20 seconds**. Invalid samples or a gap longer than 3 seconds reset the timer. Overdrive defaults to `nolimit=1`, skipping staged backoff while retaining emergency restoration on overheat, invalid key sensors, or `mi_thermald` failure.
+- **Step down.** In normal mode (`nolimit=0`), at either tripwire the guard first lowers any `scaling_min_freq` above the new cap, then drops each cluster to 92% of its base cap rounded down to an available frequency. After 20 seconds above the threshold the next step is 84%. A further hot sample at step two triggers a restore attempt.
+- **Immediate restore.** Overshooting either tripwire by at least `10 °C`, losing valid CPU, GPU or skin input (5 consecutive invalid samples), or failing to write or verify a lower cap can skip both steps.
+- **Recovery.** Silicon and skin must stay at least `3 / 2 °C` below their respective tripwires for **15 seconds** to climb one step. After a full restore, re-applying requires margins of `6 / 3 °C` for **15 seconds**. Invalid samples or a gap longer than 3 seconds reset the timer. Overdrive defaults to `nolimit=1`, skipping software backoff and trip checks.
 
 ### Temperature Spoof (Default Off · Four Tiers)
 
@@ -194,18 +194,15 @@ This is a recorded example of a GPU thermal latch. Because `cooling_device` indi
 
 ### WebUI Control Surface & Development Layout
 
-- `control.sh snapshot` collects state. `control.sh set` validates and reads back each write. Full diagnostic exports are saved to the module's private `exports/` directory (capped at 20 files; review for privacy before sharing). The WebUI uses light polling, slows down in the background, and refreshes fully on first load and after writes.
-- Local checks use Node.js 24, Python 3, Git and `unzip`. Run Linux simulation tests as an unprivileged user in an isolated environment without Android mounts. WebUI tests also need Playwright and Chromium (`CHROMIUM` overrides the executable path).
+- `control.sh snapshot` collects state. `control.sh set` validates and reads back each write. The WebUI polls a light snapshot and requests a full refresh on first load and after writes. Leaving an untouched input sends no `set` request.
+- Local checks use Node.js 24, Python 3, Git and `unzip`. WebUI tests also need Playwright and Chromium. Fetch the tag and sign into GitHub CLI before checking the published asset.
 
 ```sh
-node build.mjs                             # build release/PianoMax-<version>.zip
+bash build.sh                              # build release/PianoMax-<version>.zip
 node tools/ci-check.mjs                    # sh -n, LF, manifest and zip checks
-python3 tests/runtime.py                   # simulated nodes (32 tests)
-python3 tests/sustained.py                 # 60s sustained 10-item correction test
-python3 tests/faults.py                    # 17 fault & boundary observations
+python3 tests/runtime.py                   # simulated nodes
 node tests/web.cjs                         # WebUI regression tests
-node tests/viewports.cjs                   # 4-viewport & theme checks
-node tools/release-gate.mjs v1.0.0-beta.11 # check versions and download URL
+node tools/release-gate.mjs v1.0.0-beta.12  # check versions and download URL
 node tools/release-check.mjs               # compare local zip, tag and published asset
 ```
 
@@ -213,22 +210,22 @@ node tools/release-check.mjs               # compare local zip, tag and publishe
 module/
   module.prop
   banner.png          module card banner
-  post-fs-data.sh     clear stale boot state and writer locks
+  post-fs-data.sh     clear stale boot state
   service.sh          one-shot apply after boot
   boot-completed.sh   daemon self-heal
   tune.sh             apply / restore / status entry
   restore.sh          restore recorded values
   guard.sh            resident daemon
   status.sh           single-shot status collector
-  piano_diag.sh       one-shot health check (read-only, eight sections)
+  piano_diag.sh       one-shot health check (read-only, 10 sections)
   action.sh           module card button
   uninstall.sh
   customize.sh
   lib/common.sh       paths, logging, write counters
-  lib/safety.sh       writer lock, zone checks, backoff and emergency decisions
+  lib/safety.sh       writer lock, zone checks and thermal decisions
   lib/apply.sh        every tunable write (shared by tune and guard)
-  lib/thermal.sh      table backup, manifest checks, swap and reload
-  lib/export.sh       status and private diagnostic export
+  lib/thermal.sh      table backup, swap and reload
+  lib/export.sh       status export
   profile.sh          preset switching
   presets.txt         single source of truth for the five presets
   thermal/            per-preset tables (balanced / performance / extreme / overdrive)

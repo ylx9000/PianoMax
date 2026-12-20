@@ -21,7 +21,23 @@ sleep 8
 [ "$(getprop ro.product.device)" = "piano" ] || exit 0
 
 chmod 755 "$PM_DIR"/*.sh "$PM_DIR"/lib/*.sh 2>/dev/null
+_cur_rom=$(getprop ro.build.version.incremental 2>/dev/null)
+if [ -f "$PM_DIR/.ota_detected" ]; then
+    _ota_info=$(pm_cat "$PM_DIR/.ota_detected")
+    if ! sh "$PM_DIR/tune.sh" off >/dev/null 2>&1; then
+        pm_loge "ota_guard: recovery incomplete, module remains off"
+        exit 1
+    fi
+    rm -f "$PM_TARGET" "$PM_DIR/.spoof"
+    pm_state_rebuild balanced || exit 1
+    [ -n "$_cur_rom" ] && pm_atomic "$PM_DIR/.last_rom" "$_cur_rom" || exit 1
+    rm -f "$PM_DIR/.ota_detected"
+    pm_logw "ota_guard: restored after OTA ($_ota_info), left off"
+fi
 sh "$PM_DIR/tune.sh" apply >/dev/null 2>&1
+if [ -n "$_cur_rom" ]; then
+    pm_atomic "$PM_DIR/.last_rom" "$_cur_rom"
+fi
 if pm_guard_up && [ ! -f "$PM_DIR/.restore_pending" ]; then
     pm_guard_pid >/dev/null 2>&1 || pm_guard_start >/dev/null 2>&1
 fi
@@ -42,7 +58,7 @@ else
         [ -f "$PM_DIR/guard.sh" ] || exit 0
         [ -f "$PM_DIR/disable" ] && exit 0
         [ -f "$PM_OFF" ] && continue
-        if pm_guard_up && [ ! -f "$PM_DIR/.restore_pending" ] && ! pm_guard_healthy >/dev/null 2>&1 && ! pm_writer_active; then
+        if pm_guard_up && ! pm_guard_healthy >/dev/null 2>&1 && ! pm_writer_active; then
             pm_logw "watchdog: guard gone, restarting"
             pm_guard_start >/dev/null 2>&1
         fi

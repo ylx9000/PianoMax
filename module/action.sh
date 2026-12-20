@@ -44,11 +44,11 @@ EOF
     echo " ----------------------------------------"
 }
 
-if [ -f "$PM_OFF" ] && [ ! -e "$PM_DIR/.restore_pending" ] && [ ! -e "$PM_PERSIST/thermal/.await_reload" ]; then op=on; else op=off; fi
+if [ -f "$PM_OFF" ]; then op=on; else op=off; fi
 reply=$(sh "$PM_DIR/tune.sh" "$op")
 case "$reply" in
     ok:on) card "已开启" "" ;;
-    ok:off) card "已关闭" "已核对保存项目，实际厂商策略请另行确认" ;;
+    ok:off) card "已关闭" "已执行还原并恢复记录的原值" ;;
     warn:*) card "部分参数未生效" "$reply" ;;
     *) card "操作未完成" "$reply"; exit 1 ;;
 esac

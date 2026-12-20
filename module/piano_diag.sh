@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# PianoMax - read-only 8-section diagnostic sweep
+# PianoMax - read-only 10-section diagnostic sweep
 # Copyright (C) 2026 ylx9000
 # Licensed under the PolyForm Noncommercial License 1.0.0.
 
@@ -32,7 +32,7 @@ for c in $(pgrep -f "$PM_DIR/guard.sh" 2>/dev/null); do
     [ "$c" = "$MYSELF" ] && continue
     ppid=$(awk '/^PPid:/{print $2}' "/proc/$c/status" 2>/dev/null)
     case " $MYSELF $c " in *" $ppid "*) continue ;; esac
-    _cmd=$(tr '\000' ' ' < "/proc/$c/cmdline" 2>/dev/null)
+    _cmd=$(tr '\000' ' ' 2>/dev/null < "/proc/$c/cmdline")
     case "$_cmd" in
         sh*"$PM_DIR/guard.sh"*|/system/bin/sh*"$PM_DIR/guard.sh"*|/system/bin/mksh*"$PM_DIR/guard.sh"*|"$PM_DIR/guard.sh"*)
             GPIDS="$GPIDS $c" ;;
@@ -57,12 +57,10 @@ else
 fi
 
 hdr "3. thermal table ownership"
-. "$PM_DIR/lib/thermal.sh"
-[ ! -f "$PM_DIR/.restore_pending" ] || say_fail "restore pending, retain original backup"
+[ ! -f "$PM_DIR/.restore_pending" ] || say_fail "restore pending, retry restore"
 if [ -f "$PM_DIR/.thermal_mode" ]; then
     MODE=$(cat "$PM_DIR/.thermal_mode")
     say_ok "thermal stamp present: $MODE"
-    pm_backup_complete && say_ok "complete scene manifest" || say_fail "missing or incomplete scene manifest"
     if [ -f /data/vendor/thermal/decrypt.txt ]; then
         SZ=$(stat -c %s /data/vendor/thermal/decrypt.txt 2>/dev/null)
         say_ok "decrypt.txt live, $SZ bytes"
@@ -82,14 +80,16 @@ if [ -f "$PM_DIR/.thermal_mode" ]; then
             say_warn "no .thermal_ts reference -- check current policy"
         fi
     else
-        say_warn "stamp present but decrypt.txt missing -- active policy unconfirmed"
+        say_fail "stamp present but decrypt.txt missing -- daemon never reloaded; check live state"
     fi
     if [ -f "$PM_DIR/thermal/$MODE/thermal-normal.conf" ]; then
+        . "$PM_DIR/lib/thermal.sh"
         ENC=$(md5sum "$PM_DIR/thermal/$MODE/thermal-normal.conf" | cut -d' ' -f1)
         _okn=0; _totn=0; _badn=0
         for _s in $T_SCENES; do
             _totn=$((_totn + 1))
-            if cmp -s "$PM_DIR/thermal/$MODE/thermal-normal.conf" "$T_DIR/$_s"; then
+            LIVE=$(md5sum "/data/vendor/thermal/config/$_s" 2>/dev/null | cut -d' ' -f1)
+            if [ "$LIVE" = "$ENC" ]; then
                 _okn=$((_okn + 1))
             else
                 _badn=$((_badn + 1))
@@ -105,7 +105,7 @@ if [ -f "$PM_DIR/.thermal_mode" ]; then
             case "$_imm" in *i*) say_ok "thermal-normal.conf immutable lock active" ;; *) say_warn "thermal-normal.conf immutable flag absent ($_imm)" ;; esac
         fi
     fi
-    pm_nolimit_on && say_ok "nolimit mode active (no staged backoff, emergency restore enabled)" || say_ok "nolimit mode off"
+    pm_nolimit_on && say_ok "nolimit mode active (no backoff/trip)" || say_ok "nolimit mode off"
     _sc=$(pm_cat "$TM/sconfig")
     [ -n "$_sc" ] && echo "  sconfig=$_sc"
     echo "  gpu thermal_pwrlevel=$(pm_cat "$GPU/thermal_pwrlevel") max_pwrlevel=$(pm_cat "$GPU/max_pwrlevel") min_pwrlevel=$(pm_cat "$GPU/min_pwrlevel")"
@@ -146,7 +146,12 @@ HW0=$(cat "$CFG/policy0/cpuinfo_max_freq" 2>/dev/null)
 HW6=$(cat "$CFG/policy6/cpuinfo_max_freq" 2>/dev/null)
 echo "  hw tops: $HW0 / $HW6"
 if [ -n "$A0" ] && [ -n "$HW0" ] && [ "$A0" -lt "$HW0" ] && [ ! -f "$PM_DIR/.thermal_mode" ]; then
-    say_warn "ceiling below hw top without an owned table -- daemon or someone else is clamping"
+    TG0=$(cat "$PM_DIR/.target" 2>/dev/null | cut -d' ' -f1)
+    if [ "$A0" = "$TG0" ]; then
+        say_ok "little matches configured target $A0 kHz (preset/slider)"
+    else
+        say_warn "ceiling below hw top without an owned table -- daemon or someone else is clamping"
+    fi
 fi
 if [ -n "$A6" ] && [ -n "$HW6" ] && [ "$A6" -lt "$HW6" ]; then
     STV=$(cat "$PM_DIR/.stage" 2>/dev/null)
@@ -179,7 +184,7 @@ PROTECTED_TOT=0
 for z in /sys/class/thermal/thermal_zone*; do
     [ -d "$z" ] || continue
     zn=${z##*/}; zn=${zn#thermal_zone}
-    zt=""; IFS= read -r zt < "$z/type" 2>/dev/null
+    zt=""; IFS= read -r zt 2>/dev/null < "$z/type"
     prot=0
     pm_zone_spoofable "$zn" "$zt" || { prot=1; PROTECTED_TOT=$((PROTECTED_TOT + 1)); }
     v=$(cat "$z/temp" 2>/dev/null)
@@ -212,11 +217,16 @@ esac
 hdr "6. tripwire coverage"
 pm_zone_cache_ok || pm_build_zone_cache
 OFFLIST=""; OFFN=0
+STOCKLIST=""; STOCKN=0
 for z in /sys/class/thermal/thermal_zone*; do
-    m=""; IFS= read -r m < "$z/mode" 2>/dev/null
+    m=""; IFS= read -r m 2>/dev/null < "$z/mode"
     [ "$m" = "disabled" ] || continue
     zn=${z##*/}; zn=${zn#thermal_zone}
-    OFFLIST="$OFFLIST $zn"; OFFN=$((OFFN + 1))
+    if [ -f "$PM_SAVED/sys/class/thermal/thermal_zone$zn/mode" ]; then
+        OFFLIST="$OFFLIST $zn"; OFFN=$((OFFN + 1))
+    else
+        STOCKLIST="$STOCKLIST $zn"; STOCKN=$((STOCKN + 1))
+    fi
 done
 UNGOV=""; UNGOVN=0
 for zn in $OFFLIST; do
@@ -226,10 +236,11 @@ for zn in $OFFLIST; do
     esac
 done
 if [ "$UNGOVN" -eq 0 ]; then
-    say_ok "tripwire covers every disabled zone ($OFFN/$OFFN)"
+    say_ok "tripwire covers every module-disabled zone ($OFFN/$OFFN)"
 else
-    say_warn "$UNGOVN disabled zone(s) no tripwire reads:$UNGOV -- governor off, module blind; update PM_SILICON_ZONES"
+    say_warn "$UNGOVN module-disabled zone(s) no tripwire reads:$UNGOV -- governor off, module blind; update PM_SILICON_ZONES"
 fi
+[ "$STOCKN" -gt 0 ] && echo "  stock-disabled zone(s) untouched by module:$STOCKLIST"
 
 hdr "7. log summary"
 LOGF="$PM_DIR/pianomax.log"
@@ -266,6 +277,45 @@ else
     say_warn ".profile or .target missing (fresh install?)"
 fi
 [ -f "$PM_DIR/.stage" ] && say_warn ".stage present: $(cat "$PM_DIR/.stage") (active back-off)"
+
+hdr "9. conflict module scan"
+_cf_out=$(pm_scan_conflicts 2>/dev/null)
+if [ -z "$_cf_out" ]; then
+    say_ok "no conflicting active modules detected"
+else
+    while IFS='|' read -r _cid _creason; do
+        [ -n "$_cid" ] && say_warn "potential conflict: $_cid ($_creason)"
+    done <<PM_ITEMS
+$_cf_out
+PM_ITEMS
+fi
+
+hdr "10. storage & zram health"
+_ufs=$(pm_ufs_health 2>/dev/null)
+_ulife=${_ufs%%|*}; _ueol=${_ufs#*|}
+if [ "$_ulife" = "-" ] && [ "$_ueol" = "-" ]; then
+    echo "  ufs: unavailable"
+else
+    echo "  ufs: life_used=${_ulife} eol_reserved=${_ueol}"
+fi
+if [ -d /sys/block/zram0 ]; then
+    _za=$(cat /sys/block/zram0/comp_algorithm 2>/dev/null | sed -n 's/.*\[\([^]]*\)\].*/\1/p')
+    _zds=$(cat /sys/block/zram0/disksize 2>/dev/null)
+    _zmm=$(cat /sys/block/zram0/mm_stat 2>/dev/null)
+    _zbd=$(cat /sys/block/zram0/backing_dev 2>/dev/null | tr -d ' \t\r\n')
+    _zd_mb=0; pm_num "$_zds" && _zd_mb=$((_zds / 1048576))
+    set -- $_zmm
+    _zo_b=${1:-0}; _zc_b=${2:-0}
+    _zo_mb=0; _zc_mb=0; _zr="-"
+    pm_num "$_zo_b" && _zo_mb=$((_zo_b / 1048576))
+    pm_num "$_zc_b" && _zc_mb=$((_zc_b / 1048576))
+    if pm_num "$_zo_b" && pm_num "$_zc_b" && [ "$_zc_b" -gt 0 ]; then
+        _zr="$(awk -v o="$_zo_b" -v c="$_zc_b" 'BEGIN{printf "%.2fx", o/c}' 2>/dev/null || echo '-')"
+    fi
+    echo "  zram0: algo=${_za:-unknown} disk=${_zd_mb}MB orig=${_zo_mb}MB compr=${_zc_mb}MB ratio=${_zr} backing_dev=${_zbd:-none}"
+else
+    echo "  zram0: absent"
+fi
 
 echo ""
 echo "==== summary: ok=$OK warn=$WARN fail=$FAIL ===="

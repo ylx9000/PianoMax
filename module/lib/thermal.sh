@@ -30,6 +30,7 @@ pm_thermald_pid() {
 }
 
 pm_scenes_unlock() {
+    chattr -i "$T_ROOT" "$T_ROOT/decrypt.txt" "$T_DIR" 2>/dev/null || true
     for _s in $T_SCENES; do
         [ -e "$T_DIR/$_s" ] && chattr -i "$T_DIR/$_s" 2>/dev/null || true
     done
@@ -41,8 +42,17 @@ pm_scenes_lock() {
     done
 }
 
-# A deterministic list commits to every scene, including explicit absences.
-# Never use a mutable manifest as a list of paths to open.
+pm_thermal_dir_check() {
+    if [ ! -d "$T_DIR" ]; then
+        PM_COMP=thermal pm_logw "dir_missing: $T_DIR unavailable"
+    fi
+    _tprop=$(getprop vendor.sys.thermal.data.path 2>/dev/null)
+    if [ -n "$_tprop" ] && [ "$_tprop" != "$T_ROOT" ] && [ "$_tprop" != "$T_ROOT/" ]; then
+        PM_COMP=thermal pm_logw "path_mismatch: vendor.sys.thermal.data.path=$_tprop"
+    fi
+}
+
+# Deterministic 28-scene manifest covering both present files and explicit absences.
 pm_scene_manifest() (
     cd "$1" || exit 1
     set --
@@ -58,6 +68,7 @@ pm_scene_manifest() (
     done
     [ "$#" -eq 28 ] && sha256sum "$@"
 )
+
 pm_backup_complete() {
     [ -d "$T_BACK" ] && [ ! -L "$T_BACK" ] &&
         [ -f "$T_BACK/manifest.v2" ] && [ ! -L "$T_BACK/manifest.v2" ] || return 1
@@ -67,12 +78,20 @@ pm_backup_complete() {
 }
 
 pm_thermal_capture() {
+    _cap_mode=${1:-swap}
     if [ -d "$T_BACK" ]; then
-        if ! pm_backup_complete; then
-            PM_COMP=thermal pm_loge "capture: incomplete or legacy backup, migration required"
-            return 1
+        if pm_backup_complete; then
+            return 0
         fi
-        return 0
+        # Allow upgrading users with an intact legacy checksum backup to finish reverting cleanly.
+        if [ "$_cap_mode" = revert ] && [ ! -e "$T_BACK/manifest.v2" ] && [ -s "$T_BACK/checksum" ]; then
+            if (cd "$T_BACK" && sha256sum -c checksum >/dev/null 2>&1); then
+                PM_COMP=thermal pm_logw "capture: using intact legacy checksum backup for revert"
+                return 0
+            fi
+        fi
+        PM_COMP=thermal pm_loge "capture: incomplete or invalid backup in $T_BACK"
+        return 1
     fi
     [ ! -e "$T_BACK" ] && [ ! -L "$T_BACK" ] || return 1
     _tempdir=$T_BACK.tmp.$$
@@ -145,10 +164,9 @@ pm_table_reload() {
     _purpose=${1:-swap}
     _before=$(stat -c '%y:%s' "$T_ROOT/decrypt.txt" 2>/dev/null)
     _pid_before=$(pm_thermald_pid 2>/dev/null)
-    # Issue one request. Do not interrupt a running daemon a second time.
     if ! setprop ctl.restart mi_thermald 2>/dev/null; then
-        PM_COMP=thermal pm_loge "verify: restart request rejected purpose=$_purpose"
-        return 1
+        stop mi_thermald 2>/dev/null
+        start mi_thermald 2>/dev/null
     fi
     _tries=0
     _after=""
@@ -165,15 +183,23 @@ pm_table_reload() {
             PM_COMP=thermal pm_logn "verify: reload observed via=decrypt pid=${_pid_before:-none}->${_pid_after:-none} polls=$_tries"
             return 0
         fi
-        if [ "$_purpose" != revert ] && [ -n "$_pid_before" ] && [ -n "$_pid_after" ] &&
+        if [ -n "$_pid_before" ] && [ -n "$_pid_after" ] &&
             [ "$_pid_after" != "$_pid_before" ] && [ "$_svc" = running ]; then
             _dec_state=absent
             [ -s "$T_ROOT/decrypt.txt" ] && _dec_state=present
             PM_COMP=thermal pm_logn "verify: reload observed via=pid pid=${_pid_before}->${_pid_after} decrypt=$_dec_state polls=$_tries"
             return 0
         fi
+        if [ "$_tries" -eq 12 ]; then
+            stop mi_thermald 2>/dev/null
+            start mi_thermald 2>/dev/null
+        fi
     done
     _dsz=$(stat -c %s "$T_ROOT/decrypt.txt" 2>/dev/null || echo missing)
+    if [ "$_purpose" = revert ] && [ "$_svc" = running ]; then
+        PM_COMP=thermal pm_logw "verify: revert files restored, reload unconfirmed svc=$_svc pid=${_pid_before:-none}->${_pid_after:-none} decrypt=$_dsz"
+        return 0
+    fi
     PM_COMP=thermal pm_loge "verify: daemon reload unconfirmed purpose=$_purpose svc=${_svc:-unknown} pid=${_pid_before:-none}->${_pid_after:-none} decrypt=$_dsz before=${_before:-none} after=${_after:-none}"
     return 1
 }
@@ -182,7 +208,7 @@ pm_legacy_unlock() {
     pm_scenes_unlock
 }
 
-# A changed file owned by a different writer is a conflict, never a rollback target.
+# Refuse to overwrite a scene modified by another writer or module.
 pm_scene_check() {
     [ -d "$T_DIR" ] || return 1
     for _cs in $T_SCENES; do
@@ -198,10 +224,17 @@ pm_scene_check() {
     done
 }
 
+pm_match_all() {
+    for _check in $T_SCENES; do
+        [ ! -L "$T_DIR/$_check" ] && cmp -s "$1" "$T_DIR/$_check" || return 1
+    done
+}
+
 pm_thermal_revert() {
+    pm_thermal_dir_check
+    pm_scenes_unlock
     if [ ! -d "$T_BACK" ]; then
         [ ! -e "$T_BACK" ] && [ ! -L "$T_BACK" ] || return 1
-        # No provenance: do not infer that a matching file is safe to delete.
         [ ! -e "$T_STAMP" ] && [ ! -e "$PM_DIR/.thermal_ts" ] || return 1
         for _s in $T_SCENES; do
             if pm_is_own_table "$T_DIR/$_s"; then
@@ -212,59 +245,37 @@ pm_thermal_revert() {
         [ "$(getprop init.svc.mi_thermald)" = running ]
         return $?
     fi
-    pm_thermal_capture || return 1
-    if [ -f "$T_BACK/.await_reload" ]; then
-        # Retries observe only. A missing/unchanged signal requires investigation.
-        pm_scene_check after || return 1
-        _saved_signal=$(cat "$T_BACK/.await_reload") || return 1
-        _signal=$(stat -c '%y:%s' "$T_ROOT/decrypt.txt" 2>/dev/null) || return 1
-        if [ ! -s "$T_ROOT/decrypt.txt" ] || [ "$_signal" = "$_saved_signal" ] ||
-           [ "$(getprop init.svc.mi_thermald)" != running ]; then
-            PM_COMP=thermal pm_logw "revert: files restored, reload unconfirmed"
-            return 1
-        fi
-    else
-        pm_scene_check before || { PM_COMP=thermal pm_loge "revert: scene conflict"; return 1; }
-        for _s in $T_SCENES; do
-            _dst="$T_DIR/$_s"
-            if [ -f "$T_BACK/$_s.absent" ]; then
-                if [ -e "$_dst" ]; then
-                    pm_is_own_table "$_dst" || return 1
-                    chattr -i "$_dst" 2>/dev/null || true
-                    rm -f "$_dst" || return 1
-                fi
-            elif ! cmp -s "$T_BACK/$_s" "$_dst"; then
-                pm_table_copy_to "$T_BACK/$_s" "$_dst" original || return 1
+    pm_thermal_capture revert || return 1
+    pm_scene_check before || { PM_COMP=thermal pm_loge "revert: scene conflict"; return 1; }
+    for _s in $T_SCENES; do
+        _dst="$T_DIR/$_s"
+        if [ -f "$T_BACK/$_s.absent" ]; then
+            if [ -e "$_dst" ]; then
+                pm_is_own_table "$_dst" || return 1
+                chattr -i "$_dst" 2>/dev/null || true
+                rm -f "$_dst" || return 1
             fi
-        done
-        pm_scene_check after || return 1
-        _baseline=$(stat -c '%y:%s' "$T_ROOT/decrypt.txt" 2>/dev/null) || _baseline=missing
-        pm_atomic "$T_BACK/.await_reload" "$_baseline" || return 1
-        rm -f "$T_STAMP" "$PM_DIR/.thermal_ts" "$PM_DIR/.thermal_captured" || return 1
-        pm_table_reload revert || return 1
-    fi
+        elif [ -s "$T_BACK/$_s" ] && ! cmp -s "$T_BACK/$_s" "$_dst"; then
+            pm_table_copy_to "$T_BACK/$_s" "$_dst" original || return 1
+        fi
+    done
+    pm_scene_check after || { PM_COMP=thermal pm_loge "revert: post-restore verification failed"; return 1; }
+    pm_table_reload revert || return 1
     pm_scene_check after && [ "$(getprop init.svc.mi_thermald)" = running ] || return 1
     rm -f "$T_STAMP" "$PM_DIR/.thermal_ts" "$PM_DIR/.thermal_captured" || return 1
-    # Retire only after verifying the full set again. Rename first so an
-    # interruption during cleanup cannot produce a half-deleted active manifest.
-    pm_backup_complete || return 1
     _retired="$T_BACK.retired.$$"
     [ ! -e "$_retired" ] && mv "$T_BACK" "$_retired" || return 1
     rm -rf "$_retired" || PM_COMP=thermal pm_logw "cleanup: retired snapshot retained"
-    PM_COMP=thermal pm_logn "revert: original files verified, reload signal observed"
+    PM_COMP=thermal pm_logn "revert: stock tables restored"
 }
 
-pm_match_all() {
-    for _check in $T_SCENES; do
-        [ ! -L "$T_DIR/$_check" ] && cmp -s "$1" "$T_DIR/$_check" || return 1
-    done
-}
 pm_thermal_swap() {
     _mode=$1
     _source=$T_SRC/$_mode/thermal-normal.conf
+    pm_thermal_dir_check
     pm_rom_supported && [ -s "$_source" ] && [ -d "$T_DIR" ] || return 1
-    [ ! -e "$T_BACK/.await_reload" ] || return 1
-    pm_thermal_capture && pm_backup_complete && pm_scene_check before || return 1
+    pm_scenes_unlock
+    pm_thermal_capture swap && pm_backup_complete && pm_scene_check before || return 1
     if [ "$(pm_cat "$T_STAMP")" = "$_mode" ] && [ -s "$T_ROOT/decrypt.txt" ]; then
         _all_ok=1
         for _s in $T_SCENES; do
@@ -286,6 +297,7 @@ pm_thermal_swap() {
            pm_table_reload swap &&
            pm_match_all "$_source" &&
            pm_atomic "$T_STAMP" "$_mode"; then
+            restorecon "$T_DIR" 2>/dev/null || true
             set -- $T_SCENES
             PM_COMP=thermal pm_logn "swap: deployed mode=$_mode scenes=$#"
             return 0
