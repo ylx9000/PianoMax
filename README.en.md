@@ -58,11 +58,20 @@ Open from the KernelSU module card. Five tabs (**performance, thermal, memory, s
 </picture>
 </p>
 <p align="center">
-<img src="docs/shots/mem-dark.png" width="32%" alt="Memory">
-<img src="docs/shots/sched-dark.png" width="32%" alt="Scheduler">
-<img src="docs/shots/sys-dark.png" width="32%" alt="System">
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/shots/mem-light.png">
+  <img src="docs/shots/mem-dark.png" width="32%" alt="Memory">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/shots/sched-light.png">
+  <img src="docs/shots/sched-dark.png" width="32%" alt="Scheduler">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/shots/sys-light.png">
+  <img src="docs/shots/sys-dark.png" width="32%" alt="System">
+</picture>
 </p>
-<p align="center"><sub>WebUI preview (captured on an earlier build)</sub></p>
+<p align="center"><sub>WebUI preview (v1.0.0-beta.12, rendered with synthetic device data)</sub></p>
 
 ## The Five Presets
 

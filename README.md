@@ -58,11 +58,20 @@ KernelSU 管理器 → 模块 → 从本地安装 → 选择下载到的 zip（�
 </picture>
 </p>
 <p align="center">
-<img src="docs/shots/mem-dark.png" width="32%" alt="内存页">
-<img src="docs/shots/sched-dark.png" width="32%" alt="调度页">
-<img src="docs/shots/sys-dark.png" width="32%" alt="系统页">
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/shots/mem-light.png">
+  <img src="docs/shots/mem-dark.png" width="32%" alt="内存页">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/shots/sched-light.png">
+  <img src="docs/shots/sched-dark.png" width="32%" alt="调度页">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/shots/sys-light.png">
+  <img src="docs/shots/sys-dark.png" width="32%" alt="系统页">
+</picture>
 </p>
-<p align="center"><sub>WebUI 界面示意（截自早期版本）</sub></p>
+<p align="center"><sub>WebUI 界面示意（v1.0.0-beta.12，基于模拟设备数据渲染）</sub></p>
 
 ## 五个档位
 
