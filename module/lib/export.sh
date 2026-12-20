@@ -77,11 +77,8 @@ pm_export_run() {
     } > "$kv" 2>/dev/null
     [ -s "$kv" ] || return 1
     # Apply the same retention limit even when ZIP support is unavailable.
-    _n=0
-    for f in $(ls -t "$out"/pianomax-config-*.txt 2>/dev/null); do
-        _n=$((_n+1))
-        [ "$_n" -le 6 ] || rm -f "$f" "${f%.txt}.zip"
-    done
+    ls -1t "$out"/pianomax-config-*.txt 2>/dev/null | tail -n +7 |
+        while IFS= read -r f; do rm -f "$f" "${f%.txt}.zip"; done
     echo "export: $kv"
 
     pm_crc32_available || { pm_logw "export: no crc32 applet, kv text only"; return 2; }
@@ -171,29 +168,24 @@ _exp_mgr_ver() {
     echo "${_mv:-unknown}"
 }
 
-pm_export_log_txt() {
+# Include diagnostic output, kernel messages and the module log in one redaction pass.
+pm_redact_log() {
+    sed -E 's/[[:alnum:]_.%+-]+@[[:alnum:].-]+\.[[:alpha:]]{2,}/<email>/g
+            s/(^|[^[:alnum:]_])((com|cn|org|net|io|tv|me|dev|app|co|de|jp|ai)\.)([[:alpha:]_][[:alnum:]_]*\.)+[[:alpha:]_][[:alnum:]_]*/\1<pkg>/g
+            s/([[:xdigit:]]{2}:){5}[[:xdigit:]]{2}/<mac>/g
+            s/([Ss]erial([Nn]o)?|IMEI|imei|android_id)[=: ][[:space:]]*[^[:space:],;]+/\1=<id>/g'
+}
+
+pm_export_log_txt() (
+    umask 077
     _ts=$(date +%Y%m%d-%H%M%S)
-    _name="PianoMax-log-$_ts.txt"
-    _dir=""
-    if [ -d /sdcard/Download ]; then
-        _probe="/sdcard/Download/.pianomax_write_test.$$"
-        if : > "$_probe" 2>/dev/null; then
-            rm -f "$_probe" 2>/dev/null || true
-            _dir="/sdcard/Download"
-        fi
-    fi
-    if [ -z "$_dir" ] && [ -d /storage/emulated/0/Download ]; then
-        _probe="/storage/emulated/0/Download/.pianomax_write_test.$$"
-        if : > "$_probe" 2>/dev/null; then
-            rm -f "$_probe" 2>/dev/null || true
-            _dir="/storage/emulated/0/Download"
-        fi
-    fi
-    if [ -z "$_dir" ]; then
-        _dir="$PM_DIR/exports"
-        mkdir -p "$_dir" || { echo "err:export_failed"; return 1; }
-    fi
-    _out="$_dir/$_name"
+    _out=""
+    for _dir in /sdcard/Download /storage/emulated/0/Download "$PM_DIR/exports"; do
+        [ "$_dir" != "$PM_DIR/exports" ] || mkdir -p "$_dir"
+        [ -d "$_dir" ] || continue
+        _out=$(mktemp "$_dir/PianoMax-log-$_ts-XXXXXX" 2>/dev/null) && break
+    done
+    [ -n "$_out" ] || { echo err:export_failed; return 1; }
     _ver=$(grep -m1 '^version=' "$PM_DIR/module.prop" 2>/dev/null | cut -d= -f2)
     _vcode=$(grep -m1 '^versionCode=' "$PM_DIR/module.prop" 2>/dev/null | cut -d= -f2)
     _env=$(pm_detect_root 2>/dev/null || echo "unknown|unknown")
@@ -202,7 +194,7 @@ pm_export_log_txt() {
     _dstat=$(stat -c '%y %s bytes' /data/vendor/thermal/decrypt.txt 2>/dev/null || echo missing)
     _selen=$(command -v getenforce >/dev/null 2>&1 && getenforce 2>/dev/null || echo unknown)
     {
-        echo "# PianoMax Diagnostic Bundle (Privacy-Safe: no serial/IMEI/MAC/accounts/user apps)"
+        echo "# PianoMax Diagnostic Bundle (Filtered logs: review before sharing)"
         echo "==== 1. Export & Device Fingerprint ===="
         echo "exported_at=$(date '+%Y-%m-%d %H:%M:%S %z')"
         echo "version=${_ver:-unknown}"
@@ -487,7 +479,6 @@ pm_export_log_txt() {
         if command -v logcat >/dev/null 2>&1; then
             (command -v timeout >/dev/null 2>&1 && timeout 3 logcat -d -v threadtime 2>/dev/null || logcat -d -v threadtime 2>/dev/null) |
                 grep -Ei 'mi_thermald|thermal-engine|ThermalHAL|ThermalService|ANDR-PERF|perf2-hal|miperf2|perfmgr|pianomax|joyose' |
-                sed -E 's/\b(com|cn|org|net|io|tv|me)\.[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+/<pkg>/g' |
                 tail -n 80 | sed 's/^/  /'
         else
             echo "  logcat unavailable"
@@ -510,25 +501,26 @@ pm_export_log_txt() {
         else
             echo "log_lines=0 (pianomax.log absent)"
         fi
-    } > "$_out" 2>/dev/null
-    if [ ! -s "$_out" ]; then
+        echo "---- end ----"
+    } 2>/dev/null | pm_redact_log > "$_out"
+    if [ "$?" -ne 0 ] || ! grep -qx -e '---- end ----' "$_out" || ! mv "$_out" "$_out.txt"; then
         rm -f "$_out" 2>/dev/null || true
         echo "err:export_failed"
         return 1
     fi
-    chmod 644 "$_out" 2>/dev/null || true
+    _out="$_out.txt"
     case "$_out" in
         /sdcard/*|/storage/*)
             am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file://$_out" >/dev/null 2>&1 || true ;;
     esac
-    _keep_n=0
-    for _old in $(ls -t "$_dir"/PianoMax-log-*.txt 2>/dev/null); do
-        _keep_n=$((_keep_n + 1))
-        [ "$_keep_n" -le 10 ] || rm -f "$_old" 2>/dev/null || true
-    done
+    # Never prune the user's Downloads directory.
+    if [ "$_dir" = "$PM_DIR/exports" ]; then
+        ls -1t "$_dir"/PianoMax-log-*.txt 2>/dev/null | tail -n +11 |
+            while IFS= read -r _old; do rm -f "$_old"; done
+    fi
     PM_COMP=diag pm_logn "export_log: path=$_out"
     echo "ok:$_out"
-}
+)
 
 pm_export_summary_txt() (
     umask 077

@@ -20,20 +20,20 @@
 
 </div>
 
-- **省电 / 均衡 / 性能 / 极限 / 狂暴**五个档位。新装默认**狂暴**，全核锁满 `3.53 / 4.32 GHz`、GPU `1100 MHz` 锁死、DDR `4761 MHz`、LLCC `1211 MHz`，启用无降档模式、`dynamic_tj=1105105` 与 28 场景热表接管。
+- **省电 / 均衡 / 性能 / 极限 / 狂暴**五档。新装默认**均衡**。用户主动选择**狂暴**后，持续锁定 CPU `3.53 / 4.32 GHz`、GPU `1100 MHz`、DDR `4761 MHz`、LLCC `1211 MHz` 目标，不设倒计时。
 - **双通道主动顶频 + GPU 秒清锁存**：守护进程每秒双向校验 `cpu_limits` 与 `scaling_max_freq`、锁定 CPU/GPU 底频与 `sconfig=-1`，并主动清除 `cooling_device(type=gpu)` 热锁存。
 - **五页签原生 WebUI**：提供无降档模式、Joyose 云控抑制、CPU 底频、GPU 最低档位、禁 CPU 深睡、WALT 上迁阈值、一键解除冷却锁、ZRAM 实况与温和整理、在线日志与 10 节脱敏远程诊断包导出（全量温区/冷却设备/`bus_dcvs`/LPM/精筛 `dmesg` & `logcat`/错误聚合）；所有修改节点（含权限锁）均保留首次快照以便完整还原，并自带 40 秒开机防环启与跨 OTA 热表预解锁保护。
 
 > [!WARNING]
-> 仅支持小米平板 8 Pro（`piano` / SM8750P，Android 16–17 / HyperOS 3–4，KernelSU）。**新装默认狂暴档且默认开启 `nolimit=1`（关闭守护进程软件降档与跳闸保护）**，会大幅提高表面温度、功耗与电池负担。本版已对照 HyperOS 3（`OS3.0.3.0`–`OS3.0.309.0`）与 HyperOS 4（`OS4.0.4.0`–`OS4.0.6.0`）共 7 个国行官方镜像剖析热表与温区，并通过本地 CI 与离线回归，修复后成品包待刷入实机验证。**刷入前必读[免责声明与风险告知](DISCLAIMER.md)。**
+> 仅支持小米平板 8 Pro（`piano` / SM8750P，Android 16–17 / HyperOS 3–4，KernelSU）。**主动选择狂暴默认开启 `nolimit=1`，关闭模块的软件降档与过温跳闸。** 持续高频会大幅提高温度、功耗与电池负担。Beta 13 待实机验证。[刷入前阅读风险告知](DISCLAIMER.md)。
 >
-> **升级提示**　旧版若处于开启状态，建议先在 WebUI 关闭总开关并确认还原。若旧版存在未完成的 `.restore_pending` 或 `.applying` 状态，升级会中止直至还原完成；干净升级保留已选档位名，并清理陈旧的 `.tripped` / `.stage` / `.level` / `.ota_detected` 锁。重启后请核对档位与温控状态。[本版变化和限制](release/RELEASE-NOTES-beta.12.md)
+> **升级提示**　建议先关闭总开关并确认还原。存在 `.restore_pending` 或 `.applying` 时会中止升级。升级保留有效档位，狂暴档还保留明确关闭无降档的选择和温控归属。其他参数可能按预设重建。再次主动选择狂暴会重新应用全套预设。[本版变化和限制](release/RELEASE-NOTES-beta.13.md)
 
 ## 下载与安装
 
 <div align="center">
 
-[![下载最新版](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-PianoMax--v1.0.0--beta.12.zip-2ea44f?style=for-the-badge&logo=github)](https://github.com/ylx9000/PianoMax/releases/download/v1.0.0-beta.12/PianoMax-v1.0.0-beta.12.zip)
+[![下载最新版](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-PianoMax--v1.0.0--beta.13.zip-2ea44f?style=for-the-badge&logo=github)](https://github.com/ylx9000/PianoMax/releases/download/v1.0.0-beta.13/PianoMax-v1.0.0-beta.13.zip)
 
 </div>
 
@@ -45,7 +45,7 @@ KernelSU 管理器 → 模块 → 从本地安装 → 选择下载到的 zip（�
 
 ## WebUI 界面预览
 
-从 KernelSU 模块卡片打开，包含 **性能、温控、内存、调度、系统** 五个页签，采用单通道 SVG 液态玻璃底栏（静息胶囊与浮起水滴双层 GPU 交叉渐变、零回流动效）、全站光学折射液态开关与系统页「液态玻璃」独立降级开关，支持明暗主题自适应、写入后真实回读状态（「已生效」「已对齐」「被钳制」「未写入」）、参数说明弹层（`?`）与实时审计日志过滤。
+从 KernelSU 模块卡片打开 WebUI。**性能、温控、内存、调度、系统**五页签使用 PrismGlass 三通道折射底栏和液态开关。系统页可独立关闭玻璃效果。点右上角地球图标或系统页「语言」，可搜索 145 个语言与地区选项，也可跟随系统。修改参数后可核对节点回读和审计日志。
 
 <p align="center">
 <picture>
@@ -60,18 +60,24 @@ KernelSU 管理器 → 模块 → 从本地安装 → 选择下载到的 zip（�
 <p align="center">
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/shots/mem-light.png">
-  <img src="docs/shots/mem-dark.png" width="32%" alt="内存页">
+  <img src="docs/shots/mem-dark.png" width="49%" alt="内存页">
 </picture>
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/shots/sched-light.png">
-  <img src="docs/shots/sched-dark.png" width="32%" alt="调度页">
-</picture>
-<picture>
-  <source media="(prefers-color-scheme: light)" srcset="docs/shots/sys-light.png">
-  <img src="docs/shots/sys-dark.png" width="32%" alt="系统页">
+  <img src="docs/shots/sched-dark.png" width="49%" alt="调度页">
 </picture>
 </p>
-<p align="center"><sub>WebUI 界面示意（v1.0.0-beta.12，基于模拟设备数据渲染）</sub></p>
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/shots/sys-light.png">
+  <img src="docs/shots/sys-dark.png" width="49%" alt="系统页">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/shots/language-light.png">
+  <img src="docs/shots/language-dark.png" width="49%" alt="语言选择">
+</picture>
+</p>
+<p align="center"><sub>WebUI 界面示意（v1.0.0-beta.13，基于模拟设备数据渲染）</sub></p>
 
 ## 五个档位
 
@@ -86,7 +92,7 @@ KernelSU 管理器 → 模块 → 从本地安装 → 选择下载到的 zip（�
 | 狂暴 | 3532800 | 4320000 | 3532800 / 4320000 | 1100 MHz / 0 | 4761000 | 1211000 | 120 / 90 °C | 28 场景 + 无降档 |
 
 - **省电 / 均衡**默认交还内核；**性能 / 极限 / 狂暴**在 `piano` 且存在 `/data/vendor/thermal/config` 时默认部署 28 场景热表。
-- GPU 一列为**上限值**。空载降至低频属正常按需调频行为，实际硬顶看系统页的 `max_gpuclk`。
+- GPU 一列为**上限值**。狂暴档默认将上下限同时锁在 0 档，可在系统页核对实际档位与 `max_gpuclk`。
 - 命令行以切到均衡档为例，其余档位可替换为 `powersave` / `performance` / `extreme` / `overdrive`。最后一条会还原并关闭模块。
 
 ```sh
@@ -148,7 +154,7 @@ su -c "sh /data/adb/modules/pianomax/tune.sh restore"
 3. **守护。** `guard.sh` 约每秒检查一次两簇上限。模块接管时双向维持目标上下限并清除 GPU 锁存；内核温控档仅在读数高于目标时往下压，读数更低时保留系统热限。这里比的是 `scaling_max_freq`，空载时的 `scaling_cur_freq` 不参与判断。
 4. **还原。** 本次开机写过的节点原值与原权限记在 `/dev/.pianomax-values/`（拒写节点不留脏快照）。还原按先清伪装、再恢复热表、第一遍还原服务与 `scaling_min_freq` 等普通节点、第二遍还原 `scaling_max_freq` 的顺序执行；刷新率等 `settings` 项与热表另存到 `/data/adb/.pianomax/`，还原成功后清掉对应记录。
 
-热限制可能在申请、回读、还原之间变化。若上限回读处于 `[1, 原值]` 区间内即视为还原完成。
+上限写入成功后，回读须为正值且不超过原快照与硬件上限两者中的较大值。系统仍可能钳制实际读数。
 
 如果保护期间工作配置损坏，主动关闭并完成还原后会重建均衡配置，清掉自定义调度器和温度伪装选择。保护标志仍然保留，重新开启时可能返回 `err:cooling`，请等待连续有效冷却。切勿手动清除保护标志。
 
@@ -211,7 +217,9 @@ bash build.sh                              # 打包到 release/PianoMax-<version
 node tools/ci-check.mjs                    # sh -n、LF、打包清单与 zip 自检
 python3 tests/runtime.py                   # 模拟设备节点
 node tests/web.cjs                         # WebUI 回归测试
-node tools/release-gate.mjs v1.0.0-beta.12  # 发版前核对版本号与下载地址
+node tools/check-locales.mjs
+node tests/gestures.cjs
+node tools/release-gate.mjs v1.0.0-beta.13  # 发版前核对版本号与下载地址
 node tools/release-check.mjs               # 发布后比对本地包 / tag / 线上资产
 ```
 
@@ -240,6 +248,7 @@ module/
   thermal/            各预设的热表（balanced / performance / extreme / overdrive）
   webroot/
     index.html
+    locales/          145 套语言资源与索引
     control.sh        WebUI 的唯一控制面
 ```
 

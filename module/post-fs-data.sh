@@ -34,6 +34,8 @@ rm -f "$PM_DIR/.writer" "$PM_STATE" "$PM_STATE.tmp" "$PM_DIR/.override" "$PM_DIR
 rm -f "$PM_DIR/.refresh_cache" "$PM_DIR/.heartbeat" "$PM_DIR/.ladder-policy0" "$PM_DIR/.ladder-policy6"
 
 [ -f "$PM_OFF" ] && exit 0
+# Respect the default kernel policy before Android starts.
+[ "$(pm_zones_kernel)" = no ] || exit 0
 [ -d "$GPU" ] || exit 0
 
 tp=$(pm_cat "$GPU/thermal_pwrlevel")

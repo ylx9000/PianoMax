@@ -78,6 +78,89 @@ class Runtime(unittest.TestCase):
             time.sleep(.1)
         self.fail((file,self.log()))
 
+    def install(self, ok=True):
+        return self.run_sh(None, """
+        MODPATH=$PWD
+        ui_print() { :; }
+        abort() { echo "$*"; exit 1; }
+        . ./customize.sh
+        """, ok=ok)
+
+    def test_fresh_balanced_and_explicit_overdrive(self):
+        self.install()
+        self.assertIn('profile=均衡', self.run_sh('status.sh', 'full'))
+        self.assertIn('p_target=2400000 2841600', self.run_sh('status.sh', 'full'))
+        gpu = self.put('sys/class/kgsl/kgsl-3d0/thermal_pwrlevel', 4)
+        self.run_sh('post-fs-data.sh')
+        self.assertEqual(gpu.read_text().strip(), '4')
+        self.run_sh('tune.sh','apply')
+        self.wait_for('.state', 'on|')
+        self.assertEqual((self.mod/'.zones').read_text().strip(), 'kernel')
+        self.assertEqual((self.mod/'.target').read_text().strip(), '2400000 2841600')
+        self.assertEqual((self.root/self.table).read_text(), 'user\n')
+        self.assertIn('nolimit=0',self.run_sh('status.sh','full'))
+        self.run_sh('profile.sh', 'overdrive')
+        self.wait_for('.state','nolimit|')
+        self.assertEqual((self.mod/'.target').read_text().strip(), '3532800 4320000')
+        self.assertEqual((self.mod/'.min_target').read_text(),(self.mod/'.target').read_text())
+        self.assertEqual((self.mod/'.bus').read_text().strip(), '4761000 1211000')
+        self.assertEqual((self.mod/'.gpu_minp').read_text().strip(),'0')
+        self.assertEqual(self.run_sh('tune.sh','off'),'ok:off')
+        self.run_sh('tune.sh','on')
+        self.wait_for('.state','nolimit|')
+
+    def test_staged_upgrade_overdrive(self):
+        old='data/adb/modules/pianomax/'
+        self.put(old+'module.prop','id=pianomax')
+        self.put(old+'.profile','狂暴')
+        self.put(old+'.zones','module')
+        self.put('data/adb/modules/.pianomax_off','')
+        for value in ('1','0'):
+            self.put(old+'.nolimit', value)
+            self.install()
+            self.assertEqual(self.run_sh('tune.sh','apply',ok=False),'err:switched_off')
+            (self.mod/'.target').unlink(missing_ok=True)
+            self.run_sh('tune.sh','on')
+            self.wait_for('.state','nolimit|' if value=='1' else 'on|')
+            snap=self.run_sh('status.sh','full').splitlines()
+            self.assertIn('profile=狂暴', snap)
+            self.assertIn('nolimit='+value, snap)
+            self.assertEqual(self.run_sh('tune.sh','off'),'ok:off')
+        self.run_sh('profile.sh','overdrive')
+        self.assertEqual((self.mod/'.nolimit').read_text().strip(),'1')
+
+    def test_upgrade_cannot_discard_pending_restore(self):
+        old='data/adb/modules/pianomax/'
+        self.put(old+'module.prop','id=pianomax')
+        for flag in ('.restore_pending','.applying'):
+            f=self.put(old+flag,'')
+            self.assertIn('Resolve pending restore',self.install(ok=False))
+            self.assertTrue(f.exists())
+            f.unlink()
+
+    def test_joyose_restore_requires_confirmation(self):
+        marker=self.put('data/adb/.pianomax/joyose_disabled','')
+        pm=self.put('bin/pm','#!/bin/sh\nexit 0')
+        pm.chmod(0o755)
+        self.assertEqual(self.run_sh('tune.sh','off',ok=False),'err:restore_failed')
+        self.assertTrue(marker.exists())
+        self.assertTrue((self.mod/'.restore_pending').exists())
+        pm.write_text('#!/bin/sh\nif [ "$1" = list ]; then echo package:com.xiaomi.joyose; fi\n')
+        self.assertEqual(self.run_sh('tune.sh','off'),'ok:off')
+        self.assertFalse(marker.exists())
+
+    def test_failed_mode_restore_keeps_snapshot(self):
+        n=self.put('sys/testmode/node',1)
+        n.chmod(0o640)
+        self.run_sh(None,'pm_pin_opt "$FIXTURE/sys/testmode/node" 0')
+        chmod=self.put('bin/chmod','#!/bin/sh\n[ "$1" != 640 ] || exit 1\nexec /bin/chmod "$@"')
+        chmod.chmod(0o755)
+        self.assertEqual(self.run_sh('tune.sh','off',ok=False),'err:restore_failed')
+        self.assertTrue((self.mod/'.restore_pending').exists())
+        chmod.unlink()
+        self.assertEqual(self.run_sh('tune.sh','off'),'ok:off')
+        self.assertEqual(n.stat().st_mode & 0o777,0o640)
+
     def test_decisions(self):
         self.run_sh(None, """
         NOLIMIT=1; STAGE=0; VALID=0; TC=120000; TS=90000; TRIPC=115000; TRIPS=85000
@@ -94,8 +177,8 @@ class Runtime(unittest.TestCase):
         exit 0
         """)
 
-    def test_default_overdrive_and_multi_scene_swap(self):
-        self.assertRegex(self.run_sh('tune.sh','on'),r'^(ok:on|warn:partial)')
+    def test_selected_overdrive_and_multi_scene_swap(self):
+        self.assertRegex(self.run_sh('profile.sh','overdrive'),r'^(ok:on|warn:partial)')
         self.wait_for('.state','nolimit|')
         self.assertEqual((self.mod/'.profile').read_text().strip(),'狂暴')
         od_bytes=(self.mod/'thermal/overdrive/thermal-normal.conf').read_bytes()
@@ -123,7 +206,7 @@ class Runtime(unittest.TestCase):
         self.assertEqual((self.root/(self.cpu+'6/scaling_min_freq')).read_text().strip(),'1017600')
 
     def test_nolimit_ignores_high_temp(self):
-        self.run_sh('tune.sh','on')
+        self.run_sh('profile.sh','overdrive')
         self.wait_for('.state','nolimit|')
         self.put('sys/class/thermal/thermal_zone1/temp',118000)
         time.sleep(2.2)
@@ -252,7 +335,7 @@ class Runtime(unittest.TestCase):
         self.put('sys/devices/system/cpu/bus_dcvs/LLCC/240b3400.qcom,bwmon-llcc-gold/min_freq', 350000)
         self.put('sys/devices/system/cpu/bus_dcvs/LLCC/240b7400.qcom,bwmon-llcc-prime/max_freq', 1211000)
         self.put('sys/devices/system/cpu/bus_dcvs/LLCC/240b7400.qcom,bwmon-llcc-prime/min_freq', 350000)
-        self.run_sh('tune.sh', 'on')
+        self.run_sh('profile.sh', 'overdrive')
         self.wait_for('.state', 'nolimit|')
         self.assertEqual(dtj.read_text().strip(), '1105105')
         self.assertEqual(thr.read_text().strip(), '0')
@@ -280,9 +363,12 @@ class Runtime(unittest.TestCase):
         self.assertFalse((self.mod/'.tripped').exists())
 
     def test_status_full_no_duplicate_gpu_minp(self):
+        self.put("module/.gpu_minp",3)
         out = self.run_sh('status.sh', 'full')
         keys = [line.split('=', 1)[0] for line in out.splitlines() if '=' in line]
         self.assertEqual(keys.count('p_gpu_minp'), 1)
+        self.assertIn("p_gpu_minp=3",out.splitlines())
+        self.assertIn("gpu_floor_live=12",out.splitlines())
 
     def test_thermal_reload_via_pid_without_decrypt(self):
         (self.root/'data/vendor/thermal/decrypt.txt').unlink(missing_ok=True)
@@ -294,12 +380,13 @@ class Runtime(unittest.TestCase):
         setprop = self.root/'bin/setprop'
         setprop.write_text('#!/bin/sh\np=$(cat "$FIXTURE/thermald.pid" 2>/dev/null || echo 1000)\necho $((p + 1)) > "$FIXTURE/thermald.pid"\n')
         setprop.chmod(0o755)
-        self.assertRegex(self.run_sh('tune.sh', 'on'), r'^(ok:on|warn:partial)')
+        self.assertRegex(self.run_sh('profile.sh', 'overdrive'), r'^(ok:on|warn:partial)')
         self.wait_for('.state', 'nolimit|')
         self.assertIn('via=pid', self.log())
+        self.assertNotIn('daemon never reloaded', self.run_sh('piano_diag.sh', ok=False))
 
     def test_revert_succeeds_without_decrypt_and_clears_pending(self):
-        self.assertRegex(self.run_sh('tune.sh', 'on'), r'^(ok:on|warn:partial)')
+        self.assertRegex(self.run_sh('profile.sh', 'overdrive'), r'^(ok:on|warn:partial)')
         self.wait_for('.state', 'nolimit|')
         # Simulate daemon that stays running without updating decrypt.txt or PID.
         setprop = self.root/'bin/setprop'
@@ -313,7 +400,7 @@ class Runtime(unittest.TestCase):
         self.assertIn('revert files restored, reload unconfirmed', self.log())
 
     def test_off_sets_flag_and_waits_for_lock(self):
-        self.run_sh('tune.sh', 'on')
+        self.run_sh('profile.sh', 'overdrive')
         self.wait_for('.state', 'nolimit|')
         off_flag = self.root/'data/adb/modules/.pianomax_off'
         holder = subprocess.Popen([SH, '-c', 'sleep 1.2'])
@@ -328,7 +415,7 @@ class Runtime(unittest.TestCase):
         self.assertEqual(out.strip(), 'ok:off')
 
     def test_control_log_diag_and_export_txt(self):
-        self.run_sh('tune.sh', 'on')
+        self.run_sh('profile.sh', 'overdrive')
         self.wait_for('.state', 'nolimit|')
         log_out = self.run_sh('webroot/control.sh', 'log', '200')
         self.assertIn('apply_done', log_out)
@@ -342,7 +429,7 @@ class Runtime(unittest.TestCase):
         self.assertTrue(exp_path.exists())
         txt = exp_path.read_text()
         for hdr in (
-            '# PianoMax Diagnostic Bundle (Privacy-Safe:',
+            '# PianoMax Diagnostic Bundle (Filtered logs:',
             '==== 1. Export & Device Fingerprint ====',
             '==== 2. Module State, Thermal Files & Snapshots ====',
             '==== 3. Live Status Snapshot ====',
@@ -377,7 +464,7 @@ class Runtime(unittest.TestCase):
             for vn in vnames:
                 self.put(f'sys/devices/system/cpu/bus_dcvs/{dom}/{vn}/min_freq', lo)
                 self.put(f'sys/devices/system/cpu/bus_dcvs/{dom}/{vn}/max_freq', hi)
-        self.assertRegex(self.run_sh('tune.sh', 'on'), r'^(ok:on|warn:partial)')
+        self.assertRegex(self.run_sh('profile.sh', 'overdrive'), r'^(ok:on|warn:partial)')
         self.wait_for('.state', 'nolimit|')
         self.assertEqual((self.root/'sys/devices/system/cpu/bus_dcvs/DDR/boost_freq').read_text().strip(), '4761000')
         self.assertEqual((self.root/'sys/devices/system/cpu/bus_dcvs/LLCC/boost_freq').read_text().strip(), '1211000')
@@ -493,7 +580,7 @@ class Runtime(unittest.TestCase):
         self.run_sh(None, 'STAGE=3; VALID=1; REASON=apply_failed; TC=40000; TS=30000; TRIPC=90000; TRIPS=50000; PM_NOW=100; COOL_SINCE=1; pm_decide; [ "$DECISION" = hold ]')
 
     def test_overdrive_manual_cpu_max_lower_does_not_trip(self):
-        self.assertRegex(self.run_sh('tune.sh', 'on'), r'^(ok:on|warn:partial)')
+        self.assertRegex(self.run_sh('profile.sh', 'overdrive'), r'^(ok:on|warn:partial)')
         self.wait_for('.state', 'nolimit|')
         self.assertEqual(self.run_sh('webroot/control.sh', 'set', 'cpu_max0', '2400000'), 'ok:2400000')
         time.sleep(2.2)
@@ -556,12 +643,43 @@ class Runtime(unittest.TestCase):
         exp = Path(self.run_sh('webroot/control.sh', 'export_log')[3:])
         txt = exp.read_text()
         self.assertNotIn('com.example.game', txt)
+        self.assertNotIn('com.example.demo', txt)
         self.assertIn('<pkg>', txt)
         summary = Path(self.run_sh('webroot/control.sh', 'export_summary')[3:]).read_text()
-        self.assertIn('version=v1.0.0-beta.12', summary)
+        version = next(line for line in (self.mod/'module.prop').read_text().splitlines() if line.startswith('version='))
+        self.assertIn(version, summary.splitlines())
         self.assertIn('events.trip=1', summary)
         self.assertNotIn('secret', summary)
         self.assertNotIn('com.example', summary)
+
+    def test_export_masks_identifiers_without_mutating_source(self):
+        raw='dev.example.game user@sample.co.uk AA:BB:CC:DD:EE:FF serial=ABC123 imei:998877'
+        source=self.put('module/pianomax.log',raw)
+        text=Path(self.run_sh('webroot/control.sh','export_log')[3:]).read_text()
+        for token in raw.split():
+            self.assertNotIn(token,text)
+        self.assertIn('<pkg> <email> <mac> serial=<id> imei=<id>',text)
+        self.assertEqual(source.read_text().splitlines()[0],raw)  # export also appends an audit event
+
+    def test_stock_disabled_zone_is_not_owned(self):
+        self.put('sys/class/thermal/thermal_zone1/mode','disabled')
+        snap=self.run_sh('status.sh','full').splitlines()
+        self.assertIn('zone_off=1',snap)
+        self.assertIn('zone_owned=0',snap)
+        self.run_sh('profile.sh','overdrive')
+        snap=self.run_sh('status.sh','full').splitlines()
+        self.assertIn('zone_owned=2',snap)
+        self.run_sh('tune.sh','off')
+        self.assertIn('zone_owned=0',self.run_sh('status.sh','full').splitlines())
+
+    def test_compact_unwritable_quota_restores_enable_bit(self):
+        self.put('sys/block/zram0/backing_dev','/dev/block/sda99')
+        self.put('sys/block/zram0/writeback','')
+        enable=self.put('sys/block/zram0/writeback_limit_enable','0')
+        limit=self.put('sys/block/zram0/writeback_limit','200000')
+        limit.chmod(0o444)
+        self.assertEqual(self.run_sh('webroot/control.sh','compact',ok=False),'err:write')
+        self.assertEqual(enable.read_text().strip(),'0')
 
     def test_compact_works_while_off_and_restores_zram_quota(self):
         self.put('data/adb/modules/.pianomax_off', '')

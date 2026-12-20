@@ -1,7 +1,7 @@
 id=pianomax
 name=PianoMax
-version=v1.0.0-beta.12
-versionCode=13
+version=v1.0.0-beta.13
+versionCode=14
 author=夜
-description=小米平板 8 Pro（piano / SM8750P）五档调度（省电/均衡/性能/极限/狂暴）与原生液态玻璃 WebUI。默认狂暴档：全核锁满、GPU 1100 MHz 锁死与锁存清除、28 场景热表接管与目录自愈、DDR/LLCC/L3/DDRQOS 总线与 boost_freq、OTA 跨版本热表预解锁、10 节只读体检与安全温和整理。
+description=小米平板 8 Pro（piano / SM8750P）五档调度（省电/均衡/性能/极限/狂暴）与 PrismGlass 多语言 WebUI。新装默认均衡。主动选择狂暴将持续锁定 CPU/GPU 满频并关闭模块过温降档与跳闸保护，存在过热风险。
 updateJson=https://raw.githubusercontent.com/ylx9000/PianoMax/main/update.json

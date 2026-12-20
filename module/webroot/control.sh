@@ -100,8 +100,12 @@ cmd_compact() {
                 _quota=131072
                 if [ "$_le" = 1 ] && [ "$_lv" -lt "$_quota" ]; then _quota=$_lv; fi
                 _touched=0
-                if [ "$_quota" -gt 0 ] && echo 1 2>/dev/null > "$_en" &&
-                   echo "$_quota" 2>/dev/null > "$_lim"; then
+                if [ "$_quota" -gt 0 ] && echo 1 2>/dev/null > "$_en"; then
+                    if ! echo "$_quota" 2>/dev/null > "$_lim"; then
+                        echo "$_le" 2>/dev/null > "$_en"
+                        echo err:write
+                        exit 3
+                    fi
                     _touched=1
                     if [ "$(pm_cat "$_en")" = 1 ] && [ "$(pm_cat "$_lim")" = "$_quota" ] &&
                        echo all 2>/dev/null > /sys/block/zram0/idle; then
@@ -112,7 +116,9 @@ cmd_compact() {
                 fi
                 if [ "$_touched" = 1 ]; then
                     if [ "$_le" = 0 ]; then
-                        echo "$_lv" 2>/dev/null > "$_lim" && echo 0 2>/dev/null > "$_en" || { echo err:write; exit 3; }
+                        _quota_ok=1
+                        echo "$_lv" 2>/dev/null > "$_lim" || _quota_ok=0
+                        echo 0 2>/dev/null > "$_en" && [ "$_quota_ok" = 1 ] || { echo err:write; exit 3; }
                     elif [ "$_lv" -gt "$_quota" ]; then
                         pm_get _left "$_lim" && pm_range "$_left" 0 "$_quota" &&
                             echo $((_lv-_quota+_left)) 2>/dev/null > "$_lim" || { echo err:write; exit 3; }
@@ -177,8 +183,8 @@ cmd_set() {
         joyose)
             . "$MODDIR/lib/apply.sh"
             case "$v" in
-                1|on) pm_atomic "$PM_JOYOSE" 1 || { echo err:config; exit 3; }; tune_joyose; echo "ok:1"; exit 0 ;;
-                0|off) pm_atomic "$PM_JOYOSE" 0 || { echo err:config; exit 3; }; tune_joyose; echo "ok:0"; exit 0 ;;
+                1|on) pm_atomic "$PM_JOYOSE" 1 || { echo err:config; exit 3; }; tune_joyose || { echo err:write; exit 3; }; echo "ok:1"; exit 0 ;;
+                0|off) pm_atomic "$PM_JOYOSE" 0 || { echo err:config; exit 3; }; tune_joyose || { echo err:write; exit 3; }; echo "ok:0"; exit 0 ;;
                 *) echo err:bad_value; exit 2 ;;
             esac ;;
         upmigrate)

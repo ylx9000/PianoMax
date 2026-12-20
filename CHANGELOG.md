@@ -2,6 +2,25 @@
 
 本文件记录 PianoMax 各版本的显著变更，格式参照 Keep a Changelog。
 
+## v1.0.0-beta.13 - 2026-12-21
+
+版本码 `14`（高于 `beta.12` 的 `13`）。本版更新 PrismGlass 液态玻璃与多语言 WebUI，修复滑动误触、升级偏好丢失与 GPU 底频核对误报。成品包**待刷入实机验证（2026-12-21）**。详见[升级说明与本版变化](https://github.com/ylx9000/PianoMax/releases/tag/v1.0.0-beta.13)。
+
+### 新增
+
+- **`webroot/index.html` 与 `webroot/locales/`**　底栏和开关改用 RGB 三通道折射。新增 145 个语言与地区选项，支持搜索、分类、跟随系统、从右向左排版及加载失败回退。
+- **`tools/check-locales.mjs` 与 `tests/gestures.cjs`**　检查词条、占位符与相反状态，逐个加载语言包并核对五个页签。CI 与发布工作流均加入 WebUI 和触控回归。
+
+### 调整
+
+- **`customize.sh`、`post-fs-data.sh` 与 `lib/common.sh`**　新装默认均衡，温控交还内核。升级保留已选档位，狂暴档额外保留明确关闭无降档的选择及温控归属。主动选择狂暴仍默认开启 `nolimit=1`，持续锁满并回顶，无倒计时。五档预设值、守护逻辑与四份热表不变。
+
+### 修复
+
+- **`webroot/index.html` 与 `status.sh`**　修复斜滑滚动触发开关、禁用控件翻译未更新、GPU 最低档位目标与实测取同一读数的问题。根据快照判断温区归属。
+- **`lib/thermal.sh`、`lib/apply.sh` 与 `restore.sh`**　热表解锁前先检查场景归属，补齐权限与 Joyose 还原检查。修正 ZRAM 整理失败时开关未恢复的问题。
+- **`piano_diag.sh` 与 `lib/export.sh`**　修正缺少 `decrypt.txt` 时的体检提示，扩大日志脱敏范围。分享诊断包前仍需自行复核。
+
 ## v1.0.0-beta.12 - 2026-12-20
 
 版本码 `13`（高于 `beta.11` 的 `12` 与 `beta.10` 的 `11`）。依据 Android 17（`OS4.0.6.0.XPYCNXM` / `6.6.118`）实机反馈日志修复 70+ °C 幽灵芯片温度、省电/均衡档 `pin_cpu failed` 22 秒死循环、开机 `pm_restore_cap` 误报、`mksh` 输入重定向 stderr 泄漏及体检误报，并整合高通 `DDRQOS` / `boost_freq` 总线补全、跨 OTA 自动保护与预解锁、28 场景 `manifest.v2` 备份与归属保护、10 节只读体检、脱敏远程诊断包与安全整理。成品包**待刷入实机验证（2026-12-20）**。

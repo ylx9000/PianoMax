@@ -61,25 +61,26 @@ if [ -d "$PM_SAVED" ]; then
                     continue
                 fi ;;
         esac
+        _mode_file="$PM_SAVED/modes$path"
         _cur=$(pm_cat "$path")
-        if [ "$_cur" = "$val" ]; then
-            if [ -s "$PM_SAVED/modes$path" ]; then
-                pm_get _om "$PM_SAVED/modes$path" && pm_num "$_om" && chmod "$_om" "$path" 2>/dev/null || true
-                rm -f "$PM_SAVED/modes$path"
+        if [ "$_cur" != "$val" ]; then
+            # Only pinned nodes had their permissions changed by PianoMax.
+            [ ! -s "$_mode_file" ] || chmod 644 "$path" 2>/dev/null || true
+            if ! { printf '%s\n' "$val" 2>/dev/null > "$path" && [ "$(pm_cat "$path")" = "$val" ]; }; then
+                pm_loge "restore_failed: $path want=$val cur=$(pm_cat "$path")"
+                PM_FAILS=$((PM_FAILS+1))
+                continue
             fi
-            rm -f "$saved"
-            continue
         fi
-        chmod 644 "$path" 2>/dev/null || true
-        if echo "$val" > "$path" 2>/dev/null && [ "$(pm_cat "$path")" = "$val" ]; then
-            if [ -s "$PM_SAVED/modes$path" ]; then
-                pm_get _om "$PM_SAVED/modes$path" && pm_num "$_om" && chmod "$_om" "$path" 2>/dev/null || true
-                rm -f "$PM_SAVED/modes$path"
+        if [ -s "$_mode_file" ]; then
+            if ! { pm_get _om "$_mode_file" && pm_num "$_om" && chmod "$_om" "$path" 2>/dev/null &&
+                   [ "$(stat -c %a "$path")" = "$_om" ] && rm -f "$_mode_file"; }; then
+                pm_loge "restore_failed: mode $path"
+                PM_FAILS=$((PM_FAILS+1))
+                continue
             fi
-            rm -f "$saved"
-        else
-            pm_loge "restore_failed: $path want=$val cur=$(pm_cat "$path")"; PM_FAILS=$((PM_FAILS+1))
         fi
+        rm -f "$saved" || PM_FAILS=$((PM_FAILS+1))
     done < "$PM_DIR/.restore_list"
     # Pass 2: restore scaling_max_freq last so max >= min always holds.
     for _cap in "$CFG/policy0/scaling_max_freq" "$CFG/policy6/scaling_max_freq"; do
@@ -87,7 +88,7 @@ if [ -d "$PM_SAVED" ]; then
     done
     rm -f "$PM_DIR/.restore_list"
 fi
-pm_restore_joyose
+pm_restore_joyose || PM_FAILS=$((PM_FAILS+1))
 pm_restore_settings
 rm -f "$PM_DIR/.refresh_cache" "$PM_DIR/.override" "$PM_STATE" "$PM_STATE.tmp" "$PM_DIR/.failures" "$PM_DIR/.boot_probe"
 if [ "$PM_FAILS" -ne 0 ]; then

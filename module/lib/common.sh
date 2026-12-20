@@ -97,8 +97,11 @@ pm_pin_opt() {
     pm_remember "$1" || { PM_SKIPS=$((PM_SKIPS + 1)); return 0; }
     if [ "$_pm_hadm" = 0 ]; then
         _pm_m=$(stat -c %a "$1" 2>/dev/null)
-        if pm_num "$_pm_m"; then
-            mkdir -p "${_pm_mf%/*}" && pm_atomic "$_pm_mf" "$_pm_m"
+        if ! { pm_num "$_pm_m" && mkdir -p "${_pm_mf%/*}" && pm_atomic "$_pm_mf" "$_pm_m"; }; then
+            [ "$_pm_had" = 1 ] || rm -f "$PM_SAVED/${1#/}"
+            PM_SKIPS=$((PM_SKIPS+1))
+            pm_logw "pin_opt: no permission snapshot for $1"
+            return 0
         fi
     fi
     chmod 644 "$1" 2>/dev/null || true
@@ -169,7 +172,7 @@ pm_state_rebuild() {
         性能) _rbk=performance ;;
         极限) _rbk=extreme ;;
         狂暴) _rbk=overdrive ;;
-        *) _rbk=overdrive ;;
+        *) _rbk=balanced ;;
     esac
     _rbl=""
     [ -s "$PM_DIR/presets.txt" ] && \
@@ -177,9 +180,12 @@ pm_state_rebuild() {
     [ -n "$_rbl" ] || return 1
     set -- $_rbl
     shift
+    if [ "$_rbk" = overdrive ] && [ "$(pm_cat "$PM_ZONES")" = kernel ]; then
+        set -- "$1" "$2" "$3" "$4" "$5" "$6" "$7" "$8" kernel
+    fi
     pm_save_profile "$@" || return 1
     if [ "$_rbk" = overdrive ]; then
-        pm_atomic "$PM_NOLIMIT" 1
+        [ "$(pm_cat "$PM_NOLIMIT")" = 0 ] || pm_atomic "$PM_NOLIMIT" 1 || return 1
         pm_atomic "$PM_CPUIDLE" 1
         pm_atomic "$PM_JOYOSE" 1
         pm_atomic "$PM_MIN_TARGET" "$2 $3"
@@ -224,7 +230,11 @@ pm_trip_pair() {
 pm_trip_compute() { set -- $(pm_trip_pair); echo "$1"; }
 pm_trip_skin()    { set -- $(pm_trip_pair); echo "$2"; }
 
-pm_gpu_level() { v=$(pm_cat "$PM_GPU" | tr -d ' '); pm_num "$v" && echo "$v" || echo 0; }
+# Called before the first apply or when an optional state file is absent.
+pm_preset_field() {
+    grep "^$(pm_preset_key)	" "$PM_DIR/presets.txt" | head -n 1 | cut -f"$1"
+}
+pm_gpu_level() { v=$(pm_cat "$PM_GPU" | tr -d ' '); pm_num "$v" && echo "$v" || pm_preset_field 5; }
 pm_gpu_minp() {
     v=$(pm_cat "$PM_GPU_MINP" | tr -d ' ')
     if pm_num "$v" && [ "$v" -ge 0 ] && [ "$v" -le 13 ]; then
@@ -238,8 +248,8 @@ pm_gpu_minp() {
         *)           echo 12 ;;
     esac
 }
-pm_bus_ddr()   { v=$(pm_cat "$PM_BUS" | cut -d' ' -f1); pm_num "$v" && echo "$v" || echo 4761000; }
-pm_bus_llcc()  { v=$(pm_cat "$PM_BUS" | cut -d' ' -f2); pm_num "$v" && echo "$v" || echo 1211000; }
+pm_bus_ddr()   { v=$(pm_cat "$PM_BUS" | cut -d' ' -f1); pm_num "$v" && echo "$v" || pm_preset_field 6; }
+pm_bus_llcc()  { v=$(pm_cat "$PM_BUS" | cut -d' ' -f2); pm_num "$v" && echo "$v" || pm_preset_field 7; }
 
 pm_zones_kernel() {
     v=""
@@ -249,7 +259,7 @@ pm_zones_kernel() {
 pm_profile_name() {
     v=""
     IFS= read -r v 2>/dev/null < "$PM_PROFILE"
-    [ -n "$v" ] && echo "$v" || echo 狂暴
+    [ -n "$v" ] && echo "$v" || echo 均衡
 }
 
 # Only cache scaling_available_frequencies when it still includes cpuinfo_max_freq.
@@ -306,8 +316,8 @@ pm_step_down() {
 
 pm_stage0() { v=$(pm_cat "$PM_STAGE" | cut -d' ' -f1); pm_num "$v" && echo "$v"; }
 pm_stage6() { v=$(pm_cat "$PM_STAGE" | cut -d' ' -f2); pm_num "$v" && echo "$v"; }
-pm_base0()  { v=$(pm_cat "$PM_TARGET" | cut -d' ' -f1); pm_num "$v" && echo "$v" || echo 3532800; }
-pm_base6()  { v=$(pm_cat "$PM_TARGET" | cut -d' ' -f2); pm_num "$v" && echo "$v" || echo 4320000; }
+pm_base0()  { v=$(pm_cat "$PM_TARGET" | cut -d' ' -f1); pm_num "$v" && echo "$v" || pm_preset_field 3; }
+pm_base6()  { v=$(pm_cat "$PM_TARGET" | cut -d' ' -f2); pm_num "$v" && echo "$v" || pm_preset_field 4; }
 
 pm_target0() { v=$(pm_stage0); [ -n "$v" ] && echo "$v" || pm_base0; }
 pm_target6() { v=$(pm_stage6); [ -n "$v" ] && echo "$v" || pm_base6; }

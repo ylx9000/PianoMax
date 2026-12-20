@@ -60,7 +60,7 @@ fi
 kv scenes_count "$_scn"
 kv guard "$_g"
 _pn=""; IFS= read -r _pn 2>/dev/null < "$PM_PROFILE"
-case $_pn in "") _pn=狂暴 ;; esac
+case $_pn in "") _pn=均衡 ;; esac
 kv profile "$_pn"
 _z=""; IFS= read -r _z 2>/dev/null < "$PM_ZONES"
 kv zones "$_z"
@@ -124,6 +124,7 @@ if pm_num "$PM_TMAX_ZONE"; then
 fi
 V_CPU=$PM_CPU_PEAK; V_GPU=$PM_GPU_PEAK
 ZTOT=0; ZD=0; SPOOF_N=0
+ZOWN=0
 for z in /sys/class/thermal/thermal_zone*; do
     [ -d "$z" ] || continue
     ZTOT=$((ZTOT + 1))
@@ -131,7 +132,10 @@ for z in /sys/class/thermal/thermal_zone*; do
     [ ! -f "$PM_SAVED/emulated/$zn" ] || SPOOF_N=$((SPOOF_N + 1))
     m=""
     IFS= read -r m 2>/dev/null < "$z/mode"
-    [ "$m" = "disabled" ] && ZD=$((ZD + 1))
+    if [ "$m" = disabled ]; then
+        ZD=$((ZD + 1))
+        [ ! -f "$PM_SAVED$z/mode" ] || ZOWN=$((ZOWN + 1))
+    fi
 done
 BATT_T=""
 IFS= read -r BATT_T 2>/dev/null < /sys/class/power_supply/battery/temp
@@ -191,6 +195,7 @@ kv cmafree "$CMAFREE"
 
 # ---- zones ----
 kv zone_off "$ZD"
+kv zone_owned "$ZOWN"
 kv zone_on "$((ZTOT - ZD))"
 kv zone_total "$ZTOT"
 
@@ -199,8 +204,8 @@ kv zone_total "$ZTOT"
 _tg=""; IFS= read -r _tg 2>/dev/null < "$PM_TARGET"
 _b0=""; _b6=""
 case "$_tg" in *" "*) _b0=${_tg%% *} _b6=${_tg#* } ;; esac
-case $_b0 in ''|*[!0-9]*) _b0=3532800 ;; esac
-case $_b6 in ''|*[!0-9]*) _b6=4320000 ;; esac
+case $_b0 in ''|*[!0-9]*) _b0=$(pm_base0) ;; esac
+case $_b6 in ''|*[!0-9]*) _b6=$(pm_base6) ;; esac
 kv p_target       "$_b0 $_b6"
 _mt=$(pm_cat "$PM_MIN_TARGET"); kv p_min_target "${_mt:--}"
 kv p_cpu_min0 "$(pm_min0)"
@@ -209,8 +214,7 @@ _st=""; IFS= read -r _st 2>/dev/null < "$PM_STAGE"
 kv p_stage        "${_st:--}"
 _t=""
 IFS= read -r _t 2>/dev/null < "$PM_DIR/.gpu";      kv p_gpu "${_t:--}"
-pm_get _gm "$GPU/min_pwrlevel"
-if [ -n "$_gm" ]; then kv p_gpu_minp "$_gm"; else kv p_gpu_minp "$(pm_gpu_minp)"; fi
+kv p_gpu_minp "$(pm_gpu_minp)"
 _t=""; IFS= read -r _t 2>/dev/null < "$PM_DIR/.gov";  kv d_gov "${_t:--}"
 _t=""; IFS= read -r _t 2>/dev/null < "$PM_DIR/.trip"; kv d_trip "${_t:--}"
 _t=""; IFS= read -r _t 2>/dev/null < "$PM_DIR/.spoof"; kv d_spoof_tier "${_t:--}"

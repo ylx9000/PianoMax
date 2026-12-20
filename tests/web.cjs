@@ -6,7 +6,7 @@ const html = fs.readFileSync('module/webroot/index.html')
 ;(async () => {
   const browser = await chromium.launch({executablePath: process.env.CHROMIUM || '/usr/bin/chromium'})
   try {
-    const page = await browser.newPage({viewport:{width:420,height:840}})
+    const page = await browser.newPage({viewport:{width:420,height:840},locale:'zh-CN'})
     const errors = []
     page.on('pageerror', e => errors.push(e.message))
     await page.route('**/*', r => r.request().resourceType() === 'document'
@@ -88,6 +88,8 @@ const html = fs.readFileSync('module/webroot/index.html')
       const liveRun = () => document.querySelector('#runCard').textContent
       render(od)
       obs.odAligned = liveRun()
+      render({...od,gpu_floor_live:'4'})
+      obs.odFloor = liveRun()
       // Manual slider adjustment updates active targets; policy check must still report aligned.
       render({...od,max0:'2400000',min0:'2400000',p_target:'2400000 4320000',p_cpu_min0:'2400000'})
       obs.odCustomAligned = liveRun()
@@ -176,6 +178,7 @@ const html = fs.readFileSync('module/webroot/index.html')
     assert.equal(result.gpuDrift,'上限偏离设定')
     assert.equal(result.nolimit,'狂暴无降档运行中')
     assert.match(result.odAligned,/10 项策略一致/)
+    assert.match(result.odFloor,/偏离 GPU/)
     assert.match(result.odCustomAligned,/10 项策略一致/)
     assert.match(result.odDiff,/偏离 大核调度.*缺读数 DDR/)
     assert.match(result.skinSource,/cpuss-0.*主板代用/)

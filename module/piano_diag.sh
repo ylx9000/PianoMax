@@ -4,7 +4,6 @@
 # Licensed under the PolyForm Noncommercial License 1.0.0.
 
 [ -n "${PM_DIR:-}" ] || PM_DIR=$(cd "$(dirname "$0")" 2>/dev/null && pwd)
-PM_DEBUG_TMP=/data/local/tmp/pianomax_diag
 OK=0; WARN=0; FAIL=0
 
 say_ok()   { echo "[ OK ] $1"; OK=$((OK+1)); }
@@ -80,7 +79,7 @@ if [ -f "$PM_DIR/.thermal_mode" ]; then
             say_warn "no .thermal_ts reference -- check current policy"
         fi
     else
-        say_fail "stamp present but decrypt.txt missing -- daemon never reloaded; check live state"
+        say_warn "decrypt.txt unavailable -- verify reload in the module log (PID confirmation is supported)"
     fi
     if [ -f "$PM_DIR/thermal/$MODE/thermal-normal.conf" ]; then
         . "$PM_DIR/lib/thermal.sh"
@@ -141,7 +140,8 @@ A6=$(cat "$CFG/policy6/scaling_max_freq" 2>/dev/null)
 C0=$(cat "$CFG/policy0/scaling_cur_freq" 2>/dev/null)
 C6=$(cat "$CFG/policy6/scaling_cur_freq" 2>/dev/null)
 echo "  policy0 max=$A0 cur=$C0 / policy6 max=$A6 cur=$C6"
-if [ "$A0" = "0" ] || [ -z "$A0" ]; then say_fail "policy0 scaling_max unreadable"; fi
+pm_range "$A0" 1 10000000 || say_fail "policy0 scaling_max unreadable"
+pm_range "$A6" 1 10000000 || say_fail "policy6 scaling_max unreadable"
 HW0=$(cat "$CFG/policy0/cpuinfo_max_freq" 2>/dev/null)
 HW6=$(cat "$CFG/policy6/cpuinfo_max_freq" 2>/dev/null)
 echo "  hw tops: $HW0 / $HW6"
@@ -261,7 +261,7 @@ hdr "8. state drift"
 CUR=$(cat "$PM_DIR/.profile" 2>/dev/null)
 case "$CUR" in
     省电) PK=powersave ;; 均衡) PK=balanced ;; 性能) PK=performance ;;
-    极限) PK=extreme ;; 狂暴) PK=overdrive ;; *) PK=overdrive ;;
+    极限) PK=extreme ;; 狂暴) PK=overdrive ;; *) PK=balanced ;;
 esac
 LINE=$(grep "^$PK	" "$PM_DIR/presets.txt" 2>/dev/null | head -n 1)
 if [ -n "$LINE" ] && [ -f "$PM_DIR/.target" ]; then

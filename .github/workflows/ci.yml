@@ -32,6 +32,15 @@ jobs:
           node tools/ci-check.mjs
           python3 tests/runtime.py
 
+      - name: WebUI / 语言包 / 触控回归
+        run: |
+          npm install --prefix "$RUNNER_TEMP/piano-web" --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          export NODE_PATH="$RUNNER_TEMP/piano-web/node_modules"
+          CHROMIUM="$(command -v google-chrome)"
+          export CHROMIUM
+          node tests/web.cjs
+          node tests/gestures.cjs
+
       # Test each archive individually so unzip -t treats all paths as archives.
       - name: unzip -t 完整性测试
         run: |

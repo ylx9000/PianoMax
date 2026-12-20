@@ -26,8 +26,20 @@ if [ -f "$_old/module.prop" ] && [ "$_old" != "$MODPATH" ]; then
             省电|均衡|性能|极限|狂暴) printf '%s\n' "$_profile" > "$MODPATH/.profile" || abort "! Cannot preserve profile" ;;
         esac
     fi
+    # Rebuild from the chosen preset, respecting explicit opt-outs on upgrade.
+    # Never modify the running installation while staging an update.
+    if [ "$_profile" = 狂暴 ]; then
+        if [ "$(cat "$_old/.nolimit" 2>/dev/null)" = 0 ]; then
+            echo 0 > "$MODPATH/.nolimit" || abort "! Cannot preserve no-throttling preference"
+        fi
+        _zones=$(cat "$_old/.zones" 2>/dev/null)
+        case "$_zones" in
+            kernel|module) echo "$_zones" > "$MODPATH/.zones" || abort "! Cannot preserve thermal policy" ;;
+        esac
+    fi
 fi
-rm -f "$_old/.tripped" "$_old/.stage" "$_old/.level" "$_old/.ota_detected" "$MODPATH/.tripped" "$MODPATH/.stage" "$MODPATH/.level" "$MODPATH/.ota_detected" 2>/dev/null || true
+[ -s "$MODPATH/.profile" ] || echo 均衡 > "$MODPATH/.profile" || abort "! Cannot initialize profile"
+rm -f "$MODPATH/.tripped" "$MODPATH/.stage" "$MODPATH/.level" "$MODPATH/.ota_detected" 2>/dev/null || true
 _cur_rom=$(getprop ro.build.version.incremental 2>/dev/null)
 if [ -n "$_cur_rom" ]; then
     printf '%s\n' "$_cur_rom" > "$MODPATH/.last_rom" 2>/dev/null || true
@@ -35,7 +47,8 @@ fi
 
 ui_print "- PianoMax for Xiaomi Pad 8 Pro (piano / SM8750P)"
 ui_print "- CPU 3532800 / 4320000, GPU up to 1100 MHz, DDR 4761000, LLCC 1211000"
-ui_print "- overdrive by default: 5 presets (powersave/balanced/performance/extreme/overdrive)"
+ui_print "- Fresh install: Balanced. Selected profile: $(cat "$MODPATH/.profile")"
+ui_print "- Overdrive keeps full clocks and disables software thermal backoff. Risk of overheating."
 ui_print "- open the WebUI from the KernelSU module card to configure"
 
 if [ -f "$MODPATH/lib/common.sh" ]; then

@@ -51,7 +51,7 @@ show() {
     n=$(pm_profile_name)
     case "$n" in
         省电) k=powersave ;; 均衡) k=balanced ;; 性能) k=performance ;; 极限) k=extreme ;; 狂暴) k=overdrive ;;
-        *) k=overdrive ;;
+        *) k=balanced ;;
     esac
     set -- $(preset_line "$k")
     printf '%s|%s|%s|%s|%s|%s|%s|%s|%s\n' "$1" "$2" "$3" "$4" "$5" "$6" "$7" "$8" "$9"

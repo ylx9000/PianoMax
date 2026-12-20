@@ -20,20 +20,20 @@
 
 </div>
 
-- **Five presets** cover Power save / Balanced / Performance / Extreme / Overdrive. Fresh installs start on **Overdrive**, locking CPU at `3.53 / 4.32 GHz`, GPU at `1100 MHz`, DDR `4761 MHz`, LLCC `1211 MHz`, with 28-scene thermal override, `dynamic_tj=1105105`, and `nolimit` mode enabled.
+- **Power save / Balanced / Performance / Extreme / Overdrive**. Fresh installations use **Balanced**. Selecting Overdrive applies sustained targets of CPU `3.53 / 4.32 GHz`, GPU `1100 MHz`, DDR `4761 MHz`, and LLCC `1211 MHz` without a timer.
 - **Dual-channel active repin & GPU latch clearing**: the guard actively enforces both `cpu_limits` and `scaling_max_freq`, pins CPU/GPU minimum floors, locks `sconfig=-1`, and clears `cooling_device(type=gpu)` thermal latches.
-- **Five-tab WebUI** with `nolimit` mode, Joyose suppression, CPU floor clocks, GPU `min_pwrlevel`, `cpuidle` disable, WALT `upmigrate`, one-tap cooldown unlock, ZRAM status & gentle reclaim, and live log viewer / 10-section diagnostic sweep / privacy-safe 10-section remote diagnostic bundle TXT export (full thermal zones, cooling devices, `bus_dcvs`/LPM probing, filtered `dmesg`/`logcat`, and top-15 error aggregation). First-write snapshots are kept for clean restore, alongside 40-second boot-loop protection and OTA thermal pre-unlock.
+- **Five-tab WebUI** with `nolimit` mode, Joyose suppression, CPU floor clocks, GPU `min_pwrlevel`, `cpuidle` disable, WALT `upmigrate`, one-tap cooldown unlock, ZRAM status & gentle reclaim, and live log viewer / 10-section diagnostic sweep / redacted 10-section remote diagnostic bundle TXT export (full thermal zones, cooling devices, `bus_dcvs`/LPM probing, filtered `dmesg`/`logcat`, and top-15 error aggregation). First-write snapshots are kept for clean restore, alongside 40-second boot-loop protection and OTA thermal pre-unlock.
 
 > [!WARNING]
-> Only the Xiaomi Pad 8 Pro (`piano` / SM8750P, Android 16–17 / HyperOS 3–4, KernelSU) is supported. **Fresh installs start on Overdrive with `nolimit=1` enabled by default (software backoff and tripwires off)**, which significantly increases surface temperature, power draw, and battery stress. This build was analyzed against 7 official China images across HyperOS 3 (`OS3.0.3.0`–`OS3.0.309.0`) and HyperOS 4 (`OS4.0.4.0`–`OS4.0.6.0`), passed local CI and offline regression checks, and still needs on-device verification. **Read the [disclaimer and risk notice](DISCLAIMER.en.md) before flashing.**
+> Only for Xiaomi Pad 8 Pro (`piano` / SM8750P, Android 16–17 / HyperOS 3–4, KernelSU). **Selecting Overdrive enables `nolimit=1` and disables the guard’s software backoff and thermal tripwires.** Sustained high clocks increase heat, power consumption and battery stress. Beta 13 still needs on-device validation. [Read the risk notice before installing](DISCLAIMER.en.md).
 >
-> **Upgrading?** Turn off the master switch in the old WebUI and verify restoration if active. Upgrades abort if `.restore_pending` or `.applying` is still present; clean upgrades preserve the selected preset name and clear stale `.tripped` / `.stage` / `.level` / `.ota_detected` latches. Reboot and check the preset and thermal mode. See the [release notes](release/RELEASE-NOTES-beta.12.md).
+> **Upgrading**  Turn the module off and confirm restoration first. Pending restore or apply markers block upgrades. A valid preset is retained. Overdrive keeps explicit no-limit opt-outs and the thermal policy choice. Other settings can be rebuilt from the preset. Selecting Overdrive again reapplies its defaults. [Release notes](release/RELEASE-NOTES-beta.13.md)
 
 ## Download & Install
 
 <div align="center">
 
-[![Download](https://img.shields.io/badge/Download-PianoMax--v1.0.0--beta.12.zip-2ea44f?style=for-the-badge&logo=github)](https://github.com/ylx9000/PianoMax/releases/download/v1.0.0-beta.12/PianoMax-v1.0.0-beta.12.zip)
+[![Download](https://img.shields.io/badge/Download-PianoMax--v1.0.0--beta.13.zip-2ea44f?style=for-the-badge&logo=github)](https://github.com/ylx9000/PianoMax/releases/download/v1.0.0-beta.13/PianoMax-v1.0.0-beta.13.zip)
 
 </div>
 
@@ -45,33 +45,39 @@ Older versions are on [Releases](https://github.com/ylx9000/PianoMax/releases). 
 
 ## WebUI Preview
 
-Open from the KernelSU module card. Five tabs (**performance, thermal, memory, scheduler, system**) with a single-channel SVG Liquid Glass dock (dual-layer GPU cross-fade between resting pill and floating lens, zero reflow), optical-refraction toggles, a dedicated "Liquid Glass" fallback toggle on the System tab, automatic dark/light theme, read-back verification ("applied" / "snapped" / "clamped" / "not written"), per-parameter `?` explanation sheets, and a live filterable audit log viewer.
+Open the WebUI from KernelSU. The five tabs cover performance, thermals, memory, scheduling and system settings. PrismGlass uses an RGB displacement filter and refractive switches. The System tab includes a glass toggle and a choice of 145 locales. Review live readings and the audit log after changing settings.
 
 <p align="center">
 <picture>
-  <source media="(prefers-color-scheme: light)" srcset="docs/shots/perf-light.png">
-  <img src="docs/shots/perf-dark.png" width="49%" alt="Performance">
+  <source media="(prefers-color-scheme: light)" srcset="docs/shots/en/perf-light.png">
+  <img src="docs/shots/en/perf-dark.png" width="49%" alt="Performance">
 </picture>
 <picture>
-  <source media="(prefers-color-scheme: light)" srcset="docs/shots/thermal-light.png">
-  <img src="docs/shots/thermal-dark.png" width="49%" alt="Thermal">
+  <source media="(prefers-color-scheme: light)" srcset="docs/shots/en/thermal-light.png">
+  <img src="docs/shots/en/thermal-dark.png" width="49%" alt="Thermals">
 </picture>
 </p>
 <p align="center">
 <picture>
-  <source media="(prefers-color-scheme: light)" srcset="docs/shots/mem-light.png">
-  <img src="docs/shots/mem-dark.png" width="32%" alt="Memory">
+  <source media="(prefers-color-scheme: light)" srcset="docs/shots/en/mem-light.png">
+  <img src="docs/shots/en/mem-dark.png" width="49%" alt="Memory">
 </picture>
 <picture>
-  <source media="(prefers-color-scheme: light)" srcset="docs/shots/sched-light.png">
-  <img src="docs/shots/sched-dark.png" width="32%" alt="Scheduler">
-</picture>
-<picture>
-  <source media="(prefers-color-scheme: light)" srcset="docs/shots/sys-light.png">
-  <img src="docs/shots/sys-dark.png" width="32%" alt="System">
+  <source media="(prefers-color-scheme: light)" srcset="docs/shots/en/sched-light.png">
+  <img src="docs/shots/en/sched-dark.png" width="49%" alt="Scheduler">
 </picture>
 </p>
-<p align="center"><sub>WebUI preview (v1.0.0-beta.12, rendered with synthetic device data)</sub></p>
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/shots/en/sys-light.png">
+  <img src="docs/shots/en/sys-dark.png" width="49%" alt="System">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/shots/en/language-light.png">
+  <img src="docs/shots/en/language-dark.png" width="49%" alt="Language picker">
+</picture>
+</p>
+<p align="center"><sub>WebUI preview (v1.0.0-beta.13, rendered with synthetic device data)</sub></p>
 
 ## The Five Presets
 
@@ -86,7 +92,7 @@ Switching presets updates CPU / GPU ceilings and floors, DDR / LLCC targets, tri
 | 狂暴 (overdrive) | 3532800 | 4320000 | 3532800 / 4320000 | 1100 MHz / 0 | 4761000 | 1211000 | 120 / 90 °C | 28-scene + nolimit |
 
 - **Power save / Balanced** default to kernel thermal control. **Performance / Extreme / Overdrive** deploy 28 scene thermal tables by default on `piano` devices when `/data/vendor/thermal/config` exists.
-- The GPU column is a **cap**. Idle clocks drop on demand. Check `max_gpuclk` on the System tab for the effective ceiling.
+- The GPU column lists the **ceiling**. Overdrive pins both limits to level 0 by default. Check the live power levels and `max_gpuclk` on the System tab.
 - The example below selects Balanced. Substitute `powersave`, `performance`, `extreme`, or `overdrive` for the other presets. The last command restores saved values and switches the module off.
 
 ```sh
@@ -148,7 +154,7 @@ If coexistence is unavoidable, disable the frequency and thermal portions of the
 3. **Guard.** `guard.sh` checks both ceilings roughly once a second. Under module control it enforces targets in both directions and clears GPU latches; under kernel control it only lowers values above the target and leaves lower system limits intact. It checks `scaling_max_freq`; idle `scaling_cur_freq` plays no part.
 4. **Restore.** Original node values and modes for this boot live in `/dev/.pianomax-values/` (refused optional writes leave no stale snapshot). Restore clears spoofing, reverts thermal tables, restores services and ordinary nodes including `scaling_min_freq` in pass 1, and restores `scaling_max_freq` in pass 2. Persistent `settings` keys and thermal backups live under `/data/adb/.pianomax/` and are cleared upon success.
 
-Thermal limits can change between request, read-back and restore. A ceiling read-back within `[1, original]` counts as restored.
+After a successful write, a positive ceiling read-back up to the larger of the saved ceiling and the reported hardware maximum is accepted. The HAL may clamp the request.
 
 If a damaged profile blocks protection recovery, a successful explicit shutdown rebuilds Balanced and clears custom governor and spoof selections. The protection latch and continuous cooldown still apply, so re-enabling can return `err:cooling`. Do not remove the latch manually.
 
@@ -211,7 +217,9 @@ bash build.sh                              # build release/PianoMax-<version>.zi
 node tools/ci-check.mjs                    # sh -n, LF, manifest and zip checks
 python3 tests/runtime.py                   # simulated nodes
 node tests/web.cjs                         # WebUI regression tests
-node tools/release-gate.mjs v1.0.0-beta.12  # check versions and download URL
+node tools/check-locales.mjs
+node tests/gestures.cjs
+node tools/release-gate.mjs v1.0.0-beta.13  # check versions and download URL
 node tools/release-check.mjs               # compare local zip, tag and published asset
 ```
 
@@ -240,6 +248,7 @@ module/
   thermal/            per-preset tables (balanced / performance / extreme / overdrive)
   webroot/
     index.html
+    locales/          145 locale dictionaries and their index
     control.sh        the WebUI's only control surface
 ```
 

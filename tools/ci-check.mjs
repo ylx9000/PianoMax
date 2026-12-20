@@ -195,7 +195,10 @@ function findUnzip() {
 
 if (run("--sh")) checkShell();
 if (run("--lf")) checkLf();
-if (run("--build")) checkBuild();
+if (run("--build")) {
+  execFileSync(process.execPath, ["tools/check-locales.mjs"], { cwd: root, stdio: "inherit" });
+  checkBuild();
+}
 
 console.log("");
 if (fails === 0) { console.log("全部通过。"); process.exit(0); }

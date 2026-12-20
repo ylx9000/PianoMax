@@ -79,6 +79,7 @@ pm_backup_complete() {
 
 pm_thermal_capture() {
     _cap_mode=${1:-swap}
+    [ ! -L "$T_BACK" ] || return 1
     if [ -d "$T_BACK" ]; then
         if pm_backup_complete; then
             return 0
@@ -232,7 +233,6 @@ pm_match_all() {
 
 pm_thermal_revert() {
     pm_thermal_dir_check
-    pm_scenes_unlock
     if [ ! -d "$T_BACK" ]; then
         [ ! -e "$T_BACK" ] && [ ! -L "$T_BACK" ] || return 1
         [ ! -e "$T_STAMP" ] && [ ! -e "$PM_DIR/.thermal_ts" ] || return 1
@@ -247,6 +247,7 @@ pm_thermal_revert() {
     fi
     pm_thermal_capture revert || return 1
     pm_scene_check before || { PM_COMP=thermal pm_loge "revert: scene conflict"; return 1; }
+    pm_scenes_unlock
     for _s in $T_SCENES; do
         _dst="$T_DIR/$_s"
         if [ -f "$T_BACK/$_s.absent" ]; then
@@ -274,8 +275,8 @@ pm_thermal_swap() {
     _source=$T_SRC/$_mode/thermal-normal.conf
     pm_thermal_dir_check
     pm_rom_supported && [ -s "$_source" ] && [ -d "$T_DIR" ] || return 1
-    pm_scenes_unlock
     pm_thermal_capture swap && pm_backup_complete && pm_scene_check before || return 1
+    pm_scenes_unlock
     if [ "$(pm_cat "$T_STAMP")" = "$_mode" ] && [ -s "$T_ROOT/decrypt.txt" ]; then
         _all_ok=1
         for _s in $T_SCENES; do

@@ -536,19 +536,26 @@ tune_io() {
 }
 
 pm_restore_joyose() {
-    if [ -f "$PM_PERSIST/joyose_disabled" ] && command -v pm >/dev/null 2>&1; then
-        pm enable com.xiaomi.joyose >/dev/null 2>&1 && rm -f "$PM_PERSIST/joyose_disabled"
+    [ -f "$PM_PERSIST/joyose_disabled" ] || return 0
+    if command -v pm >/dev/null 2>&1 &&
+       pm enable --user 0 com.xiaomi.joyose >/dev/null 2>&1 &&
+       pm list packages -e --user 0 com.xiaomi.joyose 2>/dev/null | grep -qx 'package:com.xiaomi.joyose'; then
+        rm -f "$PM_PERSIST/joyose_disabled" || return 1
         pm_logn "joyose: re-enabled"
+        return 0
     fi
+    pm_loge "restore_failed: joyose not re-enabled"
+    return 1
 }
 
 tune_joyose() {
     if [ "$(pm_cat "$PM_JOYOSE")" = "1" ]; then
         command -v pm >/dev/null 2>&1 || return 0
-        pm list packages -e com.xiaomi.joyose 2>/dev/null | grep -qx 'package:com.xiaomi.joyose' || return 0
-        mkdir -p "$PM_PERSIST" && touch "$PM_PERSIST/joyose_disabled"
+        pm list packages -e --user 0 com.xiaomi.joyose 2>/dev/null | grep -qx 'package:com.xiaomi.joyose' || return 0
+        mkdir -p "$PM_PERSIST" && touch "$PM_PERSIST/joyose_disabled" || return 1
         command -v am >/dev/null 2>&1 && am force-stop com.xiaomi.joyose >/dev/null 2>&1
-        pm disable-user --user 0 com.xiaomi.joyose >/dev/null 2>&1
+        pm disable-user --user 0 com.xiaomi.joyose >/dev/null 2>&1 &&
+            pm list packages -d --user 0 com.xiaomi.joyose 2>/dev/null | grep -qx 'package:com.xiaomi.joyose' || return 1
         pm_logn "joyose: disabled"
     else
         pm_restore_joyose
@@ -662,7 +669,7 @@ pm_apply_all() {
         tune_walt
         tune_cpuidle
         tune_io
-        tune_joyose
+        tune_joyose || PM_FAILS=$((PM_FAILS+1))
         pm_setting secure user_refresh_rate 144 || { PM_FAILS=$((PM_FAILS+1)); pm_loge "setting_fail: secure user_refresh_rate"; }
         pm_setting secure miui_refresh_rate 144 || { PM_FAILS=$((PM_FAILS+1)); pm_loge "setting_fail: secure miui_refresh_rate"; }
         pm_setting secure speed_mode_enable 1 >/dev/null 2>&1 || pm_logd "setting_skip: secure speed_mode_enable"

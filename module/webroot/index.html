@@ -23,14 +23,11 @@
   --glass-bg:rgba(255,255,255,.80); --glass-bg-strong:rgba(255,255,255,.94);
   --glass-border:rgba(15,23,42,.08);
   --glass-rim:rgba(255,255,255,.96); --glass-rim2:rgba(164,196,236,.44); --glass-mid:rgba(15,23,42,.04);
-  --dock-bg:rgba(255,255,255,.42); --dock-fg:rgba(22,28,40,.76);
-  --dock-rim:rgba(255,255,255,.94); --dock-rim2:rgba(156,194,242,.62); --dock-mid:rgba(15,23,42,.08);
-  --dock-rest:rgba(15,23,42,.065); --dock-rest-rim:rgba(255,255,255,.85);
   --lens-fill:rgba(255,255,255,.04); --lens-rim:rgba(255,255,255,.98); --lens-rim2:rgba(176,214,255,.82);
   --lens-edge-in:rgba(255,255,255,.96); --lens-edge-bot:rgba(255,255,255,.45); --lens-drop:rgba(15,23,42,.13);
   --glow-a:rgba(76,144,255,.12); --glow-b:rgba(128,162,255,.08);
   --ease:cubic-bezier(.32,.72,0,1);
-  --pm-ang:138deg; --pm-dock-ang:135deg; --pm-heat:0; --pm-hx:50%; --pm-hy:50%;
+  --pm-ang:138deg; --pm-heat:0; --pm-hx:50%; --pm-hy:50%;
 }
 /* Duplicate dark tokens here so html[data-theme="auto"] paints dark before JS runs. */
 html[data-theme="dark"]{
@@ -44,9 +41,6 @@ html[data-theme="dark"]{
   --glass-bg:rgba(22,24,31,.80); --glass-bg-strong:rgba(26,29,38,.92);
   --glass-border:rgba(255,255,255,.10);
   --glass-rim:rgba(255,255,255,.18); --glass-rim2:rgba(255,255,255,.08); --glass-mid:rgba(255,255,255,.02);
-  --dock-bg:rgba(16,18,24,.44); --dock-fg:rgba(240,244,252,.84);
-  --dock-rim:rgba(255,255,255,.46); --dock-rim2:rgba(255,255,255,.22); --dock-mid:rgba(255,255,255,.03);
-  --dock-rest:rgba(255,255,255,.10); --dock-rest-rim:rgba(255,255,255,.18);
   --lens-fill:rgba(255,255,255,.018); --lens-rim:rgba(255,255,255,.86); --lens-rim2:rgba(196,226,255,.62);
   --lens-edge-in:rgba(255,255,255,.68); --lens-edge-bot:rgba(255,255,255,.18); --lens-drop:rgba(0,0,0,.32);
   --glow-a:rgba(56,104,216,.09); --glow-b:rgba(92,76,188,.06);
@@ -63,9 +57,6 @@ html[data-theme="dark"]{
     --glass-bg:rgba(22,24,31,.80); --glass-bg-strong:rgba(26,29,38,.92);
     --glass-border:rgba(255,255,255,.10);
     --glass-rim:rgba(255,255,255,.18); --glass-rim2:rgba(255,255,255,.08); --glass-mid:rgba(255,255,255,.02);
-    --dock-bg:rgba(16,18,24,.44); --dock-fg:rgba(240,244,252,.84);
-    --dock-rim:rgba(255,255,255,.46); --dock-rim2:rgba(255,255,255,.22); --dock-mid:rgba(255,255,255,.03);
-    --dock-rest:rgba(255,255,255,.10); --dock-rest-rim:rgba(255,255,255,.18);
     --lens-fill:rgba(255,255,255,.018); --lens-rim:rgba(255,255,255,.86); --lens-rim2:rgba(196,226,255,.62);
     --lens-edge-in:rgba(255,255,255,.68); --lens-edge-bot:rgba(255,255,255,.18); --lens-drop:rgba(0,0,0,.32);
     --glow-a:rgba(56,104,216,.09); --glow-b:rgba(92,76,188,.06);
@@ -111,21 +102,13 @@ html[data-theme="dark"] .brand-light-img{display:block}
 header .ver{font-size:12px;color:var(--fg-3);margin-left:2px}
 header .grow{flex:1}
 /* Subtle Fresnel rim mask shared by glass surfaces */
-.card,.tile,.verdict,.prof button,.icon,.btn,.dock,.dock-lens{position:relative}
-.card::after,.tile::after,.verdict::after,.prof button::after,.icon::after,.btn::after,.dock::after,.dock-lens::after{
+.card,.tile,.verdict,.prof button,.icon,.btn{position:relative}
+.card::after,.tile::after,.verdict::after,.prof button::after,.icon::after,.btn::after{
   content:"";position:absolute;inset:0;padding:1px;border-radius:inherit;pointer-events:none;
   background:linear-gradient(var(--pm-ang,138deg), var(--glass-rim) 0%, rgba(255,255,255,.04) 28%, var(--glass-mid) 52%, var(--glass-rim2) 78%, var(--glass-rim) 100%);
   -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite:xor;
   mask-composite:exclude;
-}
-.dock::after{
-  padding:1px;
-  background:linear-gradient(var(--pm-dock-ang,135deg), var(--dock-rim) 0%, rgba(255,255,255,.06) 28%, var(--dock-mid) 52%, var(--dock-rim2) 78%, var(--dock-rim) 100%);
-}
-.dock-lens::after{
-  padding:1.3px;
-  background:linear-gradient(var(--pm-ang,138deg), var(--lens-rim) 0%, rgba(255,255,255,.08) 28%, rgba(255,255,255,.02) 52%, var(--lens-rim2) 78%, var(--lens-rim) 100%);
 }
 .icon{width:36px;height:36px;border-radius:var(--radius-sm);border:0;
   background:radial-gradient(ellipse at var(--pm-hx,50%) var(--pm-hy,50%), rgba(255,255,255,calc(.24 * var(--pm-heat,0))), transparent 68%), var(--glass-bg);
@@ -173,60 +156,6 @@ header .grow{flex:1}
 .tile .k{font-size:12px;color:var(--fg-3);margin-top:2px}
 .tile.hot .v{color:var(--warn)}
 .tile.bad .v{color:var(--bad)}
-/* Floating single-pass refractive glass capsule dock with clipped accent layer & clear droplet lens */
-nav.dock{
-  position:fixed;left:50%;transform:translateX(-50%);bottom:max(14px,env(safe-area-inset-bottom));z-index:70;
-  width:min(calc(100% - 28px),464px);height:64px;padding:5px;border-radius:999px;
-  display:flex;align-items:stretch;gap:0;overflow:visible;isolation:isolate;
-  background:var(--dock-bg);
-  -webkit-backdrop-filter:url(#pmDockFx) blur(2.5px) contrast(1.06) brightness(1.04) saturate(1.45);
-  backdrop-filter:url(#pmDockFx) blur(2.5px) contrast(1.06) brightness(1.04) saturate(1.45);
-  border:0;
-  box-shadow:inset 0 1px 1px rgba(255,255,255,.18), inset 0 -1px 2px rgba(0,0,0,.14), 0 12px 32px rgba(0,0,0,.24), 0 2px 8px rgba(0,0,0,.10);
-  touch-action:none;user-select:none;-webkit-user-select:none;
-}
-/* Soft resting pill behind tabs (zero filter cost during idle) */
-.dock-rest{
-  position:absolute;top:5px;left:5px;height:54px;z-index:0;pointer-events:none;border-radius:999px;
-  background:var(--dock-rest);
-  box-shadow:inset 0 .75px 0 var(--dock-rest-rim);
-  transform-origin:center center;will-change:transform,opacity;
-}
-nav.dock button{
-  position:relative;z-index:1;flex:1;border:0;background:transparent;color:var(--dock-fg);
-  font:inherit;font-size:11px;font-weight:600;letter-spacing:.01em;
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
-  padding:4px 2px;border-radius:var(--radius-pill);cursor:pointer;appearance:none;-webkit-appearance:none;
-  transition:color .22s var(--ease);
-}
-nav.dock button svg, .dock-accent-item svg{width:21px;height:21px;display:block}
-nav.dock button.on{color:var(--accent);font-weight:650}
-/* When live spring dock takes over, accent color flows smoothly via #dockAccent clipPath */
-nav.dock.dock-live button.on{color:var(--dock-fg)}
-nav.dock button:focus:not(:focus-visible){outline:none}
-/* Clipped highlight clone layer: paints crisp accent color strictly inside the droplet silhouette */
-.dock-accent{
-  position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden;border-radius:inherit;
-  color:var(--accent);clip-path:inset(0 100% 0 0 round 999px);will-change:clip-path;
-}
-.dock-accent-item{
-  position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
-  font-size:11px;font-weight:650;letter-spacing:.01em;pointer-events:none;
-}
-html[data-mode="overdrive"] .dock-accent{color:var(--bad)}
-html[data-mode="overdrive"] nav.dock:not(.dock-live) button.on{color:var(--bad)}
-/* Crystal-clear single-channel displacement droplet lens (cross-fades on press/drag/glide) */
-.dock-lens{
-  position:absolute;top:5px;left:5px;height:54px;z-index:3;pointer-events:none;border-radius:999px;
-  background:radial-gradient(ellipse at var(--pm-hx,50%) var(--pm-hy,30%), rgba(255,255,255,calc(.08 * var(--pm-heat,0))), transparent 62%), var(--lens-fill);
-  -webkit-backdrop-filter:url(#pmLensFx) blur(0.2px) contrast(1.10) brightness(1.07) saturate(1.24);
-  backdrop-filter:url(#pmLensFx) blur(0.2px) contrast(1.10) brightness(1.07) saturate(1.24);
-  box-shadow:inset 0 1px 1px var(--lens-edge-in), inset 0 -1px 1.5px var(--lens-edge-bot), 0 6px 20px var(--lens-drop);
-  opacity:0;border:0;transform-origin:center center;will-change:transform,opacity;
-}
-nav.dock.dragging .dock-lens,nav.dock.pressing .dock-lens{
-  box-shadow:inset 0 1.2px 1.5px var(--lens-edge-in), inset 0 -1.2px 2px var(--lens-edge-bot), 0 12px 30px rgba(0,0,0,.30);
-}
 section{display:none}
 section.on{display:block;animation:pmEnterR .34s cubic-bezier(.22,1,.36,1) both}
 section.on.enter-l{animation-name:pmEnterL}
@@ -348,8 +277,8 @@ section[hidden]{display:none}
 .sw input:checked~.knob{transform:translate3d(20px,0,0)}
 .sw.pm-pressing .knob,.sw.pm-toggling .knob{
   background:rgba(255,255,255,.14);
-  -webkit-backdrop-filter:url(#pmSwFx) blur(0.2px) contrast(1.12) brightness(1.08) saturate(1.4);
-  backdrop-filter:url(#pmSwFx) blur(0.2px) contrast(1.12) brightness(1.08) saturate(1.4);
+  -webkit-backdrop-filter:url(#pmSwFx) contrast(1.12) brightness(1.08) saturate(1.4);
+  backdrop-filter:url(#pmSwFx) contrast(1.12) brightness(1.08) saturate(1.4);
   box-shadow:inset 0 1px 1.2px rgba(255,255,255,.90), inset 0 -1px 1.4px rgba(255,255,255,.28), 0 6px 16px rgba(0,0,0,.24);
   transition:transform .24s cubic-bezier(.22,1.28,.36,1), background .18s var(--ease), box-shadow .18s var(--ease);
 }
@@ -372,8 +301,6 @@ html[data-glass="off"] .verdict::after,
 html[data-glass="off"] .prof button::after,
 html[data-glass="off"] .icon::after,
 html[data-glass="off"] .btn::after,
-html[data-glass="off"] .dock::after,
-html[data-glass="off"] .dock-lens::after,
 html[data-glass="off"] .sw .knob::after{display:none}
 html[data-glass="off"] .card,
 html[data-glass="off"] .tile,
@@ -383,10 +310,6 @@ html[data-glass="off"] .icon,
 html[data-glass="off"] .btn{
   border:1px solid var(--line);
   -webkit-backdrop-filter:none;backdrop-filter:none;
-}
-html[data-glass="off"] nav.dock{
-  -webkit-backdrop-filter:blur(18px) saturate(1.15);backdrop-filter:blur(18px) saturate(1.15);
-  border:1px solid var(--line);
 }
 html[data-glass="off"] .dock-lens{display:none}
 html[data-glass="off"] .dock-rest{opacity:1!important}
@@ -448,6 +371,145 @@ select{border:1px solid var(--line);background:var(--surface);color:var(--fg);fo
   max-width:calc(100% - 32px);text-align:center;z-index:99;box-shadow:0 10px 28px rgba(0,0,0,.32)}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 #toast.bad{background:var(--bad)}
+/* Locale picker and resilient parameter rows */
+html {overflow-wrap:anywhere}
+header .ver{margin-inline-start:2px;direction:ltr;min-width:0}
+header .icon{flex:none}
+header .grow{min-width:0}
+#languageSettings{border:0;width:100%;font:inherit;cursor:pointer;color:var(--fg);text-align:start}
+#languageSettings .t2{color:var(--fg-2)}
+#languageSettings svg{color:var(--accent);flex:none}
+#languageSheet .info-card{height:min(82vh,710px);max-height:calc(100dvh - env(safe-area-inset-top) - 10px - var(--kb,0px))}
+#languageSheet {padding-bottom:var(--kb,0px)}
+#languageSheet .info-head{border:0;align-items:center}
+#languageSheet .info-x{width:38px;height:38px;font-size:22px}
+.lang-tools{padding:0 16px;flex:none;border-bottom:1px solid var(--line)}
+#languageSearch{background:var(--field);border:0;border-radius:15px;color:var(--fg);padding:9px 14px;width:100%;height:44px;font:inherit;font-size:16px}
+#languageFilters{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:11px 0}
+#languageFilters::-webkit-scrollbar{display:none}
+#languageFilters button{border:0;cursor:pointer;background:var(--field);color:var(--fg-2);padding:8px 14px;font:inherit;font-size:13px;font-weight:550;white-space:nowrap;border-radius:999px}
+#languageFilters [aria-pressed=true]{background:var(--accent);color:var(--accent-fg)}
+#languageList{overflow-y:auto;overscroll-behavior:contain;flex:1;min-height:0;padding:0 12px 18px}
+#languageList h3{font-size:12px;margin:15px 12px 5px;color:var(--fg-2);font-weight:650}
+#languageList p{text-align:center;margin:28px 0;color:var(--fg-2)}
+.language-item{cursor:pointer;display:flex;align-items:center;gap:12px;padding:10px 12px;background:none;color:var(--fg);width:100%;font:inherit;text-align:start;border:0;border-radius:16px}
+.language-stack{flex:1;min-width:0}
+.language-stack b{font-weight:560;display:block;unicode-bidi:isolate}
+.language-stack small{display:block;font-size:12px;color:var(--fg-2);margin-top:1px}
+.language-item:active{background:var(--field)}
+.language-item[aria-pressed=true]{background:var(--accent-soft);color:var(--accent)}
+.language-tick{font-size:19px;font-weight:700}
+.row .t2,.seg button,.btn,.logchip,.prof button[data-k=overdrive] .d{white-space:normal;overflow-wrap:anywhere}
+.row .t1{flex-wrap:wrap;line-height:1.35}
+.row .val{max-width:54%;text-align:end}
+#runCard .val,#memLive .val,#tempCard .val{text-align:end}
+.tag,.logchip,.logtools select{max-width:100%}
+.verdict .act{max-width:38%;text-align:center}
+.tiles,.seg,.prof{grid-template-columns:repeat(4,minmax(0,1fr))}
+.tile .k{line-height:1.3}
+.step,.pre,.tile .v,.prof .d,.sw,header .ver{direction:ltr;unicode-bidi:isolate}
+html[dir=rtl] .info-list li{padding:7px 17px 7px 0}
+html[dir=rtl] .info-list li::before{left:auto;right:2px}
+html[dir=rtl] .qbtn{margin:0 2px 0 0}
+html[dir=rtl] .group>h2{margin:0 4px 8px 0}
+#toast{width:max-content;border-radius:20px}
+@media(max-width:530px){
+ .prof,.seg{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .row.param{flex-wrap:wrap;gap:7px}
+ .row.param .txt{flex:1 0 145px}
+ .row.param .step,.row.param select{margin-inline-start:auto}
+ .row.param .step{flex:1 0 180px;max-width:100%}
+ .step input{flex:1;min-width:0}
+ .tile{padding-inline:3px}
+ .tile .v{font-size:clamp(11px,3.15vw,15px)}
+}
+@media(max-width:385px){
+ header{gap:6px}header .ver{font-size:10px}
+ .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .tile .v{font-size:15px}
+}
+@media(max-height:460px){
+ #languageSheet .info-grab,#languageSheet .info-kicker{display:none}
+ #languageSheet .info-head{padding-block:4px}
+ #languageFilters{padding-block:5px}
+ #languageSheet .info-card{height:96vh}
+}
+/* Only the two transparent surfaces sample the page. Text is painted once, above them. */
+nav.dock{
+  --focus:#004bc4;--dye:19,109,255;--ink:#102340;--tint:rgba(229,234,242,.185);
+  position:fixed;z-index:70;left:50%;transform:translateX(-50%);
+  bottom:calc(12px + env(safe-area-inset-bottom));width:min(calc(100% - 24px),504px);
+  height:68px;padding:5px;border-radius:999px;display:flex;align-items:stretch;
+  color:var(--ink);user-select:none;-webkit-user-select:none;touch-action:none;-webkit-tap-highlight-color:transparent;
+  background:none;border:none;overflow:visible;
+}
+html[data-glass=on] nav.dock{box-shadow:0 8px 20px -4px rgba(31,37,49,.28),0 3px 7px -3px rgba(31,37,49,.16)}
+html[data-theme=dark] nav.dock{
+  --focus:#8dd2ff;--dye:62,150,255;--ink:#edf6ff;--tint:rgba(28,33,45,.25);
+}
+html[data-mode=overdrive] nav.dock{--focus:#c51a30;--dye:255,59,79}
+html[data-theme=dark][data-mode=overdrive] nav.dock{--focus:#ff878a}
+@media (prefers-color-scheme: dark){
+  html[data-theme="auto"] nav.dock{
+    --focus:#8dd2ff;--dye:62,150,255;--ink:#edf6ff;--tint:rgba(28,33,45,.25);
+  }
+  html[data-theme="auto"][data-mode="overdrive"] nav.dock{
+    --focus:#ff878a;--dye:255,59,79;--ink:#edf6ff;--tint:rgba(28,33,45,.25);
+  }
+}
+nav.dock::before,.dock-rest,.dock-lens{
+  position:absolute;pointer-events:none;border-radius:inherit;transform-origin:center;
+  box-sizing:border-box;
+}
+nav.dock::before{
+  content:"";inset:0;z-index:0;background:var(--tint)
+}
+html[data-glass=on] nav.dock:not(.optical)::before{background:var(--surface)}
+html[data-glass=on] nav.dock.optical::before{
+ -webkit-backdrop-filter:url(#pmDockFx);backdrop-filter:url(#pmDockFx)
+}
+
+.dock-rest,.dock-lens{
+ top:5px;left:5px;height:58px;will-change:transform,opacity;
+}
+.dock-rest{z-index:1}
+html[data-glass=on] .dock-rest{display:none}
+.dock-lens{
+ z-index:2;opacity:0;box-shadow:0 5px 12px -3px rgba(25,40,60,.24);background:rgba(var(--dye),.059);
+}
+html[data-glass=on] nav.optical .dock-lens{
+ -webkit-backdrop-filter:url(#pmLensFx);backdrop-filter:url(#pmLensFx)
+}
+nav.dock button{
+ position:relative;z-index:4;min-width:0;flex:1 1 0%;font:inherit;font-size:11px;
+ font-weight:600;line-height:1.16;padding:3px 1px;gap:3px;
+ color:var(--ink);cursor:pointer;appearance:none;-webkit-appearance:none;
+ border:0;border-radius:999px;background:transparent;
+ display:flex;flex-direction:column;align-items:center;justify-content:center;
+ transition:color .13s ease
+}
+nav.dock button svg{
+ width:21px;height:21px;display:block;flex:none;transition:transform .24s var(--ease);
+}
+nav.dock button span{
+ display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;max-width:100%;
+ overflow:hidden;overflow-wrap:anywhere;
+}
+nav.dock button.on,nav.dock:is(.dragging,.tracking) button.lit{color:var(--focus);font-weight:700}
+nav.dock button.on svg,nav.dock:is(.dragging,.tracking) button.lit svg{transform:translateY(-1px) scale(1.08)}
+nav.dock:is(.dragging,.tracking) button.on:not(.lit){color:var(--ink);font-weight:600}
+nav.dock:is(.dragging,.tracking) button.on:not(.lit) svg{transform:none}
+nav.dock button:active svg{transform:scale(.93)}
+nav.dock button:focus:not(:focus-visible){outline:none}
+html[data-glass=off] nav.dock{background:var(--bg)}
+html[data-glass=off] nav.dock::before{display:none}
+html[data-glass=off] .dock-rest{background:rgba(var(--dye),.17)}
+@media(prefers-reduced-transparency:reduce){
+  html[data-glass=on] nav.dock::before,html[data-glass=on] nav.dock.optical::before{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}
+  html[data-glass=on] nav.optical .dock-lens{-webkit-backdrop-filter:none;backdrop-filter:none}
+}
+@media(max-width:385px){nav.dock button{font-size:10px}}
+@media(max-width:359px){nav.dock{width:calc(100% - 14px)}nav.dock button{font-size:9.5px}}
 </style>
 </head>
 <body>
@@ -455,11 +517,35 @@ select{border:1px solid var(--line);background:var(--surface);color:var(--fg);fo
   <defs>
     <filter id="pmDockFx" x="0" y="0" width="100%" height="100%" filterUnits="objectBoundingBox" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
       <feImage id="pmDockMap" x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="dockMap"/>
-      <feDisplacementMap id="pmDockDisp" in="SourceGraphic" in2="dockMap" scale="12" xChannelSelector="R" yChannelSelector="G"/>
+      <feGaussianBlur in="SourceGraphic" stdDeviation=".46" result="sample"/>
+      <feDisplacementMap  data-ratio="1.082" in="sample" in2="dockMap" xChannelSelector="R" yChannelSelector="G" result="rayR"/>
+      <feColorMatrix in="rayR" type="matrix" values="1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0" result="passR"/>
+      <feDisplacementMap id="pmDockDisp" data-ratio="1" in="sample" in2="dockMap" xChannelSelector="R" yChannelSelector="G" result="rayG"/>
+      <feColorMatrix in="rayG" type="matrix" values="0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 1 0" result="passG"/>
+      <feDisplacementMap  data-ratio=".918" in="sample" in2="dockMap" xChannelSelector="R" yChannelSelector="G" result="rayB"/>
+      <feColorMatrix in="rayB" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 1 0" result="passB"/>
+      <feBlend mode="screen" in="passR" in2="passG" result="passRG"/>
+      <feBlend mode="screen" in="passRG" in2="passB" result="spectrum"/>
+      <feGaussianBlur in="spectrum" stdDeviation=".46" result="edgeAA"/>
+      <feColorMatrix in="dockMap" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 1 0 0" result="weight"/>
+      <feComposite in="edgeAA" in2="weight" operator="in" result="curved"/>
+      <feComposite in="curved" in2="SourceGraphic" operator="over"/>
     </filter>
     <filter id="pmLensFx" x="0" y="0" width="100%" height="100%" filterUnits="objectBoundingBox" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
       <feImage id="pmLensMap" x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="lensMap"/>
-      <feDisplacementMap id="pmLensDisp" in="SourceGraphic" in2="lensMap" scale="16" xChannelSelector="R" yChannelSelector="G"/>
+      <feGaussianBlur in="SourceGraphic" stdDeviation=".46" result="sample"/>
+      <feDisplacementMap  data-ratio="1.082" in="sample" in2="lensMap" xChannelSelector="R" yChannelSelector="G" result="rayR"/>
+      <feColorMatrix in="rayR" type="matrix" values="1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0" result="passR"/>
+      <feDisplacementMap id="pmLensDisp" data-ratio="1" in="sample" in2="lensMap" xChannelSelector="R" yChannelSelector="G" result="rayG"/>
+      <feColorMatrix in="rayG" type="matrix" values="0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 1 0" result="passG"/>
+      <feDisplacementMap  data-ratio=".918" in="sample" in2="lensMap" xChannelSelector="R" yChannelSelector="G" result="rayB"/>
+      <feColorMatrix in="rayB" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 1 0" result="passB"/>
+      <feBlend mode="screen" in="passR" in2="passG" result="passRG"/>
+      <feBlend mode="screen" in="passRG" in2="passB" result="spectrum"/>
+      <feGaussianBlur in="spectrum" stdDeviation=".46" result="edgeAA"/>
+      <feColorMatrix in="lensMap" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 1 0 0" result="weight"/>
+      <feComposite in="edgeAA" in2="weight" operator="in" result="curved"/>
+      <feComposite in="curved" in2="SourceGraphic" operator="over"/>
     </filter>
     <filter id="pmSwFx" x="0" y="0" width="100%" height="100%" filterUnits="objectBoundingBox" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
       <feImage id="pmSwMap" x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="swMap"/>
@@ -474,6 +560,7 @@ select{border:1px solid var(--line);background:var(--surface);color:var(--fg);fo
     <div class="name">PianoMax</div>
     <div class="ver" id="ver"></div>
     <div class="grow"></div>
+    <button class="icon" id="languageButton" aria-haspopup="dialog" aria-label="语言"><svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.3" ry="9.5"/><path d="M2.5 12h19M4 7h16M4 17h16"/></svg></button>
     <button class="icon" id="themeBtn" aria-label="切换深浅色">◐</button>
   </header>
 
@@ -504,7 +591,7 @@ select{border:1px solid var(--line);background:var(--surface);color:var(--fg);fo
 
   <nav role="tablist" id="dockNav" class="dock" aria-label="主导航">
     <div class="dock-rest" id="dockRest" aria-hidden="true"></div>
-    <div class="dock-accent" id="dockAccent" aria-hidden="true"></div>
+
     <button role="tab" aria-selected="true" class="on" data-p="pPerf">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M13.2 2.2L4.6 13.4c-.3.4 0 1 .5 1H11l-1 7.4c-.1.6.7.9 1 .4l8.4-11.2c.3-.4 0-1-.5-1H13l1.1-7.4c.1-.6-.6-.9-.9-.4z"/></svg>
       <span>性能</span>
@@ -560,7 +647,7 @@ select{border:1px solid var(--line);background:var(--surface);color:var(--fg);fo
           <div class="txt"><div class="t1">芯片最高温度</div><div class="t2" id="tmaxSub">实时读数</div></div>
           <div class="val" id="tmaxVal">—</div>
         </div>
-        <div class="row">
+        <div class="row param">
           <div class="txt"><div class="t1">芯片绊线</div><div class="t2">结温上限，越线自动降档</div></div>
           <div class="step" data-k="trip">
             <button data-d="-1" aria-label="降低">−</button>
@@ -568,7 +655,7 @@ select{border:1px solid var(--line);background:var(--surface);color:var(--fg);fo
             <button data-d="1" aria-label="提高">+</button>
           </div>
         </div>
-        <div class="row">
+        <div class="row param">
           <div class="txt"><div class="t1">机身绊线</div><div class="t2">外壳温度上限，越线自动降档</div></div>
           <div class="step" data-k="trip_skin">
             <button data-d="-1" aria-label="降低">−</button>
@@ -660,6 +747,7 @@ select{border:1px solid var(--line);background:var(--surface);color:var(--fg);fo
     </div>
     <div class="group">
       <h2>界面外观</h2>
+      <button class="card row" id="languageSettings" aria-haspopup="dialog" style="margin-bottom:8px"><svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.3" ry="9.5"/><path d="M2.5 12h19M4 7h16M4 17h16"/></svg><span class="txt"><span class="t1">语言</span><span class="t2" style="display:block" id="languageValue"></span></span><span aria-hidden="true">⌄</span></button>
       <div class="card">
         <div class="row">
           <div class="txt"><div class="t1">液态玻璃</div><div class="t2" id="glassSub">开启光学折射底栏、晶莹水滴开关与弹性动效</div></div>
@@ -684,7 +772,7 @@ select{border:1px solid var(--line);background:var(--surface);color:var(--fg);fo
           <button class="btn ghost" id="btnRestore">恢复已记录的原值</button>
         </div>
       </div>
-      <div class="note">导出的 TXT 为 10 节脱敏远程排障包（含全量温区/冷却设备、`bus_dcvs`/`kgsl`/LPM/厂商模块探测、精筛内核与系统日志及 Top-15 错误聚合），不含序列号、账号或用户应用列表。</div>
+      <div class="note">导出的 TXT 包含 10 节诊断数据和筛选过的日志。分享前请检查文件内容，确认没有个人信息。</div>
       <div class="logstats" id="logStats" hidden></div>
       <div class="logtools" id="logTools" hidden>
         <input type="search" id="logSearch" placeholder="搜索关键字…" aria-label="搜索日志">
@@ -717,9 +805,228 @@ select{border:1px solid var(--line);background:var(--surface);color:var(--fg);fo
     <div class="info-b"></div>
   </div>
 </div>
+<div id="languageSheet" class="info-ov" hidden>
+  <div class="info-card" role="dialog" aria-modal="true" aria-labelledby="languageTitle">
+    <div class="info-grab"></div>
+    <div class="info-head"><div class="info-ht">
+      <div class="info-kicker">PianoMax · <span id="languageCount"></span></div>
+      <div class="info-t" id="languageTitle">语言</div>
+    </div><button class="info-x" id="languageClose" aria-label="取消">×</button></div>
+    <div class="lang-tools">
+      <input type="search" dir="auto" placeholder="搜索语言" aria-label="搜索语言" id="languageSearch" autocomplete="off" spellcheck="false">
+      <div id="languageFilters">
+        <button data-group="all" aria-pressed="true">全部</button>
+        <button data-group="top">常用</button>
+        <button data-group="fun">趣味</button>
+        <button data-group="regional">地区变体</button>
+        <button data-group="classical">古典与人工语言</button>
+        <button data-group="standard">其他语言</button>
+      </div>
+    </div>
+    <div id="languageList"></div>
+  </div>
+</div>
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 "use strict";
+// Bundled Chinese is also the last-resort dictionary for offline WebViews.
+var pmBase = {"app.theme":"切换深浅色","master.title":"模块总开关","master.hint":"应用全部参数，或还原原值","state.loading":"读取中","state.restore":"恢复","tiles.peak":"最高温度","tiles.memory":"可用内存","nav.title":"主导航","nav.performance":"性能","nav.thermal":"温控","nav.memory":"内存","nav.schedule":"调度","nav.system":"系统","profile.title":"性能档位","profile.note":"五个档位各自是一组完整的参数：省电 / 均衡由内核调频；性能 / 极限启用 28 场景热表并保留保护保险丝；","profile.overdrive":"狂暴","profile.warning":"一键全核锁满、GPU 1100 锁死、禁深睡、抑云控且关闭降档保护。","cpu.title":"CPU 频率上限","bus.title":"总线","thermal.title":"温度与保护","thermal.peak":"芯片最高温度","thermal.live":"实时读数","thermal.chip":"芯片绊线","thermal.chipHint":"结温上限，越线自动降档","input.less":"降低","thermal.chipTrip":"芯片绊线温度","input.more":"提高","thermal.skin":"机身绊线","thermal.skinHint":"外壳温度上限，越线自动降档","thermal.skinTrip":"机身绊线温度","thermal.full":"无降档模式","thermal.fullHint":"关闭保护降档与过温还原，死顶满频","thermal.joyose":"抑制 Joyose 云控","thermal.joyoseHint":"停用 com.xiaomi.joyose 防止游戏限频","thermal.unlock":"解除冷却锁并重新应用","thermal.note":"两条绊线彼此独立（芯片 85–120 °C，机身 45–90 °C），默认值随档位变化。\n开启","thermal.warning":"后守护进程跳过降档与还原，持续双通道顶频并秒清 GPU 锁存。\n常规模式下越线先降一档，降温连续 15 秒即回升；也可随时点击上方按钮一键解除冷却锁。","thermal.zones":"软温控温区","thermal.disable":"停用软温控降频","thermal.spoof":"温度伪装","thermal.tier":"温度伪装档位","thermal.off":"关闭","thermal.lock":"仅框架锁","thermal.normal":"普通","thermal.max":"极致","thermal.spoofHint":"默认关闭。仅框架锁会改变系统热状态报告。普通和极致对已识别的计算温区写入 25 °C 并保留独立主传感器。温度伪装会影响其他应用和系统判断。","thermal.details":"温度明细","memory.clean":"内存回收","memory.live":"内存实况","memory.action":"温和整理页面缓存与 ZRAM","memory.note":"仅回收干净页缓存并按 512 MB 分批尝试 ZRAM 回写（内核支持时），不拉高 min_free_kbytes，避免界面卡死。","scheduler.title":"调度器","scheduler.walt":"WALT 提频","system.appearance":"界面外观","glass.title":"液态玻璃","glass.hint":"开启光学折射底栏、晶莹水滴开关与弹性动效","system.status":"运行状态","system.actions":"操作","log.open":"查看模块日志","log.export":"导出完整诊断日志 TXT","system.restore":"恢复已记录的原值","log.note":"导出的 TXT 包含 10 节诊断数据和筛选过的日志。分享前请检查文件内容，确认没有个人信息。","log.query":"搜索关键字…","log.search":"搜索日志","log.rows":"日志行数","log.short":"200 行","log.long":"500 行","log.all":"全部","log.test":"运行体检","log.copy":"复制","log.txt":"导出 TXT","log.clear":"清空","system.note":"PianoMax · 小米平板 8 Pro（piano / SM8750P）专用。硬件保护温区（电池/充电/BCL/PMIC）不参与任何改动；计算温区的温度伪装是默认关闭的四档独立开关。","help.title":"参数说明","cpu.max0":"小核上限","help.max0":"6 个小核允许跑到的最高频率，3532800 即 3.53 GHz。\n模块接管时守护会双通道主动顶住上限。","cpu.max6":"大核上限","help.max6":"两个大核的性能天花板，4320000 即 4.32 GHz 满血。\n模块接管时守护会双通道主动顶住上限。","cpu.min0":"小核底频","help.min0":"6 个小核允许掉到的最低频率。\n设为 3532800 即全天候锁死小核满频。","cpu.min6":"大核底频","help.min6":"两个大核允许掉到的最低频率。\n设为 4320000 即全天候锁死大核满频，游戏零爬频延迟。","cpu.both":"两簇同时生效","help.governor":"决定 CPU 频率调度策略。\n**performance**：恒定顶频，狂暴/极限档默认。\n**walt**：按负载窗口预测提频。\n**schedutil**：按利用率线性调频。","gpu.level":"GPU 性能档位","gpu.levelHint":"0 = 1100 MHz，数字越大上限越低","help.gpuLevel":"GPU 最高能用到第几档，0 档 = 1100 MHz 满血。\n**0 是最快档**，数字越大上限越低。守护会主动清除 GPU 热锁存。","gpu.min":"GPU 最低档位","gpu.minHint":"0 = 锁死 1100 MHz","help.gpuMin":"GPU 允许掉到的最低性能档位。\n设为 **0** 即把 GPU 死锁在 1100 MHz 最高档不掉频。","gpu.idle":"GPU 空闲计时","gpu.idleHint":"越大越不容易降频","help.idle":"GPU 空闲多久后才允许降频（微秒）。\n调大可保持渲染间隙高频，狂暴档拉满 10000000。","gpu.ifpc":"GPU 空闲省电 IFPC","gpu.ifpcHint":"控制帧间低功耗状态","help.ifpc":"允许 GPU 在帧间进入低功耗状态。性能、极限与狂暴档关闭以消除唤醒延迟。","bus.ddr":"DDR 下限","bus.votes":"memlat / bwmon 投票","help.ddr":"内存带宽的保底频率，4761000 是 LPDDR5X 规格上限。","bus.llcc":"LLCC 下限","help.llcc":"最后一级缓存保底频率，1211000 为满频。","mem.min":"最小空闲内存","help.free":"内核为紧急分配预留的内存水位（KB），防杀后台的第一道防线。\n**调大**：更抗内存峰值冲击，降低桌面被系统回收的概率。\n**代价**：可直接分配的常规内存变少。\n8 GB 机型不建议低于默认值。","mem.frag":"碎片阈值","help.frag":"内存碎片到什么程度就触发整理（0-1000），卡顿和它有关。\n**调低**：更早整理碎片，大块内存分配更容易成功。\n**代价**：后台多花一点 CPU。\n配合「后台压缩」一起看，两个都是让大块分配不卡的手段。","mem.compact":"后台压缩","help.compact":"后台空闲时整理内存的积极程度（0-100）。\n**调高**：前台分配大块内存时的卡顿越少，游戏加载更稳。\n**调太高**：后台一直干活，常驻耗电。\n建议幅度 5-10 步地试，感知到卡顿再加。","mem.ttl":"MGLRU 最短驻留","help.ttl":"新调入的内存页在这个时间内保证不被回收（毫秒）。\n**调大**：游戏资源等缓存不被反复丢弃重读，切后台回来不重载。\n**内存紧张时调太大**：可回收页变少，反而更容易杀后台。\n保持默认即可，切换重载明显才加。","sched.slice":"基础时间片","help.slice":"每个任务在一个窗口内被评估负载的时长（纳秒），影响频率升降的脾气。\n**调大**：负载统计更平滑，频率升降更保守、更省电。\n**调小**：响应更快，但更容易抖动。\n一般不动它。","sched.migration":"迁移代价","help.migration":"任务跨核迁移的虚拟代价，调度器据此决定挪不挪核。\n**调大**：少挪核，缓存命中率更高，重载更稳。\n**调小**：更积极挑空闲核，响应快。\n大小核切换频繁的场景（游戏+后台下载）影响最明显。","sched.foreground":"前台最低提升","help.foreground":"前台任务最低按多少利用率给频（0-100），**「跟手」的主要开关**。\n设 40 = 调度器把前台当作至少 40% 的负载来喂频率。\n**调高**：冷启动、滑动提频更快更稳，更耗电。\n**调低**：省电，但轻负载会觉得「肉」。","sched.background":"后台频率上限","help.background":"后台任务最多按多少利用率给频（0-100）。\n**压低**：后台下载/同步的负载信号被截断，不再抢前台的性能。\n附带省电，后台任务只是变慢、不会被杀。\n前台流畅度受后台干扰时先动这里。","sched.rt":"RT 最低提升","help.rt":"实时（RT）线程的最低利用率下限，普通 uclamp 管不到它们。\nRT 线程是音频、触控这类「不能卡」的关键路径。\n**调高**：这类线程响应更有保障，代价是整体功耗。\n一般保持默认，除非明确在调音频/触控延迟。","walt.input":"触摸提频时长","help.input":"手指落屏后强制提频的持续时间（毫秒）。狂暴档默认 1000 ms。","walt.ed":"ED 提频","help.ed":"事件到来时的额外负载注入比例。狂暴档拉满 100。","walt.threshold":"大核上迁阈值","help.threshold":"负载超过该百分比即迁移到大核。越低越激进，狂暴档默认 40，极限档默认 45。","walt.sleep":"禁用 CPU 深睡","help.sleep":"禁止 CPU 进入深睡省电状态，消除高帧游戏唤醒微卡顿。","system.watchdog":"看门狗超时","system.timeout":"system_server 被杀阈值","help.watchdog":"system_server 连续无响应多久判定为系统僵死（毫秒）。\n仅用于辅助抓取卡死现场，不影响日常性能或温控。\n一般保持默认即可，无需手动调整。","system.refresh":"刷新率","help.refresh":"屏幕刷新率（Hz），144 只在支持的应用里生效。\n**省电选 60/120，流畅选 144**：系统灭屏或省电时会自动回落。\n写入系统设置数据库；部分 ROM 会在息屏时静默改回，属系统行为。","error.busy":"有其他操作正在执行，请稍后重试","error.guard":"守护进程不可用，请检查状态","error.rom":"当前系统或预设不支持热表接管","error.disabled":"模块已禁用","error.cooling":"保护中，等待有效温度持续回落后再调整","error.config":"配置保存失败","error.apply":"应用失败，已进入保护状态","error.restore":"恢复未完成，请检查日志并重试","error.table":"热表未确认生效，已请求恢复","error.key":"未知参数","error.number":"不是有效数字","error.range":"超出允许范围","error.write":"写入被内核拒绝","error.governor":"不支持该调度器","error.reject":"内核未接受该调度器","error.master":"模块处于关闭状态，请先打开总开关","error.spoof":"伪装应用失败：温区分类为空","error.value":"取值不合法","error.missing":"缺少参数","error.export":"日志导出失败，请检查存储权限","error.partial":"部分参数未生效，请查看日志","error.readback":"写入未生效（读回 {value}）","error.failed":"写入失败 ","input.accepted":"内核只接受 ","input.skipped":"已应用，部分可选节点被跳过","input.unknown":"写入结果未确认","input.aligned":"已对齐到可用频点 ","input.info":" 说明","input.decrease":" 减少","input.increase":" 增加","input.failed":"未写入","input.rounded":"已对齐","input.clamped":"被钳制","input.applied":"已生效","status.normal":"正常运行","desc.normal":"频率上限保持设定值，守护进程运行中。","status.full":"狂暴无降档运行中","desc.full":"无降档锁定已启用，守护主动维持满频、GPU 锁存清除与全场景热表。长时间运行有过热风险，请关注实际读数。","status.hot":"接近绊线","desc.hot":"温度接近绊线，过热时将降档或还原。","status.pending":"还原未完成","desc.pending":"请重试还原并检查失败日志。","status.drift":"上限偏离设定","desc.drift":"实际频率上限高于设定，请核对运行状态。","status.sensors":"温度读数不完整","desc.sensors":"请还原并关闭，检查 CPU、GPU 和机身传感器。","status.tripped":"保护已触发","desc.tripped":"保护已触发，可等待降温回升或在温控页一键解除。","status.off":"已关闭","desc.off":"已执行还原并恢复记录的原值。","desc.disabled":"请在 KernelSU 管理器中启用本模块。","status.dead":"守护未运行","desc.dead":"守护进程不在，频率将被系统逐步压回。","status.partial":"部分参数未生效","desc.partial":"实际上限低于设定值，正在被系统调整。","status.spoof":"保护降级中","desc.spoof":"热状态显示可能偏离真实温度，请留意独立传感器与机身读数。","action.restart":"重启守护","action.retry":"重新应用","action.disable":"还原并关闭","error.incomplete":"状态不完整，请检查设备节点。","profile.save":"省电","profile.balanced":"均衡","profile.extreme":"极限","error.sensors":"温控服务或关键读数不可用，无法确认状态。","live.ceiling":"，当前上限 ","live.cooling":"过温降档中（","live.stage":"级）","live.recover":"，温度回落会自动升回。","live.partial":"部分参数未生效，请查看日志。","live.target":"设定 ","live.actual":" GHz，实际上限 ","live.missing":"内核无此节点","live.disabled":"已停用 ","live.zones":" 个温区 · 热表 ","live.scenes":" 场景","live.locked":"已部署多场景暴力热表并启用文件防云控锁，守护进程双通道主动顶频。","live.unconfirmed":"未确认模块接管，查看温区数量及热表状态。","live.kernel":"系统温控下仅可选择关闭或仅框架锁","live.framework":"仅框架锁 · 不损失任何传感器读数 · 框架锁","live.on":"已上","live.off":"未上","live.active":"生效中 ","live.chipTrip":" 个温区 · 芯片绊线","live.retained":"依赖保留读数","live.part":"部分有效","live.lock":" · 框架锁","live.inactive":"未启用","live.peak":"芯片最高","live.board":" · 主板代用 ","live.surface":" · 机身参考 ","live.battery":"° · 电池 ","temperature.cpu":"CPU 结温","temperature.gpu":"GPU 温度","temperature.board":"主板代用","temperature.skin":"机身参考","temperature.total":"主板综合","temperature.battery":"电池","memory.free":"空闲","memory.available":"可用","memory.cma":"CMA 空闲","live.gov0":"小核调度","live.gov6":"大核调度","live.gpuMax":"GPU 上限","live.gpuMin":"GPU 底频","live.stopped":"未运行","live.drift":"偏离 ","live.absent":"缺读数 ","live.match":"10 项策略一致","state.title":"状态","state.enabled":"已开启","state.disabled":"被禁用","state.guard":"守护进程","state.stopped":"已停止","state.pid":"运行中 (pid {value})","state.table":"热表","state.unconfirmed":"未确认接管","state.scenes":"场景热表数","state.count":" 张","state.verify":"狂暴目标核对","state.lock":"sconfig 锁","state.running":"运行中","state.cpuMin":"CPU 底频","state.zones":"温区","state.zoneOff":" 已停用","state.gpuThermal":"GPU 热限档","state.gpuMin":"GPU 最低档","state.level":"（档位 {value}）","state.gpuMax":"GPU 硬顶","state.target":"降档目标","state.none":"无","state.trip":"温度绊线","state.tier":"伪装档位","state.ufs":"UFS 寿命","state.blocks":"（保留块 {value}）","state.conflicts":"冲突模块","state.units":" 个（{value}）","state.check":"见体检","state.empty":"未发现","state.failed":"读取状态失败","theme.light":"切换到浅色","theme.dark":"切换到深色","profile.spec":"3.53/4.32G 全核锁满 · GPU 1100 锁死 · 无降档","profile.lock":" · 全锁无降档","profile.partial":"已切档，部分参数未生效","action.busy":"处理中","action.restored":"已还原并关闭，重新开启仍需满足冷却条件","action.applied":"已重新应用全部参数","master.apply":"正在应用…","master.restore":"正在还原…","master.applying":"正在应用全部参数…","master.restoring":"正在还原原值…","master.only":"本次仅执行还原，模块仍关闭","master.partial":"已开启，部分参数未生效","master.default":"应用到设备，或还原原值","master.done":"已应用到设备","master.reset":"已执行还原","master.off":"已关闭并恢复原值","thermal.fullOn":"已开启无降档模式（满频锁定）","thermal.fullOff":"已关闭无降档模式","thermal.joyOff":"已停用 Joyose 云控","thermal.joyOn":"已恢复 Joyose","thermal.unlocked":"已解除冷却锁并重新应用","memory.cleaning":"整理中…","memory.freed":"整理完成，释放约 ","memory.cleaned":"整理完成","thermal.managed":"软温控已由本模块接管","thermal.system":"软温控已交还系统","spoof.off":"温度伪装已关闭，全部温区恢复真实读数","spoof.lock":"仅框架锁：系统看到热状态正常，内核温控不受影响","spoof.normal":"普通伪装已请求，请核对有效数量","spoof.max":"极致伪装已请求，部分温度不可观测","spoof.changed":"已切换","filter.error":"异常","filter.restore":"还原","filter.down":"降档","filter.guard":"守护","filter.apply":"应用","filter.spoof":"伪装","log.diag":"8 项运行体检","log.noDiag":"(没有匹配的体检结果)","log.empty":"(该过滤条件下没有日志行)","log.nothing":"当前没有可复制的内容","log.copied":"已复制当前内容","log.copyError":"复制失败，请使用导出 TXT","log.copyDone":"已复制当前","log.result":"体检结果","log.title":"日志","log.exported":"诊断文件已保存，分享前请检查内容 · ","log.error":"导出失败：","log.download":"已触发浏览器 TXT 下载","log.live":"实时","log.confirm":"再点确认","log.clearError":"清空失败：","log.cleared":"日志已清空","action.confirm":"再点一次确认还原","glass.simple":"已切换为轻量磨砂外观","glass.on":"已开启液态玻璃","glass.off":"已关闭液态玻璃，切换为轻量外观","cpu.note":"输入框显示目标上限。系统温控或模块降档可能降低实际上限，瞬时频率随负载变化。","lang.title":"语言","lang.auto":"跟随系统","lang.search":"搜索语言","lang.none":"未找到语言","lang.cancel":"取消","lang.top":"常用","lang.regional":"地区变体","lang.classical":"古典与人工语言","lang.fun":"趣味","lang.standard":"其他语言","input.bounds":"请输入 {min} 到 {max} 之间的整数","profile.changedTo":"已切换到{mode}","profile.switchingTo":"正在切换到{mode}…","profile.savedOff":"已保存{mode}，总开关仍关闭","live.chipAt":"芯片 {temp} °C，绊线 {limit} °C","live.skinAt":"机身 {temp} °C，绊线 {limit} °C","log.rowsTotal":"共 {count} 行","thermal.setValue":"{label}已设为 {temp} °C"};
+var pmIndex = [{"code":"zh_cn","nativeName":"简体中文","englishName":"Simplified Chinese","region":"中国大陆","zh":"简体中文","tag":"zh-CN","dir":"ltr","category":"standard"},{"code":"zh_tw","nativeName":"繁體中文","englishName":"Traditional Chinese","region":"台灣","zh":"繁体中文","tag":"zh-TW","dir":"ltr","category":"regional"},{"code":"en_us","nativeName":"English","englishName":"English","region":"United States","zh":"英语美国","tag":"en-US","dir":"ltr","category":"standard"},{"code":"ja_jp","nativeName":"日本語","englishName":"Japanese","region":"日本","zh":"日语","tag":"ja","dir":"ltr","category":"standard"},{"code":"ko_kr","nativeName":"한국어","englishName":"Korean","region":"대한민국","zh":"韩语","tag":"ko","dir":"ltr","category":"standard"},{"code":"fr_fr","nativeName":"français","englishName":"French","region":"France","zh":"法语","tag":"fr","dir":"ltr","category":"standard"},{"code":"de_de","nativeName":"Deutsch","englishName":"German","region":"Deutschland","zh":"德语","tag":"de","dir":"ltr","category":"standard"},{"code":"es_es","nativeName":"español","englishName":"Spanish","region":"España","zh":"西班牙语","tag":"es","dir":"ltr","category":"standard"},{"code":"pt_pt","nativeName":"português","englishName":"Portuguese","region":"Portugal","zh":"葡萄牙语葡萄牙","tag":"pt-PT","dir":"ltr","category":"standard"},{"code":"ru_ru","nativeName":"русский","englishName":"Russian","region":"Россия","zh":"俄语","tag":"ru","dir":"ltr","category":"standard"},{"code":"it_it","nativeName":"italiano","englishName":"Italian","region":"Italia","zh":"意大利语","tag":"it","dir":"ltr","category":"standard"},{"code":"ar_sa","nativeName":"العربية","englishName":"Arabic","region":"السعودية","zh":"阿拉伯语","tag":"ar","dir":"rtl","category":"standard"},{"code":"nl_nl","nativeName":"Nederlands","englishName":"Dutch","region":"Nederland","zh":"荷兰语","tag":"nl","dir":"ltr","category":"standard"},{"code":"pl_pl","nativeName":"polski","englishName":"Polish","region":"Polska","zh":"波兰语","tag":"pl","dir":"ltr","category":"standard"},{"code":"tr_tr","nativeName":"Türkçe","englishName":"Turkish","region":"Türkiye","zh":"土耳其语","tag":"tr","dir":"ltr","category":"standard"},{"code":"vi_vn","nativeName":"Tiếng Việt","englishName":"Vietnamese","region":"Việt Nam","zh":"越南语","tag":"vi","dir":"ltr","category":"standard"},{"code":"id_id","nativeName":"Bahasa Indonesia","englishName":"Indonesian","region":"Indonesia","zh":"印度尼西亚语","tag":"id","dir":"ltr","category":"standard"},{"code":"hi_in","nativeName":"हिन्दी","englishName":"Hindi","region":"भारत","zh":"印地语","tag":"hi","dir":"ltr","category":"standard"},{"code":"th_th","nativeName":"ไทย","englishName":"Thai","region":"ไทย","zh":"泰语","tag":"th","dir":"ltr","category":"standard"},{"code":"uk_ua","nativeName":"українська","englishName":"Ukrainian","region":"Україна","zh":"乌克兰语","tag":"uk","dir":"ltr","category":"standard"},{"code":"cs_cz","nativeName":"čeština","englishName":"Czech","region":"Česko","zh":"捷克语","tag":"cs","dir":"ltr","category":"standard"},{"code":"sk_sk","nativeName":"slovenčina","englishName":"Slovak","region":"Slovensko","zh":"斯洛伐克语","tag":"sk","dir":"ltr","category":"standard"},{"code":"sl_si","nativeName":"slovenščina","englishName":"Slovenian","region":"Slovenija","zh":"斯洛文尼亚语","tag":"sl","dir":"ltr","category":"standard"},{"code":"hu_hu","nativeName":"magyar","englishName":"Hungarian","region":"Magyarország","zh":"匈牙利语","tag":"hu","dir":"ltr","category":"standard"},{"code":"ro_ro","nativeName":"română","englishName":"Romanian","region":"România","zh":"罗马尼亚语","tag":"ro","dir":"ltr","category":"standard"},{"code":"bg_bg","nativeName":"български","englishName":"Bulgarian","region":"България","zh":"保加利亚语","tag":"bg","dir":"ltr","category":"standard"},{"code":"sr_sp","nativeName":"српски","englishName":"Serbian","region":"Србија","zh":"塞尔维亚语","tag":"sr","dir":"ltr","category":"standard"},{"code":"hr_hr","nativeName":"hrvatski","englishName":"Croatian","region":"Hrvatska","zh":"克罗地亚语","tag":"hr","dir":"ltr","category":"standard"},{"code":"bs_ba","nativeName":"bosanski","englishName":"Bosnian","region":"Bosna i Hercegovina","zh":"波斯尼亚语","tag":"bs","dir":"ltr","category":"standard"},{"code":"mk_mk","nativeName":"македонски","englishName":"Macedonian","region":"Северна Македонија","zh":"马其顿语","tag":"mk","dir":"ltr","category":"standard"},{"code":"sq_al","nativeName":"shqip","englishName":"Albanian","region":"Shqipëri","zh":"阿尔巴尼亚语","tag":"sq","dir":"ltr","category":"standard"},{"code":"el_gr","nativeName":"Ελληνικά","englishName":"Greek","region":"Ελλάδα","zh":"希腊语","tag":"el","dir":"ltr","category":"standard"},{"code":"sv_se","nativeName":"svenska","englishName":"Swedish","region":"Sverige","zh":"瑞典语","tag":"sv","dir":"ltr","category":"standard"},{"code":"da_dk","nativeName":"dansk","englishName":"Danish","region":"Danmark","zh":"丹麦语","tag":"da","dir":"ltr","category":"standard"},{"code":"fi_fi","nativeName":"suomi","englishName":"Finnish","region":"Suomi","zh":"芬兰语","tag":"fi","dir":"ltr","category":"standard"},{"code":"no_no","nativeName":"norsk bokmål","englishName":"Norwegian Bokmål","region":"Norge","zh":"书面挪威语","tag":"nb-NO","dir":"ltr","category":"standard"},{"code":"nn_no","nativeName":"norsk nynorsk","englishName":"Norwegian Nynorsk","region":"Noreg","zh":"挪威尼诺斯克语","tag":"nn","dir":"ltr","category":"standard"},{"code":"is_is","nativeName":"íslenska","englishName":"Icelandic","region":"Ísland","zh":"冰岛语","tag":"is","dir":"ltr","category":"standard"},{"code":"fo_fo","nativeName":"føroyskt","englishName":"Faroese","region":"Føroyar","zh":"法罗语","tag":"fo","dir":"ltr","category":"standard"},{"code":"lt_lt","nativeName":"lietuvių","englishName":"Lithuanian","region":"Lietuva","zh":"立陶宛语","tag":"lt","dir":"ltr","category":"standard"},{"code":"lv_lv","nativeName":"latviešu","englishName":"Latvian","region":"Latvija","zh":"拉脱维亚语","tag":"lv","dir":"ltr","category":"standard"},{"code":"et_ee","nativeName":"eesti","englishName":"Estonian","region":"Eesti","zh":"爱沙尼亚语","tag":"et","dir":"ltr","category":"standard"},{"code":"be_by","nativeName":"беларуская","englishName":"Belarusian","region":"Беларусь","zh":"白俄罗斯语","tag":"be","dir":"ltr","category":"standard"},{"code":"ca_es","nativeName":"català","englishName":"Catalan","region":"Espanya","zh":"加泰罗尼亚语","tag":"ca","dir":"ltr","category":"standard"},{"code":"eu_es","nativeName":"euskara","englishName":"Basque","region":"Espainia","zh":"巴斯克语","tag":"eu","dir":"ltr","category":"standard"},{"code":"gl_es","nativeName":"galego","englishName":"Galician","region":"España","zh":"加利西亚语","tag":"gl","dir":"ltr","category":"standard"},{"code":"cy_gb","nativeName":"Cymraeg","englishName":"Welsh","region":"Y Deyrnas Unedig","zh":"威尔士语","tag":"cy","dir":"ltr","category":"standard"},{"code":"ga_ie","nativeName":"Gaeilge","englishName":"Irish","region":"Éire","zh":"爱尔兰语","tag":"ga","dir":"ltr","category":"standard"},{"code":"gd_gb","nativeName":"Gàidhlig","englishName":"Scottish Gaelic","region":"An Rìoghachd Aonaichte","zh":"苏格兰盖尔语","tag":"gd","dir":"ltr","category":"standard"},{"code":"mt_mt","nativeName":"Malti","englishName":"Maltese","region":"Malta","zh":"马耳他语","tag":"mt","dir":"ltr","category":"standard"},{"code":"lb_lu","nativeName":"Lëtzebuergesch","englishName":"Luxembourgish","region":"Lëtzebuerg","zh":"卢森堡语","tag":"lb","dir":"ltr","category":"standard"},{"code":"eo_uy","nativeName":"Esperanto","englishName":"Esperanto","region":"Esperantujo","zh":"世界语","tag":"eo","dir":"ltr","category":"classical"},{"code":"ast_es","nativeName":"asturianu","englishName":"Asturian","region":"España","zh":"阿斯图里亚斯语","tag":"ast","dir":"ltr","category":"standard"},{"code":"oc_fr","nativeName":"occitan","englishName":"Occitan","region":"França","zh":"奥克语","tag":"oc","dir":"ltr","category":"standard"},{"code":"sc_it","nativeName":"sardu","englishName":"Sardinian","region":"Itàlia","zh":"萨丁语","tag":"sc","dir":"ltr","category":"standard"},{"code":"he_il","nativeName":"עברית","englishName":"Hebrew","region":"ישראל","zh":"希伯来语","tag":"he","dir":"rtl","category":"standard"},{"code":"fa_ir","nativeName":"فارسی","englishName":"Persian","region":"ایران","zh":"波斯语","tag":"fa","dir":"rtl","category":"standard"},{"code":"ur_pk","nativeName":"اردو","englishName":"Urdu","region":"پاکستان","zh":"乌尔都语","tag":"ur","dir":"rtl","category":"standard"},{"code":"bn_bd","nativeName":"বাংলা","englishName":"Bangla","region":"বাংলাদেশ","zh":"孟加拉语","tag":"bn","dir":"ltr","category":"standard"},{"code":"ms_my","nativeName":"Melayu","englishName":"Malay","region":"Malaysia","zh":"马来语","tag":"ms","dir":"ltr","category":"standard"},{"code":"fil_ph","nativeName":"Filipino","englishName":"Filipino","region":"Pilipinas","zh":"菲律宾语","tag":"fil","dir":"ltr","category":"standard"},{"code":"ta_in","nativeName":"தமிழ்","englishName":"Tamil","region":"இந்தியா","zh":"泰米尔语","tag":"ta","dir":"ltr","category":"standard"},{"code":"te_in","nativeName":"తెలుగు","englishName":"Telugu","region":"భారతదేశం","zh":"泰卢固语","tag":"te","dir":"ltr","category":"standard"},{"code":"kn_in","nativeName":"ಕನ್ನಡ","englishName":"Kannada","region":"ಭಾರತ","zh":"卡纳达语","tag":"kn","dir":"ltr","category":"standard"},{"code":"ml_in","nativeName":"മലയാളം","englishName":"Malayalam","region":"ഇന്ത്യ","zh":"马拉雅拉姆语","tag":"ml","dir":"ltr","category":"standard"},{"code":"mr_in","nativeName":"मराठी","englishName":"Marathi","region":"भारत","zh":"马拉地语","tag":"mr","dir":"ltr","category":"standard"},{"code":"gu_in","nativeName":"ગુજરાતી","englishName":"Gujarati","region":"ભારત","zh":"古吉拉特语","tag":"gu","dir":"ltr","category":"standard"},{"code":"pa_in","nativeName":"ਪੰਜਾਬੀ","englishName":"Punjabi","region":"ਭਾਰਤ","zh":"旁遮普语","tag":"pa","dir":"ltr","category":"standard"},{"code":"ne_np","nativeName":"नेपाली","englishName":"Nepali","region":"नेपाल","zh":"尼泊尔语","tag":"ne","dir":"ltr","category":"standard"},{"code":"si_lk","nativeName":"සිංහල","englishName":"Sinhala","region":"ශ්‍රී ලංකාව","zh":"僧伽罗语","tag":"si","dir":"ltr","category":"standard"},{"code":"my_mm","nativeName":"မြန်မာ","englishName":"Burmese","region":"မြန်မာ","zh":"缅甸语","tag":"my","dir":"ltr","category":"standard"},{"code":"km_kh","nativeName":"ខ្មែរ","englishName":"Khmer","region":"កម្ពុជា","zh":"高棉语","tag":"km","dir":"ltr","category":"standard"},{"code":"lo_la","nativeName":"ລາວ","englishName":"Lao","region":"ລາວ","zh":"老挝语","tag":"lo","dir":"ltr","category":"standard"},{"code":"mn_mn","nativeName":"монгол","englishName":"Mongolian","region":"Монгол","zh":"蒙古语","tag":"mn","dir":"ltr","category":"standard"},{"code":"ka_ge","nativeName":"ქართული","englishName":"Georgian","region":"საქართველო","zh":"格鲁吉亚语","tag":"ka","dir":"ltr","category":"standard"},{"code":"hy_am","nativeName":"հայերեն","englishName":"Armenian","region":"Հայաստան","zh":"亚美尼亚语","tag":"hy","dir":"ltr","category":"standard"},{"code":"az_az","nativeName":"azərbaycan","englishName":"Azerbaijani","region":"Azərbaycan","zh":"阿塞拜疆语","tag":"az","dir":"ltr","category":"standard"},{"code":"uz_uz","nativeName":"o‘zbek","englishName":"Uzbek","region":"Oʻzbekiston","zh":"乌兹别克语","tag":"uz","dir":"ltr","category":"standard"},{"code":"kk_kz","nativeName":"қазақ тілі","englishName":"Kazakh","region":"Қазақстан","zh":"哈萨克语","tag":"kk","dir":"ltr","category":"standard"},{"code":"ky_kg","nativeName":"кыргызча","englishName":"Kyrgyz","region":"Кыргызстан","zh":"吉尔吉斯语","tag":"ky","dir":"ltr","category":"standard"},{"code":"tg_tj","nativeName":"тоҷикӣ","englishName":"Tajik","region":"Тоҷикистон","zh":"塔吉克语","tag":"tg","dir":"ltr","category":"standard"},{"code":"tk_tm","nativeName":"türkmen dili","englishName":"Turkmen","region":"Türkmenistan","zh":"土库曼语","tag":"tk","dir":"ltr","category":"standard"},{"code":"tt_ru","nativeName":"татар","englishName":"Tatar","region":"Россия","zh":"鞑靼语","tag":"tt","dir":"ltr","category":"standard"},{"code":"ba_ru","nativeName":"башҡорт","englishName":"Bashkir","region":"Рәсәй","zh":"巴什基尔语","tag":"ba","dir":"ltr","category":"standard"},{"code":"ug_cn","nativeName":"ئۇيغۇرچە","englishName":"Uyghur","region":"جۇڭگو","zh":"维吾尔语","tag":"ug","dir":"rtl","category":"standard"},{"code":"bo_cn","nativeName":"བོད་སྐད་","englishName":"Tibetan","region":"རྒྱ་ནག","zh":"藏语","tag":"bo","dir":"ltr","category":"standard"},{"code":"yue_hk","nativeName":"粵語","englishName":"Cantonese","region":"香港","zh":"粤语 广东话","tag":"yue","dir":"ltr","category":"standard"},{"code":"as_in","nativeName":"অসমীয়া","englishName":"Assamese","region":"ভাৰত","zh":"阿萨姆语","tag":"as","dir":"ltr","category":"standard"},{"code":"or_in","nativeName":"ଓଡ଼ିଆ","englishName":"Odia","region":"ଭାରତ","zh":"奥里亚语","tag":"or","dir":"ltr","category":"standard"},{"code":"sd_pk","nativeName":"سنڌي","englishName":"Sindhi","region":"پاڪستان","zh":"信德语","tag":"sd","dir":"rtl","category":"standard"},{"code":"ps_af","nativeName":"پښتو","englishName":"Pashto","region":"افغانستان","zh":"普什图语","tag":"ps","dir":"rtl","category":"standard"},{"code":"ku_tr","nativeName":"kurdî (kurmancî)","englishName":"Kurdish","region":"Türkiye","zh":"库尔德语","tag":"ku","dir":"ltr","category":"standard"},{"code":"ckb_iq","nativeName":"کوردیی ناوەندی","englishName":"Central Kurdish","region":"عێراق","zh":"中库尔德语","tag":"ckb","dir":"rtl","category":"standard"},{"code":"yi_de","nativeName":"ייִדיש","englishName":"Yiddish","region":"ייִדיש","zh":"意第绪语","tag":"yi","dir":"rtl","category":"standard"},{"code":"jv_id","nativeName":"Jawa","englishName":"Javanese","region":"Indonesia","zh":"爪哇语","tag":"jv","dir":"ltr","category":"standard"},{"code":"su_id","nativeName":"Basa Sunda","englishName":"Sundanese","region":"Basa Indonesia","zh":"巽他语","tag":"su","dir":"ltr","category":"standard"},{"code":"ceb_ph","nativeName":"Cebuano","englishName":"Cebuano","region":"Philippines","zh":"宿务语","tag":"ceb","dir":"ltr","category":"standard"},{"code":"af_za","nativeName":"Afrikaans","englishName":"Afrikaans","region":"Suid-Afrika","zh":"南非荷兰语","tag":"af","dir":"ltr","category":"standard"},{"code":"sw_tz","nativeName":"Kiswahili","englishName":"Swahili","region":"Tanzania","zh":"斯瓦希里语","tag":"sw","dir":"ltr","category":"standard"},{"code":"am_et","nativeName":"አማርኛ","englishName":"Amharic","region":"ኢትዮጵያ","zh":"阿姆哈拉语","tag":"am","dir":"ltr","category":"standard"},{"code":"so_so","nativeName":"Soomaali","englishName":"Somali","region":"Soomaaliya","zh":"索马里语","tag":"so","dir":"ltr","category":"standard"},{"code":"ha_ng","nativeName":"Hausa","englishName":"Hausa","region":"Nijeriya","zh":"豪萨语","tag":"ha","dir":"ltr","category":"standard"},{"code":"ig_ng","nativeName":"Asụsụ Igbo","englishName":"Igbo","region":"Naịjịrịa","zh":"伊博语","tag":"ig","dir":"ltr","category":"standard"},{"code":"yo_ng","nativeName":"Èdè Yorùbá","englishName":"Yoruba","region":"Nàìjíríà","zh":"约鲁巴语","tag":"yo","dir":"ltr","category":"standard"},{"code":"zu_za","nativeName":"isiZulu","englishName":"Zulu","region":"iNingizimu Afrika","zh":"祖鲁语","tag":"zu","dir":"ltr","category":"standard"},{"code":"xh_za","nativeName":"IsiXhosa","englishName":"Xhosa","region":"EMzantsi Afrika","zh":"科萨语","tag":"xh","dir":"ltr","category":"standard"},{"code":"mg_mg","nativeName":"Malagasy","englishName":"Malagasy","region":"Madagasikara","zh":"马拉加斯语","tag":"mg","dir":"ltr","category":"standard"},{"code":"rw_rw","nativeName":"Ikinyarwanda","englishName":"Kinyarwanda","region":"U Rwanda","zh":"卢旺达语","tag":"rw","dir":"ltr","category":"standard"},{"code":"sn_zw","nativeName":"chiShona","englishName":"Shona","region":"Zimbabwe","zh":"绍纳语","tag":"sn","dir":"ltr","category":"standard"},{"code":"st_za","nativeName":"Sesotho","englishName":"Southern Sotho","region":"Afrika Borwa","zh":"南索托语","tag":"st","dir":"ltr","category":"standard"},{"code":"ny_mw","nativeName":"Nyanja","englishName":"Nyanja","region":"MW","zh":"齐切瓦语","tag":"ny","dir":"ltr","category":"standard"},{"code":"mi_nz","nativeName":"Māori","englishName":"Māori","region":"Aotearoa","zh":"毛利语","tag":"mi","dir":"ltr","category":"standard"},{"code":"sm_ws","nativeName":"Gagana Samoa","englishName":"Samoan","region":"Samoa","zh":"萨摩亚语","tag":"sm","dir":"ltr","category":"standard"},{"code":"fj_fj","nativeName":"Na Vosa Vakaviti","englishName":"Fijian","region":"Viti","zh":"斐济语","tag":"fj","dir":"ltr","category":"standard"},{"code":"ht_ht","nativeName":"Kreyòl Ayisyen","englishName":"Haitian Creole","region":"HT","zh":"海地克里奥尔语","tag":"ht","dir":"ltr","category":"standard"},{"code":"qu_pe","nativeName":"Runasimi","englishName":"Quechua","region":"Perú","zh":"克丘亚语","tag":"qu","dir":"ltr","category":"standard"},{"code":"gn_py","nativeName":"Avañe’ẽ","englishName":"Guarani","region":"Paraguái","zh":"瓜拉尼语","tag":"gn","dir":"ltr","category":"standard"},{"code":"sa_in","nativeName":"संस्कृत भाषा","englishName":"Sanskrit","region":"भारतः","zh":"梵语","tag":"sa","dir":"ltr","category":"classical"},{"code":"scn_it","nativeName":"sicilianu","englishName":"Sicilian","region":"Italia","zh":"西西里语","tag":"scn","dir":"ltr","category":"standard"},{"code":"zh_hk","nativeName":"繁體中文","englishName":"Traditional Chinese","region":"香港","zh":"香港繁体","tag":"zh-HK","dir":"ltr","category":"regional"},{"code":"lzh","nativeName":"文言","englishName":"Classical Chinese","region":"華夏","zh":"文言文","tag":"lzh","dir":"ltr","category":"classical"},{"code":"en_gb","nativeName":"English","englishName":"English","region":"United Kingdom","zh":"英语英国","tag":"en-GB","dir":"ltr","category":"regional"},{"code":"en_au","nativeName":"English","englishName":"English","region":"Australia","zh":"英语澳大利亚","tag":"en-AU","dir":"ltr","category":"regional"},{"code":"en_ca","nativeName":"English","englishName":"English","region":"Canada","zh":"英语加拿大","tag":"en-CA","dir":"ltr","category":"regional"},{"code":"en_nz","nativeName":"English","englishName":"English","region":"New Zealand","zh":"英语新西兰","tag":"en-NZ","dir":"ltr","category":"regional"},{"code":"la_la","nativeName":"Lingua Latina","englishName":"Latin","region":"Latium","zh":"拉丁语","tag":"la","dir":"ltr","category":"classical"},{"code":"tok","nativeName":"toki pona","englishName":"Toki Pona","region":"ma pona","zh":"道本语","tag":"tok","dir":"ltr","category":"classical"},{"code":"jbo_en","nativeName":"la .lojban.","englishName":"Lojban","region":"la jbogu'e","zh":"逻辑语","tag":"jbo","dir":"ltr","category":"classical"},{"code":"ang","nativeName":"Ænglisc","englishName":"Old English","region":"Englaland","zh":"古英语","tag":"ang","dir":"ltr","category":"classical"},{"code":"haw_us","nativeName":"ʻŌlelo Hawaiʻi","englishName":"Hawaiian","region":"Hawaiʻi","zh":"夏威夷语","tag":"haw","dir":"ltr","category":"standard"},{"code":"en_pt","nativeName":"Pirate Speak","englishName":"Pirate English","region":"Seven Seas","zh":"海盗英语","tag":"en","dir":"ltr","category":"fun"},{"code":"lol_us","nativeName":"LOLCAT","englishName":"Cat Speak","region":"Cat Kingdom","zh":"喵星语","tag":"en","dir":"ltr","category":"fun"},{"code":"en_ws","nativeName":"Shakespearean English","englishName":"Early Modern English","region":"The Globe","zh":"莎士比亚英语","tag":"en","dir":"ltr","category":"fun"},{"code":"en_ud","nativeName":"ɥsᴉlƃuƎ","englishName":"Upside Down English","region":"uʍoᗡ ǝpᴉsd∩","zh":"倒转英语","tag":"en","dir":"ltr","category":"fun"},{"code":"tlh_aa","nativeName":"tlhIngan Hol","englishName":"Klingon","region":"Qo’noS","zh":"克林贡语","tag":"tlh","dir":"ltr","category":"classical"},{"code":"pt_br","nativeName":"português","englishName":"Portuguese","region":"Brasil","zh":"葡萄牙语巴西","tag":"pt-BR","dir":"ltr","category":"regional"},{"code":"fr_ca","nativeName":"français","englishName":"French","region":"Canada","zh":"法语加拿大","tag":"fr-CA","dir":"ltr","category":"regional"},{"code":"fr_ch","nativeName":"français","englishName":"French","region":"Suisse","zh":"法语瑞士","tag":"fr-CH","dir":"ltr","category":"regional"},{"code":"es_mx","nativeName":"español","englishName":"Spanish","region":"México","zh":"西班牙语墨西哥","tag":"es-MX","dir":"ltr","category":"regional"},{"code":"es_ar","nativeName":"español","englishName":"Spanish","region":"Argentina","zh":"西班牙语阿根廷","tag":"es-AR","dir":"ltr","category":"regional"},{"code":"es_cl","nativeName":"español","englishName":"Spanish","region":"Chile","zh":"西班牙语智利","tag":"es-CL","dir":"ltr","category":"regional"},{"code":"de_at","nativeName":"Deutsch","englishName":"German","region":"Österreich","zh":"德语奥地利","tag":"de-AT","dir":"ltr","category":"regional"},{"code":"de_ch","nativeName":"Deutsch","englishName":"German","region":"Schweiz","zh":"德语瑞士","tag":"de-CH","dir":"ltr","category":"regional"},{"code":"nl_be","nativeName":"Nederlands","englishName":"Dutch","region":"België","zh":"荷兰语比利时","tag":"nl-BE","dir":"ltr","category":"regional"},{"code":"zh_sg","nativeName":"简体中文","englishName":"Simplified Chinese","region":"新加坡","zh":"新加坡简体","tag":"zh-SG","dir":"ltr","category":"regional"}];
+var pmDict = pmBase, pmChoice = "auto", pmLang = pmIndex[0];
+function tr(id, args) {
+  var value = pmDict[id];
+  if (typeof value !== "string" || !value.trim()) value = pmBase[id];
+  if (!args) return value;
+  return value.replace(/\{(\w+)\}/g, function (_, name) { return args[name]; });
+}
+var pmLanguages = (function () {
+  var root = document.documentElement, byId = function (id) { return document.getElementById(id); };
+  var sheet = byId("languageSheet"), search = byId("languageSearch"), list = byId("languageList");
+  var group = "all", returnFocus, serial = 0;
+  var popular = ["zh_cn","zh_tw","zh_hk","en_us","ja_jp","ko_kr","es_es","fr_fr","de_de","ru_ru","ar_sa","pt_br"];
+  var labels = {}, bindings = [];
+  // Bind the original static text nodes once. Preserve nested emphasis and event handlers.
+  Object.keys(pmBase).forEach(function (key) { labels[pmBase[key]] = key; });
+  function bind(node, attr, raw) {
+    if (!raw || !Object.prototype.hasOwnProperty.call(labels,raw.trim())) return;
+    var key = labels[raw.trim()];
+    bindings.push(function () {
+      if (attr) node.setAttribute(attr,tr(key));
+      else {
+        var parent = node.parentElement;
+        if (parent && (parent.classList.contains("danger-arm"))) return;
+        node.nodeValue = raw.replace(raw.trim(),function () { return tr(key); });
+      }
+    });
+  }
+  var walk = document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) bind(walk.currentNode,null,walk.currentNode.nodeValue);
+  document.querySelectorAll("[aria-label],[placeholder]").forEach(function (node) {
+    ["aria-label","placeholder"].forEach(function (attr) { bind(node,attr,node.getAttribute(attr)); });
+  });
+  function byCode(code) { return pmIndex.find(function (it) { return it.code === code; }); }
+  function detect() {
+    var tags = [navigator.language].concat(navigator.languages || []);
+    for (var i=0; i<tags.length; i++) {
+      var tag = String(tags[i]).toLowerCase().replace(/_/g,"-");
+      var lang = tag.split("-")[0];
+      if (lang === "zh") {
+        if (/-hk|-mo/.test(tag)) return "zh_hk";
+        if (/-hant|-tw/.test(tag)) return "zh_tw";
+        return /-sg/.test(tag) ? "zh_sg" : "zh_cn";
+      }
+      lang = ({iw:"he",in:"id",no:"nb",tl:"fil",ji:"yi"})[lang] || lang;
+      var exact = pmIndex.find(function (it) { return it.category !== "fun" && it.tag.toLowerCase() === tag; });
+      if (exact) return exact.code;
+      var base = pmIndex.find(function (it) { return it.category !== "fun" && it.tag.split("-")[0] === lang; });
+      if (base) return base.code;
+    }
+    return "en_us";
+  }
+  function fold(x) {
+    return x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f\s_.-]/g,"");
+  }
+  function title(it) { return it.nativeName+" · "+it.region; }
+  function draw() {
+    var query = fold(search.value), count = 0, frag = document.createDocumentFragment();
+    list.textContent = "";
+    function add(it, auto) {
+      var code = auto ? "auto" : it.code;
+      var item = el("button","language-item");
+      item.dataset.language = code;
+      item.setAttribute("aria-pressed",String(pmChoice === code));
+      var stack = el("span","language-stack");
+      var name = el("b",null,auto ? tr("lang.auto") : title(it));
+      if (!auto) { name.lang = it.tag; name.dir = it.dir; }
+      stack.appendChild(name);
+      var sub = el("small",null,auto ? title(it) : it.englishName+" · "+it.code);
+      sub.dir = "auto";
+      stack.appendChild(sub);
+      item.appendChild(stack);
+      item.appendChild(el("span","language-tick",pmChoice === code ? "✓" : ""));
+      frag.appendChild(item);
+    }
+    if (!query && group==="all") add(byCode(detect()),true);
+    var seen = new Set();
+    ["top","fun","standard","regional","classical"].forEach(function (key) {
+      if (group!=="all" && group!==key) return;
+      var entries = key==="top" ? popular.map(byCode) : pmIndex.filter(function (it) {return it.category===key;});
+      entries = entries.filter(function (it) {
+        return it && !seen.has(it.code) && fold([it.nativeName,it.englishName,it.region,it.code,it.zh,it.tag].join(" ")).includes(query);
+      });
+      if (!entries.length) return;
+      if (key!=="top") entries.sort(function(a,b){return a.englishName.localeCompare(b.englishName);});
+      frag.appendChild(el("h3",null,tr("lang."+key)));
+      entries.forEach(function (it) {seen.add(it.code); add(it,false);count++;});
+    });
+    if (!count) frag.appendChild(el("p",null,tr("lang.none")));
+    list.appendChild(frag);
+    list.scrollTop = 0;
+    byId("languageCount").textContent = count===pmIndex.length ? count : count+" / "+pmIndex.length;
+    byId("languageFilters").querySelectorAll("button").forEach(function (b) {b.setAttribute("aria-pressed",String(b.dataset.group===group));});
+  }
+  function repaint() {
+    clearTimeout(toastT);
+    byId("toast").classList.remove("show");
+    root.lang = pmLang.tag;
+    root.dir = pmLang.dir;
+    bindings.forEach(function (update) { update(); });
+    byId("languageValue").textContent = (pmChoice==="auto" ? tr("lang.auto")+" · " : "") + title(pmLang);
+    byId("languageButton").title = tr("lang.title")+" · "+title(pmLang);
+    applyTheme(root.dataset.theme,false);
+    applyGlass(pmGlassOn,false);
+    ROWS.forEach(function(row) {
+      var p = row._p, txt = row.querySelector(".t1");
+      txt.firstChild.nodeValue = p.label;
+      p._sub.textContent = p.sub;
+      var q = row.querySelector(".qbtn");
+      if (q) q.setAttribute("aria-label",p.label+tr("input.info"));
+      var control = row.querySelector("input,select");
+      if (control) control.setAttribute("aria-label",p.label);
+      row.querySelectorAll(".step button").forEach(function (b,i) { b.setAttribute("aria-label",p.label+tr(i?"input.increase":"input.decrease")); });
+      if(row._tag) row._tag.hidden = true;
+    });
+    setText("cpuNote",tr("cpu.note"));
+    if (!profBusy) buildProfiles();
+    var bar = byId("logFilterBar");
+    if (bar._built) {
+      bar.querySelectorAll("button").forEach(function (b,i) {b.textContent = LOG_FILTERS[i] ? LOG_FILTERS[i].label : tr("log.live");});
+      renderLog(logRawText);
+    }
+    setText("btnRestore",tr(byId("btnRestore").classList.contains("danger-arm")?"action.confirm":"system.restore"));
+    if(!masterBusy) setText("swDesc",tr("master.hint"));
+    if(!byId("btnCompact").disabled) setText("btnCompact",tr("memory.action"));
+    setText("logClear",tr(byId("logClear").classList.contains("danger-arm")?"log.confirm":"log.clear"));
+    if (pmIncomplete && !pmReadFailed) render(pmIncomplete);
+    else if (SNAP.state && !pmReadFailed) render(SNAP);
+    else if (pmReadFailed) { setVerdict("dead", tr("state.failed")); byId("vAct").hidden=true; }
+
+  }
+  function open(e) {
+    returnFocus = e.currentTarget;
+    group = "all";search.value = "";
+    sheet.hidden=false;
+    document.querySelector(".wrap").setAttribute("inert","");
+    document.body.style.overflow="hidden";
+    draw(); sheet.classList.add("show");
+    byId("languageClose").focus({preventScroll:true});
+  }
+  function close() {
+    ++serial; sheet.classList.remove("show");sheet.hidden=true;
+    document.querySelector(".wrap").removeAttribute("inert");
+    document.body.style.overflow="";
+    if (returnFocus) returnFocus.focus({preventScroll:true});
+  }
+  async function select(code, persist) {
+    var ticket=++serial, it = byCode(code==="auto" ? detect() : code);
+    if (!it) return;
+    var data = pmBase, failed=false;
+    if (it.code!=="zh_cn") {
+      var controller = new AbortController();
+      var timer = setTimeout(function () { controller.abort(); }, 5000);
+      try {
+        var response=await fetch("locales/"+it.code+".json",{cache:"no-store",signal:controller.signal});
+        if (!response.ok) throw Error("locale");
+        data=await response.json();
+        if (!data || typeof data["lang.title"]!=="string") throw Error("locale");
+        function slots(s){ return (s.match(/\{\w+\}/g)||[]).sort().join(); }
+        Object.keys(pmBase).forEach(function (id) {
+          if (typeof data[id] !== "string" || slots(data[id]) !== slots(pmBase[id])) delete data[id];
+        });
+      } catch(e) { it=pmIndex[0]; data=pmBase; failed=true; }
+      finally { clearTimeout(timer); }
+    }
+    if(ticket!==serial) return;
+    pmLang=it; pmChoice=failed ? it.code : code; pmDict=data;
+    repaint();
+    if (persist && !failed) { try {localStorage.setItem("pianoMaxLanguage",code);} catch(e) {} }
+    if (persist) close();
+    if(failed) toast("语言包加载失败，已使用简体中文 · Language unavailable",true);
+    else if (!sheet.hidden) draw();
+  }
+  list.addEventListener("click",function(e){
+    var b=e.target.closest("[data-language]"); if(b) select(b.dataset.language,true);
+  });
+  search.addEventListener("input",draw);
+  byId("languageFilters").addEventListener("click",function(e){
+    if(e.target.dataset.group){group=e.target.dataset.group;draw();}
+  });
+  byId("languageButton").addEventListener("click",open);
+  byId("languageSettings").addEventListener("click",open);
+  byId("languageClose").addEventListener("click",close);
+  sheet.addEventListener("click",function(e){if(e.target===sheet) close();});
+  document.addEventListener("keydown",function(e){if(!sheet.hidden && e.key==="Escape") close();});
+  window.addEventListener("languagechange",function(){if(pmChoice==="auto") select("auto",false);});
+  function start() {
+    var saved;
+    try { saved=localStorage.getItem("pianoMaxLanguage"); } catch(e) {}
+    select(byCode(saved) ? saved : "auto",false);
+  }
+  return {start:start,select:select};
+})();
+var pmReadFailed = false;
+var pmIncomplete = null;
+
 // PianoMax WebUI
 //
 // Contract with the module:
@@ -738,12 +1045,14 @@ var MOD = "/data/adb/modules/pianomax";
 try {
   if (typeof ksu !== "undefined" && ksu.moduleInfo) {
     var info = JSON.parse(ksu.moduleInfo());
-    if (info && info.moduleDir) MOD = info.moduleDir;
+    if (info && typeof info.moduleDir === "string" && /^\/[\w./-]+$/.test(info.moduleDir) &&
+        !info.moduleDir.split("/").includes("..")) MOD = info.moduleDir.replace(/\/+$/, "");
   }
 } catch (e) { /* keep the default */ }
 var CTL = MOD + "/webroot/control.sh";
 var PROFILE = MOD + "/profile.sh";
 
+var bridgeSequence = 0;
 function ksuExec(cmd, timeoutMs) {
   // resolve-only executor: a second .then(onRejected) never fires, callers
   // get {errno:-*} objects on failure instead of rejections.
@@ -752,7 +1061,7 @@ function ksuExec(cmd, timeoutMs) {
       resolve({ errno: -1, stdout: "", stderr: "no ksu bridge" });
       return;
     }
-    var cb = "__pm" + Date.now() + Math.floor(Math.random() * 1e6);
+    var cb = "__pm" + Date.now() + "_" + (++bridgeSequence);
     var done = false;
     var timer = setTimeout(function () {
       if (done) return;
@@ -775,6 +1084,7 @@ function ksuExec(cmd, timeoutMs) {
     } catch (e) {
       done = true;
       clearTimeout(timer);
+      delete window[cb];
       resolve({ errno: -3, stdout: "", stderr: String(e) });
     }
   });
@@ -827,44 +1137,44 @@ var TRIP_ROWS = [];
 // live     which snapshot key reads it back
 // kind     num | sel | sw
 var PERF_PARAMS = [
-  { key: "cpu_max0", label: "小核上限", sub: "cpu0-5", step: 67200, min: 556800, max: 3532800, live: "max0", kind: "num", info: "6 个小核允许跑到的最高频率，3532800 即 3.53 GHz。\n模块接管时守护会双通道主动顶住上限。" },
-  { key: "cpu_max6", label: "大核上限", sub: "cpu6-7", step: 67200, min: 1017600, max: 4320000, live: "max6", kind: "num", info: "两个大核的性能天花板，4320000 即 4.32 GHz 满血。\n模块接管时守护会双通道主动顶住上限。" },
-  { key: "cpu_min0", label: "小核底频", sub: "cpu0-5 scaling_min_freq", step: 67200, min: 556800, max: 3532800, live: "p_cpu_min0", kind: "num", info: "6 个小核允许掉到的最低频率。\n设为 3532800 即全天候锁死小核满频。" },
-  { key: "cpu_min6", label: "大核底频", sub: "cpu6-7 scaling_min_freq", step: 67200, min: 1017600, max: 4320000, live: "p_cpu_min6", kind: "num", info: "两个大核允许掉到的最低频率。\n设为 4320000 即全天候锁死大核满频，游戏零爬频延迟。" },
-  { key: "gov", label: "调度器", sub: "两簇同时生效", kind: "sel", live: "gov", options: ["performance", "walt", "schedutil", "powersave"], info: "决定 CPU 频率调度策略。\n**performance**：恒定顶频，狂暴/极限档默认。\n**walt**：按负载窗口预测提频。\n**schedutil**：按利用率线性调频。" },
-  { key: "gpu_lvl", label: "GPU 性能档位", sub: "0 = 1100 MHz，数字越大上限越低", step: 1, min: 0, max: 12, live: "gpu_lvl", kind: "num", info: "GPU 最高能用到第几档，0 档 = 1100 MHz 满血。\n**0 是最快档**，数字越大上限越低。守护会主动清除 GPU 热锁存。" },
-  { key: "gpu_minp", label: "GPU 最低档位", sub: "0 = 锁死 1100 MHz", step: 1, min: 0, max: 13, live: "p_gpu_minp", kind: "num", info: "GPU 允许掉到的最低性能档位。\n设为 **0** 即把 GPU 死锁在 1100 MHz 最高档不掉频。" },
-  { key: "gpu_idle", label: "GPU 空闲计时", sub: "越大越不容易降频", step: 1000000, min: 80, max: 10000000, live: "p_gpu_idle", kind: "num", info: "GPU 空闲多久后才允许降频（微秒）。\n调大可保持渲染间隙高频，狂暴档拉满 10000000。" },
-  { key: "gpu_ifpc", label: "GPU 空闲省电 IFPC", sub: "控制帧间低功耗状态", kind: "sw", live: "p_gpu_ifpc", info: "允许 GPU 在帧间进入低功耗状态。性能、极限与狂暴档关闭以消除唤醒延迟。" },
-  { key: "ddr", label: "DDR 下限", sub: "memlat / bwmon 投票", step: 100000, min: 547000, max: 4761000, live: "p_ddr", kind: "num", info: "内存带宽的保底频率，4761000 是 LPDDR5X 规格上限。" },
-  { key: "llcc", label: "LLCC 下限", sub: "memlat / bwmon 投票", step: 50000, min: 350000, max: 1211000, live: "p_llcc", kind: "num", info: "最后一级缓存保底频率，1211000 为满频。" }
+  { key: "cpu_max0", get label(){return tr("cpu.max0");}, sub: "cpu0-5", step: 67200, min: 556800, max: 3532800, live: "max0", kind: "num", get info(){return tr("help.max0");} },
+  { key: "cpu_max6", get label(){return tr("cpu.max6");}, sub: "cpu6-7", step: 67200, min: 1017600, max: 4320000, live: "max6", kind: "num", get info(){return tr("help.max6");} },
+  { key: "cpu_min0", get label(){return tr("cpu.min0");}, sub: "cpu0-5 scaling_min_freq", step: 67200, min: 556800, max: 3532800, live: "p_cpu_min0", kind: "num", get info(){return tr("help.min0");} },
+  { key: "cpu_min6", get label(){return tr("cpu.min6");}, sub: "cpu6-7 scaling_min_freq", step: 67200, min: 1017600, max: 4320000, live: "p_cpu_min6", kind: "num", get info(){return tr("help.min6");} },
+  { key: "gov", get label(){return tr("scheduler.title");}, get sub(){return tr("cpu.both");}, kind: "sel", live: "gov", options: ["performance", "walt", "schedutil", "powersave"], get info(){return tr("help.governor");} },
+  { key: "gpu_lvl", get label(){return tr("gpu.level");}, get sub(){return tr("gpu.levelHint");}, step: 1, min: 0, max: 12, live: "gpu_lvl", kind: "num", get info(){return tr("help.gpuLevel");} },
+  { key: "gpu_minp", get label(){return tr("gpu.min");}, get sub(){return tr("gpu.minHint");}, step: 1, min: 0, max: 13, live: "p_gpu_minp", kind: "num", get info(){return tr("help.gpuMin");} },
+  { key: "gpu_idle", get label(){return tr("gpu.idle");}, get sub(){return tr("gpu.idleHint");}, step: 1000000, min: 80, max: 10000000, live: "p_gpu_idle", kind: "num", get info(){return tr("help.idle");} },
+  { key: "gpu_ifpc", get label(){return tr("gpu.ifpc");}, get sub(){return tr("gpu.ifpcHint");}, kind: "sw", live: "p_gpu_ifpc", get info(){return tr("help.ifpc");} },
+  { key: "ddr", get label(){return tr("bus.ddr");}, get sub(){return tr("bus.votes");}, step: 100000, min: 547000, max: 4761000, live: "p_ddr", kind: "num", get info(){return tr("help.ddr");} },
+  { key: "llcc", get label(){return tr("bus.llcc");}, get sub(){return tr("bus.votes");}, step: 50000, min: 350000, max: 1211000, live: "p_llcc", kind: "num", get info(){return tr("help.llcc");} }
 ];
 
 var MEM_PARAMS = [
-  { key: "min_free", label: "最小空闲内存", sub: "min_free_kbytes", step: 4096, min: 8192, max: 131072, live: "p_min_free", kind: "num", info: "内核为紧急分配预留的内存水位（KB），防杀后台的第一道防线。\n**调大**：更抗内存峰值冲击，降低桌面被系统回收的概率。\n**代价**：可直接分配的常规内存变少。\n8 GB 机型不建议低于默认值。" },
-  { key: "extfrag", label: "碎片阈值", sub: "extfrag_threshold", step: 25, min: 0, max: 1000, live: "p_extfrag", kind: "num", info: "内存碎片到什么程度就触发整理（0-1000），卡顿和它有关。\n**调低**：更早整理碎片，大块内存分配更容易成功。\n**代价**：后台多花一点 CPU。\n配合「后台压缩」一起看，两个都是让大块分配不卡的手段。" },
-  { key: "proact", label: "后台压缩", sub: "compaction_proactiveness", step: 5, min: 0, max: 100, live: "p_proact", kind: "num", info: "后台空闲时整理内存的积极程度（0-100）。\n**调高**：前台分配大块内存时的卡顿越少，游戏加载更稳。\n**调太高**：后台一直干活，常驻耗电。\n建议幅度 5-10 步地试，感知到卡顿再加。" },
-  { key: "min_ttl", label: "MGLRU 最短驻留", sub: "min_ttl_ms", step: 100, min: 0, max: 5000, live: "p_min_ttl", kind: "num", info: "新调入的内存页在这个时间内保证不被回收（毫秒）。\n**调大**：游戏资源等缓存不被反复丢弃重读，切后台回来不重载。\n**内存紧张时调太大**：可回收页变少，反而更容易杀后台。\n保持默认即可，切换重载明显才加。" }
+  { key: "min_free", get label(){return tr("mem.min");}, sub: "min_free_kbytes", step: 4096, min: 8192, max: 131072, live: "p_min_free", kind: "num", get info(){return tr("help.free");} },
+  { key: "extfrag", get label(){return tr("mem.frag");}, sub: "extfrag_threshold", step: 25, min: 0, max: 1000, live: "p_extfrag", kind: "num", get info(){return tr("help.frag");} },
+  { key: "proact", get label(){return tr("mem.compact");}, sub: "compaction_proactiveness", step: 5, min: 0, max: 100, live: "p_proact", kind: "num", get info(){return tr("help.compact");} },
+  { key: "min_ttl", get label(){return tr("mem.ttl");}, sub: "min_ttl_ms", step: 100, min: 0, max: 5000, live: "p_min_ttl", kind: "num", get info(){return tr("help.ttl");} }
 ];
 
 var SCHED_PARAMS = [
-  { key: "slice", label: "基础时间片", sub: "base_slice_ns", step: 250000, min: 500000, max: 10000000, live: "p_slice", kind: "num", optional: true, info: "每个任务在一个窗口内被评估负载的时长（纳秒），影响频率升降的脾气。\n**调大**：负载统计更平滑，频率升降更保守、更省电。\n**调小**：响应更快，但更容易抖动。\n一般不动它。" },
-  { key: "mig", label: "迁移代价", sub: "migration_cost_ns", step: 50000, min: 50000, max: 2000000, live: "p_mig", kind: "num", optional: true, info: "任务跨核迁移的虚拟代价，调度器据此决定挪不挪核。\n**调大**：少挪核，缓存命中率更高，重载更稳。\n**调小**：更积极挑空闲核，响应快。\n大小核切换频繁的场景（游戏+后台下载）影响最明显。" },
-  { key: "uclamp_min", label: "前台最低提升", sub: "top-app uclamp.min", step: 5, min: 0, max: 100, live: "p_uclamp_min", kind: "num", info: "前台任务最低按多少利用率给频（0-100），**「跟手」的主要开关**。\n设 40 = 调度器把前台当作至少 40% 的负载来喂频率。\n**调高**：冷启动、滑动提频更快更稳，更耗电。\n**调低**：省电，但轻负载会觉得「肉」。" },
-  { key: "bg_max", label: "后台频率上限", sub: "background uclamp.max", step: 5, min: 0, max: 100, live: "p_bg_max", kind: "num", info: "后台任务最多按多少利用率给频（0-100）。\n**压低**：后台下载/同步的负载信号被截断，不再抢前台的性能。\n附带省电，后台任务只是变慢、不会被杀。\n前台流畅度受后台干扰时先动这里。" },
-  { key: "rtdef", label: "RT 最低提升", sub: "sched_util_clamp_min_rt_default", step: 64, min: 0, max: 1024, live: "p_rtdef", kind: "num", info: "实时（RT）线程的最低利用率下限，普通 uclamp 管不到它们。\nRT 线程是音频、触控这类「不能卡」的关键路径。\n**调高**：这类线程响应更有保障，代价是整体功耗。\n一般保持默认，除非明确在调音频/触控延迟。" }
+  { key: "slice", get label(){return tr("sched.slice");}, sub: "base_slice_ns", step: 250000, min: 500000, max: 10000000, live: "p_slice", kind: "num", optional: true, get info(){return tr("help.slice");} },
+  { key: "mig", get label(){return tr("sched.migration");}, sub: "migration_cost_ns", step: 50000, min: 50000, max: 2000000, live: "p_mig", kind: "num", optional: true, get info(){return tr("help.migration");} },
+  { key: "uclamp_min", get label(){return tr("sched.foreground");}, sub: "top-app uclamp.min", step: 5, min: 0, max: 100, live: "p_uclamp_min", kind: "num", get info(){return tr("help.foreground");} },
+  { key: "bg_max", get label(){return tr("sched.background");}, sub: "background uclamp.max", step: 5, min: 0, max: 100, live: "p_bg_max", kind: "num", get info(){return tr("help.background");} },
+  { key: "rtdef", get label(){return tr("sched.rt");}, sub: "sched_util_clamp_min_rt_default", step: 64, min: 0, max: 1024, live: "p_rtdef", kind: "num", get info(){return tr("help.rt");} }
 ];
 
 var WALT_PARAMS = [
-  { key: "boost_ms", label: "触摸提频时长", sub: "input_boost_ms", step: 50, min: 0, max: 2000, live: "p_boost_ms", kind: "num", info: "手指落屏后强制提频的持续时间（毫秒）。狂暴档默认 1000 ms。" },
-  { key: "edboost", label: "ED 提频", sub: "sched_ed_boost", step: 5, min: 0, max: 100, live: "p_edboost", kind: "num", info: "事件到来时的额外负载注入比例。狂暴档拉满 100。" },
-  { key: "upmigrate", label: "大核上迁阈值", sub: "sched_upmigrate", step: 5, min: 10, max: 95, live: "upmigrate", kind: "num", info: "负载超过该百分比即迁移到大核。越低越激进，狂暴档默认 40，极限档默认 45。" },
-  { key: "cpuidle", label: "禁用 CPU 深睡", sub: "cpuidle state1+ disable", kind: "sw", live: "cpuidle", info: "禁止 CPU 进入深睡省电状态，消除高帧游戏唤醒微卡顿。" }
+  { key: "boost_ms", get label(){return tr("walt.input");}, sub: "input_boost_ms", step: 50, min: 0, max: 2000, live: "p_boost_ms", kind: "num", get info(){return tr("help.input");} },
+  { key: "edboost", get label(){return tr("walt.ed");}, sub: "sched_ed_boost", step: 5, min: 0, max: 100, live: "p_edboost", kind: "num", get info(){return tr("help.ed");} },
+  { key: "upmigrate", get label(){return tr("walt.threshold");}, sub: "sched_upmigrate", step: 5, min: 10, max: 95, live: "upmigrate", kind: "num", get info(){return tr("help.threshold");} },
+  { key: "cpuidle", get label(){return tr("walt.sleep");}, sub: "cpuidle state1+ disable", kind: "sw", live: "cpuidle", get info(){return tr("help.sleep");} }
 ];
 
 var SYS_PARAMS = [
-  { key: "watchdog", label: "看门狗超时", sub: "system_server 被杀阈值", step: 30000, min: 60000, max: 600000, live: "p_watchdog", kind: "num", info: "system_server 连续无响应多久判定为系统僵死（毫秒）。\n仅用于辅助抓取卡死现场，不影响日常性能或温控。\n一般保持默认即可，无需手动调整。" },
-  { key: "refresh", label: "刷新率", sub: "user_refresh_rate", step: 12, min: 60, max: 144, live: "p_refresh", kind: "num", info: "屏幕刷新率（Hz），144 只在支持的应用里生效。\n**省电选 60/120，流畅选 144**：系统灭屏或省电时会自动回落。\n写入系统设置数据库；部分 ROM 会在息屏时静默改回，属系统行为。" }
+  { key: "watchdog", get label(){return tr("system.watchdog");}, get sub(){return tr("system.timeout");}, step: 30000, min: 60000, max: 600000, live: "p_watchdog", kind: "num", get info(){return tr("help.watchdog");} },
+  { key: "refresh", get label(){return tr("system.refresh");}, sub: "user_refresh_rate", step: 12, min: 60, max: 144, live: "p_refresh", kind: "num", get info(){return tr("help.refresh");} }
 ];
 
 // ---------- snapshot ----------
@@ -897,35 +1207,35 @@ function snapshot(mode) {
 function describeErr(out, stderr) {
   var code = String(out || "").replace("err:", "");
   var map = {
-    busy: "有其他操作正在执行，请稍后重试",
-    guard: "守护进程不可用，请检查状态",
-    unsupported_rom: "当前系统或预设不支持热表接管",
-    disabled: "模块已禁用",
-    cooling: "保护中，等待有效温度持续回落后再调整",
-    config: "配置保存失败",
-    apply_failed: "应用失败，已进入保护状态",
-    restore_failed: "恢复未完成，请检查日志并重试",
-    table_failed: "热表未确认生效，已请求恢复",
-    unknown_key: "未知参数",
-    not_a_number: "不是有效数字",
-    out_of_range: "超出允许范围",
-    write_failed: "写入被内核拒绝",
-    bad_governor: "不支持该调度器",
-    gov_rejected: "内核未接受该调度器",
-    switched_off: "模块处于关闭状态，请先打开总开关",
-    spoof_apply: "伪装应用失败：温区分类为空",
-    bad_value: "取值不合法",
-    missing: "缺少参数",
-    write: "写入被内核拒绝",
-    bad_value_range: "超出允许范围",
-    export_failed: "日志导出失败，请检查存储权限"
+    busy: tr("error.busy"),
+    guard: tr("error.guard"),
+    unsupported_rom: tr("error.rom"),
+    disabled: tr("error.disabled"),
+    cooling: tr("error.cooling"),
+    config: tr("error.config"),
+    apply_failed: tr("error.apply"),
+    restore_failed: tr("error.restore"),
+    table_failed: tr("error.table"),
+    unknown_key: tr("error.key"),
+    not_a_number: tr("error.number"),
+    out_of_range: tr("error.range"),
+    write_failed: tr("error.write"),
+    bad_governor: tr("error.governor"),
+    gov_rejected: tr("error.reject"),
+    switched_off: tr("error.master"),
+    spoof_apply: tr("error.spoof"),
+    bad_value: tr("error.value"),
+    missing: tr("error.missing"),
+    write: tr("error.write"),
+    bad_value_range: tr("error.range"),
+    export_failed: tr("error.export")
   };
-  if (code.indexOf("warn:partial:") === 0) return "部分参数未生效，请查看日志";
+  if (code.indexOf("warn:partial:") === 0) return tr("error.partial");
   if (map[code]) return map[code];
   // err:readback_<got> — the write was accepted but the read-back differs.
-  if (code.indexOf("readback_") === 0) return "写入未生效（读回 " + code.slice(9) + "）";
+  if (code.indexOf("readback_") === 0) return tr("error.readback", {value:code.slice(9)});
   var line = (stderr || "").split("\n")[0];
-  return line || ("写入失败 " + (code || ""));
+  return line || (tr("error.failed") + (code || ""));
 }
 
 function writeCommand(cmd, ms) {
@@ -934,20 +1244,23 @@ function writeCommand(cmd, ms) {
 
 function setValue(key, value) {
   return serial(function () {
-    return ksuExec("sh " + CTL + " set " + key + " " + value, 12000).then(function (r) {
+    if (!/^[a-z0-9_]+$/.test(key) || !/^[a-zA-Z0-9_-]+$/.test(String(value))) {
+      return {ok:false, msg:tr("error.value")};
+    }
+    return ksuExec("sh " + CTL + " set " + key + " " + value, 25000).then(function (r) {
       var out = (r.stdout || "").trim();
       if (r.errno !== 0 || out.indexOf("err:") === 0) {
         return { ok: false, msg: describeErr(out, r.stderr) };
       }
       if (out.indexOf("warn:clamped:") === 0) {
-        return { ok: true, msg: "内核只接受 " + out.split(":")[2] };
+        return { ok: true, msg: tr("input.accepted") + out.split(":")[2] };
       }
       if (out.indexOf("warn:partial:") === 0) {
-        return { ok: true, msg: "已应用，部分可选节点被跳过" };
+        return { ok: true, msg: tr("input.skipped") };
       }
-      if (out.indexOf("ok:") !== 0) return { ok: false, msg: "写入结果未确认" };
+      if (out.indexOf("ok:") !== 0) return { ok: false, msg: tr("input.unknown") };
       if (/^cpu_max[06]$/.test(key) && /^ok:[0-9]+$/.test(out) && out.slice(3) !== String(value)) {
-        return { ok: true, msg: "已对齐到可用频点 " + out.slice(3) + " kHz", accepted: out.slice(3) };
+        return { ok: true, msg: tr("input.aligned") + out.slice(3) + " kHz", accepted: out.slice(3) };
       }
       return { ok: true, msg: "" };
     });
@@ -979,7 +1292,7 @@ function headRow(p) {
   if (p.info) {
     var q = el("button", "qbtn", "?");
     q.type = "button";
-    q.setAttribute("aria-label", p.label + " 说明");
+    q.setAttribute("aria-label", p.label + tr("input.info"));
     q.addEventListener("click", function () { openInfo(p.label, p.info); });
     t1.appendChild(q);
   }
@@ -1047,21 +1360,22 @@ function fmtRich(s) {
 function integerInput(raw, min, max) {
   var s = String(raw).trim();
   if (/^\d+$/.test(s) && Number(s) >= min && Number(s) <= max) return Number(s);
-  toast("请输入 " + min + " 到 " + max + " 之间的整数", true);
+  toast(tr("input.bounds",{min:min,max:max}), true);
   return NaN;
 }
 
 function buildNum(p) {
   var row = headRow(p);
+  if (p.kind !== "sw") row.classList.add("param");
   var box = el("div", "step");
   var minus = el("button", null, "\u2212");
-  minus.setAttribute("aria-label", p.label + " 减少");
+  minus.setAttribute("aria-label", p.label + tr("input.decrease"));
   var input = el("input");
   input.type = "text";
   input.inputMode = "numeric";
   input.setAttribute("aria-label", p.label);
   var plus = el("button", null, "+");
-  plus.setAttribute("aria-label", p.label + " 增加");
+  plus.setAttribute("aria-label", p.label + tr("input.increase"));
   box.appendChild(minus);
   box.appendChild(input);
   box.appendChild(plus);
@@ -1111,16 +1425,16 @@ function commit(row, value) {
   setValue(p.key, value).then(function (res) {
     if (!res.ok) {
       toast(res.msg, true);
-      markRow(row, "miss", "未写入");
+      markRow(row, "miss", tr("input.failed"));
       restore(row);
       return;
     }
     if (res.msg) {
       toast(res.msg, true);
       if (res.accepted && !row._dirty) row._input.value = res.accepted;
-      markRow(row, "ov", res.accepted ? "已对齐" : "被钳制");
+      markRow(row, "ov", res.accepted ? tr("input.rounded") : tr("input.clamped"));
     } else {
-      markRow(row, "ok", "已生效");
+      markRow(row, "ok", tr("input.applied"));
     }
     refresh(300, "full");
   });
@@ -1142,6 +1456,7 @@ function setText(id, text) {
 
 function buildSel(p) {
   var row = headRow(p);
+  if (p.kind !== "sw") row.classList.add("param");
   var sel = el("select");
   sel.setAttribute("aria-label", p.label);
   p.options.forEach(function (o) {
@@ -1153,8 +1468,8 @@ function buildSel(p) {
   row._sel = sel;
   sel.addEventListener("change", function () {
     setValue(p.key, sel.value).then(function (res) {
-      if (!res.ok) { toast(res.msg, true); markRow(row, "miss", "未写入"); refresh(0, "full"); return; }
-      markRow(row, "ok", "已生效");
+      if (!res.ok) { toast(res.msg, true); markRow(row, "miss", tr("input.failed")); refresh(0, "full"); return; }
+      markRow(row, "ok", tr("input.applied"));
     });
   });
   return row;
@@ -1162,6 +1477,7 @@ function buildSel(p) {
 
 function buildSw(p) {
   var row = headRow(p);
+  if (p.kind !== "sw") row.classList.add("param");
   var lab = el("label", "sw");
   var input = el("input");
   input.type = "checkbox";
@@ -1175,7 +1491,7 @@ function buildSw(p) {
     var v = input.checked ? 1 : 0;
     setValue(p.key, v).then(function (res) {
       if (!res.ok) { toast(res.msg, true); input.checked = !input.checked; return; }
-      markRow(row, "ok", "已生效");
+      markRow(row, "ok", tr("input.applied"));
     });
   });
   return row;
@@ -1193,18 +1509,18 @@ function makeRows(list, host) {
 
 // ---------- verdict: who is limiting me, and am I still safe ----------
 var VERDICTS = {
-  on:       { cls: "",     title: "正常运行", desc: "频率上限保持设定值，守护进程运行中。" },
-  nolimit:  { cls: "warn", title: "狂暴无降档运行中", desc: "无降档锁定已启用，守护主动维持满频、GPU 锁存清除与全场景热表。长时间运行有过热风险，请关注实际读数。" },
-  hot:      { cls: "warn", title: "接近绊线", desc: "温度接近绊线，过热时将降档或还原。" },
-  pending:  { cls: "bad", title: "还原未完成", desc: "请重试还原并检查失败日志。" },
-  drift:    { cls: "warn", title: "上限偏离设定", desc: "实际频率上限高于设定，请核对运行状态。" },
-  sensors:  { cls: "bad", title: "温度读数不完整", desc: "请还原并关闭，检查 CPU、GPU 和机身传感器。" },
-  tripped:  { cls: "bad",  title: "保护已触发", desc: "保护已触发，可等待降温回升或在温控页一键解除。" },
-  off:      { cls: "",     title: "已关闭",     desc: "已执行还原并恢复记录的原值。" },
-  disabled: { cls: "bad",  title: "模块已禁用", desc: "请在 KernelSU 管理器中启用本模块。" },
-  dead:     { cls: "bad",  title: "守护未运行", desc: "守护进程不在，频率将被系统逐步压回。" },
-  nocpu:    { cls: "warn", title: "部分参数未生效", desc: "实际上限低于设定值，正在被系统调整。" },
-  spoofed:  { cls: "warn", title: "保护降级中", desc: "热状态显示可能偏离真实温度，请留意独立传感器与机身读数。" }
+  on:       { cls: "",     get title(){return tr("status.normal");}, get desc(){return tr("desc.normal");} },
+  nolimit:  { cls: "warn", get title(){return tr("status.full");}, get desc(){return tr("desc.full");} },
+  hot:      { cls: "warn", get title(){return tr("status.hot");}, get desc(){return tr("desc.hot");} },
+  pending:  { cls: "bad", get title(){return tr("status.pending");}, get desc(){return tr("desc.pending");} },
+  drift:    { cls: "warn", get title(){return tr("status.drift");}, get desc(){return tr("desc.drift");} },
+  sensors:  { cls: "bad", get title(){return tr("status.sensors");}, get desc(){return tr("desc.sensors");} },
+  tripped:  { cls: "bad",  get title(){return tr("status.tripped");}, get desc(){return tr("desc.tripped");} },
+  off:      { cls: "",     get title(){return tr("status.off");},     get desc(){return tr("desc.off");} },
+  disabled: { cls: "bad",  get title(){return tr("error.disabled");}, get desc(){return tr("desc.disabled");} },
+  dead:     { cls: "bad",  get title(){return tr("status.dead");}, get desc(){return tr("desc.dead");} },
+  nocpu:    { cls: "warn", get title(){return tr("status.partial");}, get desc(){return tr("desc.partial");} },
+  spoofed:  { cls: "warn", get title(){return tr("status.spoof");}, get desc(){return tr("desc.spoof");} }
 };
 
 function setVerdict(key, override) {
@@ -1222,27 +1538,29 @@ function setVerdict(key, override) {
   // "tripped" means the guard handed everything back and is cooling down;
   // an apply there gets clamped back by mi_thermald within seconds, so the
   // chip offers the real exit (restore + switch off) instead.
-  act.textContent = key === "dead" ? "重启守护"
-    : (key === "nocpu" ? "重新应用" : "还原并关闭");
+  act.textContent = key === "dead" ? tr("action.restart")
+    : (key === "nocpu" ? tr("action.retry") : tr("action.disable"));
 }
 
 // ---------- render ----------
 function render(d) {
   if (!d.state || !d.guard || !d.max0 || !d.max6 || !d.t_hot || !d.t_skin) {
-    if (d.state) document.getElementById("swMaster").checked = d.state === "on";
+    pmIncomplete = d;
+    if (d.state && !masterBusy) document.getElementById("swMaster").checked = d.state === "on";
     if (d.restore_pending === "1") setVerdict("pending");
     else {
-      setVerdict("dead", "状态不完整，请检查设备节点。");
+      setVerdict("dead", tr("error.incomplete"));
       document.getElementById("vAct").hidden = true;
     }
     return;
   }
+  pmIncomplete = null;
   SNAP = Object.assign({}, SNAP, d);
   d = SNAP;
   if (!window._presetsPulled) { window._presetsPulled = true; refreshProfiles(); }
   buildProfiles();
-  markProfile({ "省电":"省电", "均衡":"均衡", "性能":"性能", "极限":"极限", "狂暴":"狂暴" }[d.profile] || "狂暴");
-  var isOd = d.nolimit === "1" || d.profile === "狂暴" || String(d.hold || "") === "nolimit";
+  markProfile(profileKey(d.profile));
+  var isOd = d.nolimit === "1" || profileKey(d.profile) === "overdrive" || String(d.hold || "") === "nolimit";
   if (document.documentElement.dataset.mode !== (isOd ? "overdrive" : "")) {
     if (isOd) document.documentElement.dataset.mode = "overdrive";
     else delete document.documentElement.dataset.mode;
@@ -1250,7 +1568,7 @@ function render(d) {
 
   setText("ver", d.version || "");
   var up = d.state === "on";
-  document.getElementById("swMaster").checked = up;
+  if (!masterBusy) document.getElementById("swMaster").checked = up;
 
   // live tiles
   var c0 = parseInt(d.cur0, 10), c6 = parseInt(d.cur6, 10);
@@ -1278,7 +1596,7 @@ function render(d) {
   else if (String(d.hold || "").indexOf("tripped") === 0) setVerdict("tripped");
   else if (d.sensors_valid === "0" || !th || !ts) setVerdict("sensors");
   else if (d.thermald !== "running" || !d.max0 || !d.max6)
-    setVerdict("dead", "温控服务或关键读数不可用，无法确认状态。");
+    setVerdict("dead", tr("error.sensors"));
   else if (d.nolimit === "1" || String(d.hold || "") === "nolimit") setVerdict("nolimit");
   else if (String(d.hold || "").indexOf("backoff") === 0) {
     // Name the enforced ceiling, not just the stage ordinal: the extreme
@@ -1287,14 +1605,14 @@ function render(d) {
     // runs 3.80" is exactly the confusion this line exists to end.
     var stv = (d.p_stage || "").split(" ");
     var stTxt = (stv.length === 2 && !isNaN(parseInt(stv[0], 10)))
-      ? "，当前上限 " + (parseInt(stv[0], 10) / 1000000).toFixed(2) + " / " + (parseInt(stv[1], 10) / 1000000).toFixed(2) + " GHz"
+      ? tr("live.ceiling") + (parseInt(stv[0], 10) / 1000000).toFixed(2) + " / " + (parseInt(stv[1], 10) / 1000000).toFixed(2) + " GHz"
       : "";
-    setVerdict("hot", "过温降档中（" + String(d.hold).split(" ")[1] + "级）" + stTxt + "，温度回落会自动升回。");
+    setVerdict("hot", tr("live.cooling") + String(d.hold).split(" ")[1] + tr("live.stage") + stTxt + tr("live.recover"));
   }
-  else if (!isNaN(th) && th >= tripC - 5) setVerdict("hot", "芯片 " + th + " °C，绊线 " + tripC + " °C。");
-  else if (!isNaN(ts) && ts >= tripS - 3) setVerdict("hot", "机身 " + ts + " °C，绊线 " + tripS + " °C。");
+  else if (!isNaN(th) && th >= tripC - 5) setVerdict("hot", tr("live.chipAt",{temp:th,limit:tripC}));
+  else if (!isNaN(ts) && ts >= tripS - 3) setVerdict("hot", tr("live.skinAt",{temp:ts,limit:tripS}));
   else if (d.spoof && d.spoof !== "off" && d.spoof !== "-") setVerdict("spoofed");
-  else if (Number(d.failures) > 0) setVerdict("nocpu", "部分参数未生效，请查看日志。");
+  else if (Number(d.failures) > 0) setVerdict("nocpu", tr("live.partial"));
   else {
     var t0 = parseInt(d.max0, 10), t6 = parseInt(d.max6, 10);
     var g0 = parseInt(d.p_target ? d.p_target.split(" ")[0] : "3532800", 10);
@@ -1302,8 +1620,8 @@ function render(d) {
     if (t0 > g0 || t6 > g6 || (/^[0-9]+$/.test(d.gpu_lvl) && /^[0-9]+$/.test(d.p_gpu) && Number(d.gpu_lvl) < Number(d.p_gpu))) {
       setVerdict("drift");
     } else if ((!isNaN(t0) && t0 < g0) || (!isNaN(t6) && t6 < g6)) {
-      setVerdict("nocpu", "设定 " + (g0 / 1000000).toFixed(2) + " / " + (g6 / 1000000).toFixed(2) +
-        " GHz，实际上限 " + (t0 / 1000000).toFixed(2) + " / " + (t6 / 1000000).toFixed(2) + " GHz。");
+      setVerdict("nocpu", tr("live.target") + (g0 / 1000000).toFixed(2) + " / " + (g6 / 1000000).toFixed(2) +
+        tr("live.actual") + (t0 / 1000000).toFixed(2) + " / " + (t6 / 1000000).toFixed(2) + " GHz");
     } else {
       setVerdict("on");
     }
@@ -1323,7 +1641,7 @@ function render(d) {
       for (var sb = 0; sb < stepBtns.length; sb++) stepBtns[sb].disabled = missing;
       if (missing) {
         row._input.value = "";
-        row._input.placeholder = "内核无此节点";
+        row._input.placeholder = tr("live.missing");
         return;
       }
       row._input.placeholder = "";
@@ -1343,16 +1661,18 @@ function render(d) {
   var zonesOff = parseInt(d.zone_off, 10) || 0;
   var zonesOn = parseInt(d.zone_on, 10) || 0;
   var zonesTotal = zonesOff + zonesOn;
-  var zonesDisabled = up && d.zones === "module" && !!d.table && zonesOff > 0 && !/^tripped/.test(d.hold || "");
-  document.getElementById("swZones").checked = zonesDisabled;
+  var ownedZones = d.zone_owned === undefined ? zonesOff : Number(d.zone_owned);
+  var zonesDisabled = up && d.zones === "module" && !!d.table && ownedZones > 0 && !/^tripped/.test(d.hold || "");
+  var zoneSwitch = document.getElementById("swZones");
+  if (!zoneSwitch.disabled) zoneSwitch.checked = zonesDisabled;
   var nlEl = document.getElementById("swNolimit");
-  if (nlEl) { nlEl.checked = d.nolimit === "1"; nlEl.disabled = !nlEl.checked && d.profile !== "狂暴"; }
+  if (nlEl && !nlEl._pending) { nlEl.checked = d.nolimit === "1"; nlEl.disabled = !nlEl.checked && profileKey(d.profile) !== "overdrive"; }
   var jyEl = document.getElementById("swJoyose");
-  if (jyEl) jyEl.checked = d.joyose === "1";
-  setText("zoneSub", "已停用 " + zonesOff + " / " + zonesTotal + " 个温区 · 热表 " + (d.scenes_count || 0) + " 场景");
+  if (jyEl && !jyEl.disabled) jyEl.checked = d.joyose === "1";
+  setText("zoneSub", tr("live.disabled") + zonesOff + " / " + zonesTotal + tr("live.zones") + (d.scenes_count || 0) + tr("live.scenes"));
   setText("zoneNote", zonesDisabled
-    ? "已部署多场景暴力热表并启用文件防云控锁，守护进程双通道主动顶频。"
-    : "未确认模块接管，查看温区数量及热表状态。");
+    ? tr("live.locked")
+    : tr("live.unconfirmed"));
 
   // Spoof tier reflects the live state, not just the mode file: control.sh
   // reports off / lock / normal / max and the count it actually reaches.
@@ -1373,20 +1693,20 @@ function render(d) {
       if (btn.getAttribute("aria-checked") !== (on ? "true" : "false")) btn.setAttribute("aria-checked", on ? "true" : "false");
       var isEmul = btn.getAttribute("data-tier") === "normal" || btn.getAttribute("data-tier") === "max";
       var dis = kernelPreset && isEmul;
-      if (btn.disabled !== dis) {
+      if (btn.disabled !== dis || (dis && btn.title !== tr("live.kernel"))) {
         btn.disabled = dis;
-        btn.title = dis ? "系统温控下仅可选择关闭或仅框架锁" : "";
+        btn.title = dis ? tr("live.kernel") : "";
       }
     }
   }
   var subText;
   if (tier === "lock") {
-    subText = "仅框架锁 · 不损失任何传感器读数 · 框架锁" + (ovLocked ? "已上" : "未上");
+    subText = tr("live.framework") + (ovLocked ? tr("live.on") : tr("live.off"));
   } else if (tier === "normal" || tier === "max") {
-    subText = "生效中 " + spoofN + " / " + spoofCap + " 个温区 · 芯片绊线" +
-      (tier === "max" ? "依赖保留读数" : "部分有效") + " · 框架锁" + (ovLocked ? "已上" : "未上");
+    subText = tr("live.active") + spoofN + " / " + spoofCap + tr("live.chipTrip") +
+      (tier === "max" ? tr("live.retained") : tr("live.part")) + tr("live.lock") + (ovLocked ? tr("live.on") : tr("live.off"));
   } else {
-    subText = "未启用";
+    subText = tr("live.inactive");
   }
   var subEl = document.getElementById("spoofSub");
   if (subEl.textContent !== subText) subEl.textContent = subText;
@@ -1401,19 +1721,19 @@ function render(d) {
   // dash keeps it from ever appearing as "-1 °C".
   var showT = function (v) { var n = parseInt(v, 10); return (isNaN(n) || n < 0) ? "\u2014" : n; };
   setText("tmaxVal", isNaN(th) ? "-" : th + " \u00b0C");
-  setText("tmaxSub", (d.t_hot_zone || "芯片最高") + (d.skin_source === "board" ? " · 主板代用 " : " · 机身参考 ") + (isNaN(ts) ? "-" : ts) + "\u00b0 · 电池 " + showT(d.t_batt) + "\u00b0");
+  setText("tmaxSub", (d.t_hot_zone || tr("live.peak")) + (d.skin_source === "board" ? tr("live.board") : tr("live.surface")) + (isNaN(ts) ? "-" : ts) + tr("live.battery") + showT(d.t_batt) + "\u00b0");
 
   var tc = document.getElementById("tempCard");
   if (tc) {
     var cpuTxt = showT(d.t_cpu), gpuTxt = showT(d.t_gpu);
     var tRows = [
-      ["CPU 结温", cpuTxt === "\u2014" ? "\u2014" : cpuTxt + " \u00b0C"],
-      ["GPU 温度", gpuTxt === "\u2014" ? "\u2014" : gpuTxt + " \u00b0C"],
-      ["芯片最高", d.t_hot, "\u00b0C"],
-      [d.skin_source === "board" ? "主板代用" : "机身参考", d.t_skin, "\u00b0C"]
+      [tr("temperature.cpu"), cpuTxt === "\u2014" ? "\u2014" : cpuTxt + " \u00b0C"],
+      [tr("temperature.gpu"), gpuTxt === "\u2014" ? "\u2014" : gpuTxt + " \u00b0C"],
+      [tr("live.peak"), d.t_hot, "\u00b0C"],
+      [d.skin_source === "board" ? tr("temperature.board") : tr("temperature.skin"), d.t_skin, "\u00b0C"]
     ];
-    if (d.t_board && d.t_board !== "-") tRows.push(["主板综合", d.t_board, "\u00b0C"]);
-    tRows.push(["电池", d.t_batt, "\u00b0C"], ["芯片绊线", tripC, "\u00b0C"], ["机身绊线", tripS, "\u00b0C"]);
+    if (d.t_board && d.t_board !== "-") tRows.push([tr("temperature.total"), d.t_board, "\u00b0C"]);
+    tRows.push([tr("temperature.battery"), d.t_batt, "\u00b0C"], [tr("thermal.chip"), tripC, "\u00b0C"], [tr("thermal.skin"), tripS, "\u00b0C"]);
     updateValCard(tc, tRows);
   }
 
@@ -1421,9 +1741,9 @@ function render(d) {
   var ml = document.getElementById("memLive");
   if (ml) {
     var memRows = [
-      ["空闲", d.memfree ? Math.round(d.memfree / 1024) + " MB" : "-"],
-      ["可用", av ? Math.round(av / 1024) + " MB" : "-"],
-      ["CMA 空闲", d.cmafree ? Math.round(d.cmafree / 1024) + " MB" : "-"]
+      [tr("memory.free"), d.memfree ? Math.round(d.memfree / 1024) + " MB" : "-"],
+      [tr("memory.available"), av ? Math.round(av / 1024) + " MB" : "-"],
+      [tr("memory.cma"), d.cmafree ? Math.round(d.cmafree / 1024) + " MB" : "-"]
     ];
     if (d.zram_algo || d.zram_disk_mb) {
       var zParts = [];
@@ -1444,6 +1764,7 @@ function render(d) {
   var goalGov = (d.d_gov && d.d_gov !== "-") ? String(d.d_gov) : "performance";
   var goalGpu = (d.p_gpu !== undefined && d.p_gpu !== "" && d.p_gpu !== "-") ? String(d.p_gpu) : "0";
   var goalGpuMin = (d.p_gpu_minp !== undefined && d.p_gpu_minp !== "" && d.p_gpu_minp !== "-") ? String(d.p_gpu_minp) : goalGpu;
+  if (+goalGpuMin < +goalGpu) goalGpuMin = goalGpu;
   var goal = {
     max0: goalMax0,
     min0: (d.p_cpu_min0 !== undefined && d.p_cpu_min0 !== "" && d.p_cpu_min0 !== "-") ? String(d.p_cpu_min0) : goalMax0,
@@ -1456,40 +1777,40 @@ function render(d) {
     ddr_floor: (d.p_ddr_target && d.p_ddr_target !== "-") ? String(d.p_ddr_target) : "4761000",
     llcc_floor: (d.p_llcc_target && d.p_llcc_target !== "-") ? String(d.p_llcc_target) : "1211000"
   };
-  var titles = {max0:"小核上限",min0:"小核底频",max6:"大核上限",min6:"大核底频",gov:"小核调度",gov6:"大核调度",gpu_lvl:"GPU 上限",gpu_floor_live:"GPU 底频",ddr_floor:"DDR",llcc_floor:"LLCC"};
+  var titles = {max0:tr("cpu.max0"),min0:tr("cpu.min0"),max6:tr("cpu.max6"),min6:tr("cpu.min6"),gov:tr("live.gov0"),gov6:tr("live.gov6"),gpu_lvl:tr("live.gpuMax"),gpu_floor_live:tr("live.gpuMin"),ddr_floor:"DDR",llcc_floor:"LLCC"};
   var missing = [], drift = [];
   Object.keys(goal).forEach(function (key) {
     if (d[key] == null || d[key] === "" || d[key] === "-") missing.push(titles[key]);
     else if (String(d[key]) !== goal[key]) drift.push(titles[key]);
   });
-  var odRead = d.nolimit !== "1" || !up ? "未启用" :
-    d.restore_pending === "1" || d.guard === "down" || String(d.hold || "").indexOf("tripped") === 0 ? "未运行" :
-    [drift.length ? "偏离 " + drift.join(", ") : "", missing.length ? "缺读数 " + missing.join(", ") : ""].filter(Boolean).join(" · ") || "10 项策略一致";
+  var odRead = d.nolimit !== "1" || !up ? tr("live.inactive") :
+    d.restore_pending === "1" || d.guard === "down" || String(d.hold || "").indexOf("tripped") === 0 ? tr("live.stopped") :
+    [drift.length ? tr("live.drift") + drift.join(", ") : "", missing.length ? tr("live.absent") + missing.join(", ") : ""].filter(Boolean).join(" · ") || tr("live.match");
 
   // runtime card
   var rc = document.getElementById("runCard");
   if (rc) {
     updateValCard(rc, [
-      ["状态", d.state === "on" ? "已开启" : (d.state === "off" ? "已关闭" : "被禁用")],
-      ["守护进程", d.guard === "down" ? "已停止" : "运行中 (pid " + d.guard + ")"],
-      ["热表", d.table || "未确认接管"],
-      ["场景热表数", d.scenes_count !== undefined ? d.scenes_count + " 张" : "-"],
-      ["无降档模式", d.nolimit === "1" ? "已开启" : "关闭"],
-      ["狂暴目标核对", odRead],
-      ["sconfig 锁", d.sconfig || "-"],
-      ["mi_thermald", d.thermald === "running" ? "运行中" : "已停止"],
-      ["调度器", d.gov || "-"],
-      ["CPU 底频", (d.p_cpu_min0 || "-") + " / " + (d.p_cpu_min6 || "-")],
-      ["温区", (zonesOff + " / " + zonesTotal) + " 已停用"],
-      ["GPU 热限档", d.tp === undefined ? "-" : ("thermal_pwrlevel = " + d.tp)],
-      ["GPU 最低档", d.p_gpu_minp !== undefined ? d.p_gpu_minp : "-"],
-      ["GPU 上限", (d.gpu_cap ? (parseInt(d.gpu_cap, 10) / 1000000000).toFixed(2) + " GHz" : "-") + (d.gpu_lvl !== undefined ? "（档位 " + d.gpu_lvl + "）" : "")],
-      ["GPU 硬顶", d.gpu_hw ? (parseInt(d.gpu_hw, 10) / 1000000000).toFixed(2) + " GHz" : "-"],
-      ["降档目标", (d.p_stage === undefined || d.p_stage === "-") ? "无" : d.p_stage.split(" ").map(function (x) { return (parseInt(x, 10) / 1000000).toFixed(2); }).join(" / ") + " GHz"],
-      ["温度绊线", d.d_trip ? d.d_trip.replace(" ", " / ") + " mC" : "-"],
-      ["伪装档位", d.d_spoof_tier || "-"],
-      ["UFS 寿命", (d.ufs_life && d.ufs_life !== "-") ? (d.ufs_life + ((d.ufs_eol && d.ufs_eol !== "-") ? "（保留块 " + d.ufs_eol + "）" : "")) : "-"],
-      ["冲突模块", d.conflict_n !== undefined ? (Number(d.conflict_n) > 0 ? d.conflict_n + " 个（" + (d.conflicts || "见体检") + "）" : "未发现") : "-"]
+      [tr("state.title"), d.state === "on" ? tr("state.enabled") : (d.state === "off" ? tr("status.off") : tr("state.disabled"))],
+      [tr("state.guard"), d.guard === "down" ? tr("state.stopped") : tr("state.pid", {value:d.guard})],
+      [tr("state.table"), d.table || tr("state.unconfirmed")],
+      [tr("state.scenes"), d.scenes_count !== undefined ? d.scenes_count + tr("state.count") : "-"],
+      [tr("thermal.full"), d.nolimit === "1" ? tr("state.enabled") : tr("thermal.off")],
+      [tr("state.verify"), odRead],
+      [tr("state.lock"), d.sconfig || "-"],
+      ["mi_thermald", d.thermald === "running" ? tr("state.running") : tr("state.stopped")],
+      [tr("scheduler.title"), d.gov || "-"],
+      [tr("state.cpuMin"), (d.p_cpu_min0 || "-") + " / " + (d.p_cpu_min6 || "-")],
+      [tr("state.zones"), (zonesOff + " / " + zonesTotal) + tr("state.zoneOff")],
+      [tr("state.gpuThermal"), d.tp === undefined ? "-" : ("thermal_pwrlevel = " + d.tp)],
+      [tr("state.gpuMin"), d.gpu_floor_live || "-"],
+      [tr("live.gpuMax"), (d.gpu_cap ? (parseInt(d.gpu_cap, 10) / 1000000000).toFixed(2) + " GHz" : "-") + (d.gpu_lvl !== undefined ? tr("state.level", {value:d.gpu_lvl}) : "")],
+      [tr("state.gpuMax"), d.gpu_hw ? (parseInt(d.gpu_hw, 10) / 1000000000).toFixed(2) + " GHz" : "-"],
+      [tr("state.target"), (d.p_stage === undefined || d.p_stage === "-") ? tr("state.none") : d.p_stage.split(" ").map(function (x) { return (parseInt(x, 10) / 1000000).toFixed(2); }).join(" / ") + " GHz"],
+      [tr("state.trip"), d.d_trip ? d.d_trip.replace(" ", " / ") + " mC" : "-"],
+      [tr("state.tier"), d.d_spoof_tier || "-"],
+      [tr("state.ufs"), (d.ufs_life && d.ufs_life !== "-") ? (d.ufs_life + ((d.ufs_eol && d.ufs_eol !== "-") ? tr("state.blocks", {value:d.ufs_eol}) : "")) : "-"],
+      [tr("state.conflicts"), d.conflict_n !== undefined ? (Number(d.conflict_n) > 0 ? d.conflict_n + tr("state.units", {value:(d.conflicts || tr("state.check"))}) : tr("state.empty")) : "-"]
     ]);
   }
 }
@@ -1553,14 +1874,22 @@ function doRefresh() {
     refreshing = false;
     var took = Date.now() - started;
     if (!r.ok) {
-      setVerdict("dead", r.err || "读取状态失败");
+      pmReadFailed=true;
+      setVerdict("dead", r.err || tr("state.failed"));
       document.getElementById("vAct").hidden = true;
       pollMode = "full";
       tickMs = 6000;
       refresh(6000);
       return;
     }
-    try { render(r.data); } catch (e) { /* never let a render error stop the loop */ }
+    pmReadFailed=false;
+    try { render(r.data); } catch (e) {
+      pmReadFailed = true;
+      setVerdict("dead", tr("state.failed"));
+      document.getElementById("vAct").hidden = true;
+      refresh(6000, "full");
+      return;
+    }
     // Two consecutive slow samples mean the shell is the bottleneck, not the
     // device: back off to five seconds so the page stops competing with the
     // work it is trying to observe.  One fast sample brings it back.
@@ -1585,7 +1914,7 @@ function applyTheme(t, persist) {
   if (persist) { try { localStorage.setItem("pianoMaxTheme", t); } catch (e) {} }
   var btn = document.getElementById("themeBtn");
   btn.textContent = t === "dark" ? "\u263e" : "\u2600";
-  btn.setAttribute("aria-label", t === "dark" ? "切换到浅色" : "切换到深色");
+  btn.setAttribute("aria-label", t === "dark" ? tr("theme.light") : tr("theme.dark"));
 }
 
 function systemTheme() {
@@ -1620,14 +1949,14 @@ try {
 } catch (e) {}
 
 // ---------- presets ----------
-// Four presets write the same state files as the manual sliders.
+// Five presets write the same state files as the manual sliders.
 // Subtitle format: "littleG/primeG · DDR_MHz".
 var PROFILES = [
-  { k: "powersave",   n: "省电", d: "1.56/1.96G · 1353" },
-  { k: "balanced",    n: "均衡", d: "2.40/2.84G · 3187" },
-  { k: "performance", n: "性能", d: "3.32/3.99G · 4224" },
-  { k: "extreme",     n: "极限", d: "3.53/4.32G · 4761" },
-  { k: "overdrive",   n: "狂暴", d: "3.53/4.32G 全核锁满 · GPU 1100 锁死 · 无降档" }
+  { k: "powersave",   get n(){return tr("profile.save");}, d: "1.56/1.96G · 1353" },
+  { k: "balanced",    get n(){return tr("profile.balanced");}, d: "2.40/2.84G · 3187" },
+  { k: "performance", get n(){return tr("nav.performance");}, d: "3.32/3.99G · 4224" },
+  { k: "extreme",     get n(){return tr("profile.extreme");}, d: "3.53/4.32G · 4761" },
+  { k: "overdrive",   get n(){return tr("profile.overdrive");}, get d(){return tr("profile.spec");} }
 ];
 
 // Sync preset labels from presets.txt; built-in PROFILES remains the fallback.
@@ -1641,24 +1970,33 @@ function refreshProfiles() {
       if (p.length < 6) return;
       var t = PROFILES.find(function (x) { return x.k === p[0]; });
       if (!t) return;
-      if (p[1]) t.n = p[1];
+      if (p[1]) t.rawName = p[1];
       var g0 = (Number(p[2]) / 1000000).toFixed(2);
       var g6 = (Number(p[3]) / 1000000).toFixed(2);
       var mhz = Math.round(Number(p[5]) / 1000).toString();
-      t.d = p[0] === "overdrive"
-        ? g0 + "/" + g6 + "G · " + mhz + " · 全锁无降档"
+      t.spec = p[0] === "overdrive"
+        ? g0 + "/" + g6 + "G · " + mhz
         : g0 + "/" + g6 + "G";
     });
     buildProfiles();
-    if (SNAP && SNAP.profile) markProfile(SNAP.profile);
+    if (SNAP && SNAP.profile) markProfile(profileKey(SNAP.profile));
   }, function () { /* bridge failure: keep built-in labels */ });
 }
 
+function profileKey(value) {
+  var profile = PROFILES.find(function (p) { return p.k === value || p.rawName === value; });
+  if (profile) return profile.k;
+  return ({"省电":"powersave","均衡":"balanced","性能":"performance","极限":"extreme","狂暴":"overdrive"})[value] || "";
+}
 var profBusy = false;
 var _profSig = "";
+function profileDetail(p) {
+  if(!p.spec) return p.d;
+  return p.spec + (p.k==="overdrive" ? tr("profile.lock") : "");
+}
 function buildProfiles() {
   // Rebuild only when preset labels change so polling never detaches buttons mid-tap.
-  var sig = PROFILES.map(function (p) { return p.k + "\u0001" + p.n + "\u0001" + p.d; }).join("\u0002");
+  var sig = PROFILES.map(function (p) { return p.k + "\u0001" + p.n + "\u0001" + profileDetail(p); }).join("\u0002");
   if (sig === _profSig) return;
   _profSig = sig;
   var row = document.getElementById("profRow");
@@ -1669,7 +2007,7 @@ function buildProfiles() {
     b.setAttribute("data-k", p.k);
     b.innerHTML = '<span class="n"></span><span class="d"></span>';
     b.querySelector(".n").textContent = p.n;
-    b.querySelector(".d").textContent = p.d;
+    b.querySelector(".d").textContent = profileDetail(p);
     b.addEventListener("click", function () { pickProfile(p.k, p.n, b); });
     row.appendChild(b);
   });
@@ -1679,7 +2017,7 @@ function markProfile(name) {
   var row = document.getElementById("profRow");
   if (!row) return;
   Array.prototype.forEach.call(row.children, function (b) {
-    var on = b.querySelector(".n").textContent === name;
+    var on = b.dataset.k === name;
     b.className = on ? "on" : "";
   });
 }
@@ -1689,18 +2027,18 @@ function pickProfile(key, label, btn) {
   profBusy = true;
   var all = document.querySelectorAll("#profRow button");
   Array.prototype.forEach.call(all, function (b) { b.disabled = true; });
-  toast("正在切换到" + label + "…", false);
+  toast(tr("profile.switchingTo",{mode:label}), false);
   writeCommand("sh " + PROFILE + " " + key, 30000).then(function (r) {
     profBusy = false;
     Array.prototype.forEach.call(all, function (b) { b.disabled = false; });
     var out = String(r.stdout || "").trim();
     if (r.errno !== 0 || out.indexOf("ok:") !== 0) {
-      toast(out.indexOf("warn:partial") === 0 ? "已切档，部分参数未生效" : describeErr(out, r.stderr), true);
+      toast(out.indexOf("warn:partial") === 0 ? tr("profile.partial") : describeErr(out, r.stderr), true);
       refresh(300, "full");
       return;
     }
-    toast(out.indexOf("switched_off") >= 0 ? "已保存" + label + "，总开关仍关闭" : "已切换到" + label, false);
-    markProfile(label);
+    toast(out.indexOf("switched_off") >= 0 ? tr("profile.savedOff",{mode:label}) : tr("profile.changedTo",{mode:label}), false);
+    markProfile(key);
     refresh(500, "full");
   });
 }
@@ -1712,7 +2050,7 @@ document.getElementById("vAct").addEventListener("click", function () {
   var act = document.getElementById("vAct");
   if (act._busy) return;
   act._busy = true;
-  act.textContent = "处理中";
+  act.textContent = tr("action.busy");
   // Not "toggle": on a running module that switches everything off.  The chip
   // exists to re-assert what should already be true -- except in the tripped
   // state, where the honest action is the restore-and-off path below.
@@ -1725,7 +2063,7 @@ document.getElementById("vAct").addEventListener("click", function () {
     if (r.errno !== 0 || out.indexOf("ok:") !== 0) {
       toast(describeErr(out, r.stderr), true);
     } else {
-      toast(cmd.indexOf("restore") !== -1 ? "已还原并关闭，重新开启仍需满足冷却条件" : "已重新应用全部参数", false);
+      toast(out === "ok:off" || act.dataset.command === "restore" ? tr("action.restored") : tr("action.applied"), false);
     }
     refresh(500, "full");
   });
@@ -1739,8 +2077,8 @@ document.getElementById("swMaster").addEventListener("change", function (e) {
   var want = bw.checked;
   masterBusy = true;
   bw.disabled = true;
-  document.getElementById("swDesc").textContent = want ? "正在应用…" : "正在还原…";
-  toast(want ? "正在应用全部参数…" : "正在还原原值…", false);
+  document.getElementById("swDesc").textContent = want ? tr("master.apply") : tr("master.restore");
+  toast(want ? tr("master.applying") : tr("master.restoring"), false);
   writeCommand("sh " + CTL + (want ? " on" : " off"), 30000).then(function (r) {
     var out = (r.stdout || "").trim();
     var ok = r.errno === 0 && out === (want ? "ok:on" : "ok:off");
@@ -1748,13 +2086,13 @@ document.getElementById("swMaster").addEventListener("change", function (e) {
     bw.disabled = false;
     if (want && r.errno === 0 && out === "ok:off") {
       bw.checked = false;
-      document.getElementById("swDesc").textContent = "本次仅执行还原，模块仍关闭";
+      document.getElementById("swDesc").textContent = tr("master.only");
       refresh(0, "full");
       return;
     }
     if (want && r.errno === 0 && out.indexOf("warn:partial:") === 0) {
       bw.checked = true;
-      document.getElementById("swDesc").textContent = "已开启，部分参数未生效";
+      document.getElementById("swDesc").textContent = tr("master.partial");
       toast(describeErr(out, r.stderr), true);
       refresh(300, "full");
       return;
@@ -1763,11 +2101,11 @@ document.getElementById("swMaster").addEventListener("change", function (e) {
       toast(describeErr(out, r.stderr), true);
       refresh(300, "full");
       bw.checked = !want;
-      document.getElementById("swDesc").textContent = "应用到设备，或还原原值";
+      document.getElementById("swDesc").textContent = tr("master.default");
       return;
     }
-    document.getElementById("swDesc").textContent = want ? "已应用到设备" : "已执行还原";
-    toast(want ? "已开启" : "已关闭并恢复原值", false);
+    document.getElementById("swDesc").textContent = want ? tr("master.done") : tr("master.reset");
+    toast(want ? tr("state.enabled") : tr("master.off"), false);
     refresh(600, "full");
   });
 });
@@ -1778,10 +2116,12 @@ if (swNolimit) {
   swNolimit.addEventListener("change", function (e) {
     var on = e.target.checked;
     e.target.disabled = true;
+    e.target._pending = true;
     setValue("nolimit", on ? "1" : "0").then(function (res) {
+      e.target._pending = false;
       e.target.disabled = false;
       if (!res.ok) { toast(res.msg, true); e.target.checked = !on; return; }
-      toast(on ? "已开启无降档模式（满频锁定）" : "已关闭无降档模式", !on ? false : true);
+      toast(on ? tr("thermal.fullOn") : tr("thermal.fullOff"), !on ? false : true);
       refresh(600, "full");
     });
   });
@@ -1794,7 +2134,7 @@ if (swJoyose) {
     setValue("joyose", on ? "1" : "0").then(function (res) {
       e.target.disabled = false;
       if (!res.ok) { toast(res.msg, true); e.target.checked = !on; return; }
-      toast(on ? "已停用 Joyose 云控" : "已恢复 Joyose", false);
+      toast(on ? tr("thermal.joyOff") : tr("thermal.joyOn"), false);
       refresh(600, "full");
     });
   });
@@ -1809,7 +2149,7 @@ if (btnClearTrip) {
       if (r.errno !== 0 || (out.indexOf("ok:") !== 0 && out.indexOf("warn:partial:") !== 0)) {
         toast(describeErr(out, r.stderr), true);
       } else {
-        toast("已解除冷却锁并重新应用", false);
+        toast(tr("thermal.unlocked"), false);
       }
       refresh(400, "full");
     });
@@ -1819,16 +2159,16 @@ var btnCompact = document.getElementById("btnCompact");
 if (btnCompact) {
   btnCompact.addEventListener("click", function () {
     btnCompact.disabled = true;
-    btnCompact.textContent = "整理中…";
+    btnCompact.textContent = tr("memory.cleaning");
     writeCommand("sh " + CTL + " compact", 20000).then(function (r) {
       btnCompact.disabled = false;
-      btnCompact.textContent = "温和整理页面缓存与 ZRAM";
+      btnCompact.textContent = tr("memory.action");
       var out = (r.stdout || "").trim();
       if (r.errno !== 0 || out.indexOf("ok:") !== 0) {
         toast(describeErr(out, r.stderr), true);
       } else {
         var mb = out.slice(3);
-        toast(Number(mb) > 0 ? ("整理完成，释放约 " + mb + " MB") : "整理完成", false);
+        toast(Number(mb) > 0 ? (tr("memory.freed") + mb + " MB") : tr("memory.cleaned"), false);
       }
       refresh(400, "full");
     });
@@ -1842,7 +2182,7 @@ document.getElementById("swZones").addEventListener("change", function (e) {
   setValue("zones", on ? "on" : "off").then(function (res) {
     e.target.disabled = false;
     if (!res.ok) { toast(res.msg, true); e.target.checked = !on; return; }
-    toast(on ? "软温控已由本模块接管" : "软温控已交还系统", false);
+    toast(on ? tr("thermal.managed") : tr("thermal.system"), false);
     refresh(900, "full");
   });
 });
@@ -1852,10 +2192,10 @@ document.getElementById("swZones").addEventListener("change", function (e) {
 // in how many sensors stop reporting the truth, so the control says which one
 // is active instead of hiding the choice behind a checkbox.
 var TIER_TOAST = {
-  off:    "温度伪装已关闭，全部温区恢复真实读数",
-  lock:   "仅框架锁：系统看到热状态正常，内核温控不受影响",
-  normal: "普通伪装已请求，请核对有效数量",
-  max:    "极致伪装已请求，部分温度不可观测"
+  get off(){return tr("spoof.off");},
+  get lock(){return tr("spoof.lock");},
+  get normal(){return tr("spoof.normal");},
+  get max(){return tr("spoof.max");}
 };
 (function () {
   var seg = document.getElementById("spoofSeg");
@@ -1870,7 +2210,7 @@ var TIER_TOAST = {
     setValue("spoof", tier).then(function (res) {
       for (var i = 0; i < all.length; i++) all[i].disabled = false;
       if (!res.ok) { toast(res.msg, true); refresh(300); return; }
-      toast(TIER_TOAST[tier] || "已切换", tier === "max");
+      toast(TIER_TOAST[tier] || tr("spoof.changed"), tier === "max");
       refresh(900, "full");
     });
   });
@@ -1880,8 +2220,8 @@ var TIER_TOAST = {
 // Two independent thresholds: silicon junction and chassis surface.  Each is a
 // stepper in the markup with a data-k naming which one it edits.
 [
-  { k: "trip",      live: "trip_c", min: 85, max: 120, def: 115, label: "芯片绊线" },
-  { k: "trip_skin", live: "trip_s", min: 45, max: 90,  def: 85,  label: "机身绊线" }
+  { k: "trip",      live: "trip_c", min: 85, max: 120, def: 115, get label(){return tr("thermal.chip");} },
+  { k: "trip_skin", live: "trip_s", min: 45, max: 90,  def: 85,  get label(){return tr("thermal.skin");} }
 ].forEach(function (cfg) {
   var row = document.querySelector('[data-k="' + cfg.k + '"]');
   if (!row) return;
@@ -1894,7 +2234,7 @@ var TIER_TOAST = {
     input.value = String(v);
     setValue(cfg.k, v * 1000).then(function (res) {
       if (!res.ok) { toast(res.msg, true); redraw(); return; }
-      toast(cfg.label + "已设为 " + v + " °C", false);
+      toast(tr("thermal.setValue",{label:cfg.label,temp:v}), false);
       refresh(400, "full");
     });
   }
@@ -1931,16 +2271,16 @@ var TIER_TOAST = {
 // Parse v2 lines: "<date> <L> <comp> <evt> <msg> [k=v ...]".
 var LOG_FIELD_RE = /^\d{2}-\d{2} \d{2}:\d{2}:\d{2} ([ENWDI]) (\S+) (\S+) /;
 var LOG_FILTERS = [
-  { k: "all",     label: "全部", f: null },
-  { k: "warn",    label: "异常", f: function (lv) { return lv === "E" || lv === "W"; } },
-  { k: "therm",   label: "热表", f: function (lv, comp) { return comp === "thermal"; } },
-  { k: "restore", label: "还原", f: function (lv, comp, evt) { return comp === "restore" || evt.indexOf("restore") === 0 || evt === "revert" || evt === "off_done" || evt === "off_fail" || evt === "service_restored" || evt === "setting_restore_fail"; } },
-  { k: "trip",    label: "降档", f: function (lv, comp, evt) { return evt === "stage" || evt === "trip" || evt === "trip_hold" || evt === "recover" || evt === "rearm" || evt === "outage" || evt === "stage_reset"; } },
-  { k: "guard",   label: "守护", f: function (lv, comp, evt) { return comp === "guard" || evt.indexOf("guard_") === 0 || evt === "watchdog" || evt === "gpu_repin" || evt === "sconfig_repin"; } },
-  { k: "apply",   label: "应用", f: function (lv, comp, evt) { return evt.indexOf("apply_") === 0 || evt === "zones" || evt === "zone_protect" || evt === "spoof" || evt === "target_set" || evt === "governor_set" || evt === "switch" || evt === "state_rebuild" || evt.indexOf("wr_") === 0 || evt === "pin_opt" || evt === "joyose" || evt === "boost" || evt.indexOf("setting_") === 0; } },
-  { k: "action",  label: "操作", f: function (lv, comp) { return comp === "ui" && lv !== "D"; } },
-  { k: "spoof",   label: "伪装", f: function (lv, comp, evt) { return evt.indexOf("spoof") === 0; } },
-  { k: "state",   label: "状态", f: function (lv, comp, evt) { return evt === "alive" || evt === "up" || evt === "repin" || evt === "gpu_latch" || evt === "gpu_prewarm" || evt === "gpu_ladder" || evt === "watchdog" || evt === "boot_completed" || evt === "boot_guard"; } }
+  { k: "all",     get label(){return tr("log.all");}, f: null },
+  { k: "warn",    get label(){return tr("filter.error");}, f: function (lv) { return lv === "E" || lv === "W"; } },
+  { k: "therm",   get label(){return tr("state.table");}, f: function (lv, comp) { return comp === "thermal"; } },
+  { k: "restore", get label(){return tr("filter.restore");}, f: function (lv, comp, evt) { return comp === "restore" || evt.indexOf("restore") === 0 || evt === "revert" || evt === "off_done" || evt === "off_fail" || evt === "service_restored" || evt === "setting_restore_fail"; } },
+  { k: "trip",    get label(){return tr("filter.down");}, f: function (lv, comp, evt) { return evt === "stage" || evt === "trip" || evt === "trip_hold" || evt === "recover" || evt === "rearm" || evt === "outage" || evt === "stage_reset"; } },
+  { k: "guard",   get label(){return tr("filter.guard");}, f: function (lv, comp, evt) { return comp === "guard" || evt.indexOf("guard_") === 0 || evt === "watchdog" || evt === "gpu_repin" || evt === "sconfig_repin"; } },
+  { k: "apply",   get label(){return tr("filter.apply");}, f: function (lv, comp, evt) { return evt.indexOf("apply_") === 0 || evt === "zones" || evt === "zone_protect" || evt === "spoof" || evt === "target_set" || evt === "governor_set" || evt === "switch" || evt === "state_rebuild" || evt.indexOf("wr_") === 0 || evt === "pin_opt" || evt === "joyose" || evt === "boost" || evt.indexOf("setting_") === 0; } },
+  { k: "action",  get label(){return tr("system.actions");}, f: function (lv, comp) { return comp === "ui" && lv !== "D"; } },
+  { k: "spoof",   get label(){return tr("filter.spoof");}, f: function (lv, comp, evt) { return evt.indexOf("spoof") === 0; } },
+  { k: "state",   get label(){return tr("state.title");}, f: function (lv, comp, evt) { return evt === "alive" || evt === "up" || evt === "repin" || evt === "gpu_latch" || evt === "gpu_prewarm" || evt === "gpu_ladder" || evt === "watchdog" || evt === "boot_completed" || evt === "boot_guard"; } }
 ];
 var logFilter = "all";
 var logLive = false;
@@ -1954,7 +2294,7 @@ function updateLogStats(lines) {
   if (!stats) return;
   stats.textContent = "";
   if (logDiagMode) {
-    stats.appendChild(el("span", "logbadge n", "8 项运行体检"));
+    stats.appendChild(el("span", "logbadge n", tr("log.diag")));
     return;
   }
   var cnt = { tot: 0, E: 0, W: 0, N: 0, I: 0, D: 0 };
@@ -1964,7 +2304,7 @@ function updateLogStats(lines) {
     var m = LOG_FIELD_RE.exec(lines[i]);
     if (m && cnt[m[1]] !== undefined) cnt[m[1]]++;
   }
-  stats.appendChild(el("span", "logbadge", "共 " + cnt.tot + " 行"));
+  stats.appendChild(el("span", "logbadge", tr("log.rowsTotal",{count:cnt.tot})));
   stats.appendChild(el("span", cnt.E > 0 ? "logbadge e" : "logbadge", "E " + cnt.E));
   stats.appendChild(el("span", cnt.W > 0 ? "logbadge w" : "logbadge", "W " + cnt.W));
   stats.appendChild(el("span", cnt.N > 0 ? "logbadge n" : "logbadge", "N " + cnt.N));
@@ -1995,7 +2335,7 @@ function renderLog(text) {
   logShownText = lines.join("\n");
   box.textContent = "";
   if (!lines.length) {
-    box.textContent = logDiagMode ? "(没有匹配的体检结果)" : "(该过滤条件下没有日志行)";
+    box.textContent = logDiagMode ? tr("log.noDiag") : tr("log.empty");
     return;
   }
   var frag = document.createDocumentFragment();
@@ -2024,20 +2364,23 @@ function renderLog(text) {
   if (!logDiagMode) box.scrollTop = box.scrollHeight;
 }
 
-var pullingLog = false;
+var pullingLog = false, logQueued = false;
 function pullLog() {
-  if (document.hidden || pullingLog) return;
+  if (document.hidden) return;
+  if (pullingLog) { logQueued = true; return; }
+  logQueued = false;
   pullingLog = true;
   var cmd;
   if (logDiagMode) {
     cmd = "sh " + CTL + " diag";
   } else {
     var sel = document.getElementById("logLines");
-    var count = sel ? sel.value : "500";
+    var count = sel && /^(all|[0-9]+)$/.test(sel.value) ? sel.value : "500";
     cmd = "sh " + CTL + " log " + count;
   }
   ksuExec(cmd, 12000).then(function (r) {
     pullingLog = false;
+    if (logQueued) { pullLog(); return; }
     renderLog((r.stdout || "").replace(/\r?\n$/, ""));
   });
 }
@@ -2058,14 +2401,14 @@ function fallbackCopyText(text) {
 
 function copyLogText() {
   var text = logShownText || logRawText;
-  if (!text) { toast("当前没有可复制的内容", true); return; }
+  if (!text) { toast(tr("log.nothing"), true); return; }
   function runFallback() {
     var ok = fallbackCopyText(text);
-    toast(ok ? "已复制当前内容" : "复制失败，请使用导出 TXT", !ok);
+    toast(ok ? tr("log.copied") : tr("log.copyError"), !ok);
   }
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(text).then(function () {
-      toast("已复制当前" + (logDiagMode ? "体检结果" : "日志"), false);
+      toast(tr("log.copyDone") + (logDiagMode ? tr("log.result") : tr("log.title")), false);
     }, runFallback);
     return;
   }
@@ -2092,11 +2435,11 @@ function exportLogTxt(triggerBtn) {
       var out = String(r.stdout || "").trim();
       if (r.errno === 0 && out.indexOf("ok:") === 0) {
         var path = out.slice(3);
-        var msg = "已导出脱敏诊断包（可直接发给开发者排障）：" + path;
+        var msg = tr("log.exported") + path;
         toast(msg, false);
         if (ksu.toast) { try { ksu.toast(msg); } catch (e) {} }
       } else {
-        toast("导出失败：" + describeErr(out, r.stderr), true);
+        toast(tr("log.error") + describeErr(out, r.stderr), true);
       }
     });
     return;
@@ -2104,7 +2447,7 @@ function exportLogTxt(triggerBtn) {
   if (triggerBtn) triggerBtn.disabled = false;
   var fallback = logRawText || "PianoMax diagnostic log (preview)\n";
   downloadBlobTxt(fallback, "PianoMax-log.txt");
-  toast("已触发浏览器 TXT 下载", false);
+  toast(tr("log.download"), false);
 }
 
 function buildLogFilters() {
@@ -2126,13 +2469,13 @@ function buildLogFilters() {
     });
     bar.appendChild(b);
   });
-  var live = el("button", "logchip", "实时");
+  var live = el("button", "logchip", tr("log.live"));
   live.type = "button";
   live.setAttribute("aria-pressed", "false");
   live.addEventListener("click", function () {
     logLive = !logLive;
     live.setAttribute("aria-pressed", logLive ? "true" : "false");
-    if (logLive) { pullLog(); logTimer = setInterval(pullLog, 2000); }
+    if (logLive) { pullLog(); logTimer = setInterval(function () { if (!logDiagMode && !document.getElementById("pSys").hidden) pullLog(); }, 2000); }
     else clearInterval(logTimer);
   });
   bar.appendChild(live);
@@ -2164,13 +2507,13 @@ function buildLogFilters() {
     function disarmClear() {
       armed = false;
       clearTimeout(armT);
-      clearBtn.textContent = "清空";
+      clearBtn.textContent = tr("log.clear");
       clearBtn.classList.remove("danger-arm");
     }
     clearBtn.addEventListener("click", function () {
       if (!armed) {
         armed = true;
-        clearBtn.textContent = "再点确认";
+        clearBtn.textContent = tr("log.confirm");
         clearBtn.classList.add("danger-arm");
         armT = setTimeout(disarmClear, 3000);
         return;
@@ -2179,8 +2522,8 @@ function buildLogFilters() {
       clearBtn.disabled = true;
       writeCommand("sh " + CTL + " clear_log", 8000).then(function (r) {
         clearBtn.disabled = false;
-        if (r.errno !== 0) { toast("清空失败：" + describeErr(r.stdout, r.stderr), true); return; }
-        toast("日志已清空", false);
+        if (r.errno !== 0) { toast(tr("log.clearError") + describeErr(r.stdout, r.stderr), true); return; }
+        toast(tr("log.cleared"), false);
         logDiagMode = false;
         if (diagBtn) diagBtn.setAttribute("aria-pressed", "false");
         bar.hidden = false;
@@ -2228,13 +2571,13 @@ if (btnExportLog) {
   function disarm() {
     armed = false;
     clearTimeout(armT);
-    btn.textContent = "恢复已记录的原值";
+    btn.textContent = tr("system.restore");
     btn.classList.remove("danger-arm");
   }
   btn.addEventListener("click", function () {
     if (!armed) {
       armed = true;
-      btn.textContent = "再点一次确认还原";
+      btn.textContent = tr("action.confirm");
       btn.classList.add("danger-arm");
       armT = setTimeout(disarm, 3000);
       return;
@@ -2247,7 +2590,7 @@ if (btnExportLog) {
       if (r.errno !== 0 || out !== "ok:off") {
         toast(describeErr(out, r.stderr), true);
       } else {
-        toast("已执行还原", false);
+        toast(tr("master.reset"), false);
       }
       refresh(900, "full");
     });
@@ -2257,7 +2600,15 @@ if (btnExportLog) {
 // ---------- 240 Hz sub-stepped spring scheduler & prism optics ----------
 var pmReduced = false;
 try { pmReduced = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); } catch (e) {}
+if(window.matchMedia){
+  var motionQuery=window.matchMedia("(prefers-reduced-motion: reduce)");
+  if(motionQuery.addEventListener) motionQuery.addEventListener("change",function(e){
+    pmReduced=e.matches;
+    if (pmDockBake) pmDockBake();
+  });
+}
 var pmGlassOn = true;
+var pmSwitchDensity = 0;
 var pmDockBake = null;
 
 function initialGlass() {
@@ -2275,12 +2626,12 @@ function applyGlass(on, persist) {
   if (sw) sw.checked = pmGlassOn;
   var sub = document.getElementById("glassSub");
   if (sub) sub.textContent = pmGlassOn
-    ? "开启光学折射底栏、晶莹水滴开关与弹性动效"
-    : "已切换为轻量磨砂外观";
+    ? tr("glass.hint")
+    : tr("glass.simple");
   if (persist) {
     try { localStorage.setItem("pianoMaxGlass", pmGlassOn ? "1" : "0"); } catch (e) {}
   }
-  if (pmGlassOn && pmDockBake) pmDockBake();
+  if (pmDockBake) pmDockBake();
 }
 
 function PmSpring(val, freq, damp) {
@@ -2320,119 +2671,72 @@ function pmTick(ts) {
   if (!pmTasks.size) pmLastTs = 0;
 }
 
-function pmBakeOptics(w, h, mapId, dispId, cfg) {
-  var width = Math.max(2, Math.round(w));
-  var height = Math.max(2, Math.round(h));
-  var mapEl = document.getElementById(mapId);
-  var dispEl = document.getElementById(dispId);
-  if (!mapEl || !mapEl.parentNode || !dispEl) return 0;
-  var filterNode = mapEl.parentNode;
-  filterNode.setAttribute("filterUnits", "userSpaceOnUse");
-  filterNode.setAttribute("x", "0");
-  filterNode.setAttribute("y", "0");
-  filterNode.setAttribute("width", String(width));
-  filterNode.setAttribute("height", String(height));
-  mapEl.setAttribute("width", String(width));
-  mapEl.setAttribute("height", String(height));
-
-  var cvs = document.createElement("canvas");
-  cvs.width = width;
-  cvs.height = height;
-  var ctx = cvs.getContext("2d");
-  if (!ctx) return 0;
-
-  var cx = width * 0.5;
-  var cy = height * 0.5;
-  var rad = Math.min(cx, cy);
-  var flatW = Math.max(0, cx - rad);
-  var flatH = Math.max(0, cy - rad);
-  var rimBand = Math.max(4, rad * cfg.rim);
-  var travel = cfg.travel;
-  var zoom = cfg.zoom;
-  var radialMix = cfg.radial;
-
-  var count = width * height;
-  var vx = new Float32Array(count);
-  var vy = new Float32Array(count);
-  var peak = 0.001;
-
-  for (var py = 0; py < height; py++) {
-    var ly = py + 0.5 - cy;
-    var ay = Math.abs(ly) - flatH;
-    var oy = ay > 0 ? ay : 0;
-    for (var px = 0; px < width; px++) {
-      var lx = px + 0.5 - cx;
-      var ax = Math.abs(lx) - flatW;
-      var ox = ax > 0 ? ax : 0;
-      var outside = Math.hypot(ox, oy);
-      var inside = Math.min(Math.max(ax, ay), 0);
-      var distFromEdge = rad - (outside + inside);
-
-      var dx = 0, dy = 0;
-      if (distFromEdge > 0) {
-        // Subtle flat-core convex magnification so center stays crystal sharp
-        dx = -(lx / cx) * rad * zoom;
-        dy = -(ly / cy) * rad * zoom;
-        if (distFromEdge < rimBand) {
-          var nx = 0, ny = 0;
-          if (outside > 0.0001) {
-            nx = (ox / outside) * (lx < 0 ? -1 : 1);
-            ny = (oy / outside) * (ly < 0 ? -1 : 1);
-          } else if (ax > ay) {
-            nx = lx < 0 ? -1 : 1;
-          } else {
-            ny = ly < 0 ? -1 : 1;
-          }
-          var rl = Math.hypot(lx, ly);
-          if (rl > 0.0001) {
-            nx = nx * (1 - radialMix) + (lx / rl) * radialMix;
-            ny = ny * (1 - radialMix) + (ly / rl) * radialMix;
-            var nl = Math.hypot(nx, ny);
-            if (nl > 0.0001) { nx /= nl; ny /= nl; }
-          }
-          var u = 1 - distFromEdge / rimBand;
-          // Hermite S-curve yields zero slope at the flat-core boundary (no seam)
-          var s = u * u * (3 - 2 * u);
-          dx -= nx * s * travel;
-          dy -= ny * s * travel;
-        }
-      }
-      var idx = py * width + px;
-      vx[idx] = dx;
-      vy[idx] = dy;
-      var adx = dx < 0 ? -dx : dx;
-      var ady = dy < 0 ? -dy : dy;
-      if (adx > peak) peak = adx;
-      if (ady > peak) peak = ady;
+// Cache the refracted ray offsets in a small PNG. Only geometry changes rebuild it.
+// The WebView supplies live page pixels to feDisplacementMap during composition.
+function pmBakeOptics(w,h,mapId,dispId,cfg) {
+  var map=document.getElementById(mapId),disp=document.getElementById(dispId);
+  if(!map || !disp || w<=0 || h<=0) return 0;
+  var filter=map.parentNode;
+  filter.setAttribute("filterUnits","userSpaceOnUse");
+  [filter,map].forEach(function(node) {
+    node.setAttribute("width",w);node.setAttribute("height",h);
+  });
+  var canvas=document.createElement("canvas");
+  var density=Math.min(2,window.devicePixelRatio||1);
+  // Avoid a zero-width sampling kernel when a low-DPI WebView rounds
+  // the subpixel standard deviation. The centre bypasses both passes.
+  if(cfg.thick) filter.querySelectorAll("feGaussianBlur").forEach(function(aa){
+    aa.setAttribute("stdDeviation",Math.max(.46,.9/density).toFixed(3));
+  });
+  var cols=canvas.width=Math.ceil(w*density),rows=canvas.height=Math.ceil(h*density);
+  var ctx=canvas.getContext("2d");
+  if(!ctx) return 0;
+  var field=ctx.createImageData(cols,rows),buf=field.data;
+  var radius=Math.min(w,h)/2,flat=w/2-radius,depth=radius*cfg.rim;
+  var travel=cfg.thick ? cfg.travel*radius : cfg.travel;
+  var extent=travel+radius*cfg.zoom,unit=127/extent;
+  // A nearly flat centre rolls into a rounded meniscus. Snell's law gives
+  // the transmitted angle at the air/glass boundary (index 1.49).
+  var lut=new Float32Array(513);
+  for(var j=0;j<=512;j++){
+    var u=j/512, sine=cfg.thick ? .987*Math.pow(u,3.55) : .978*u*u*(2-u);
+    var deflection=Math.asin(sine)-Math.asin(sine/1.49);
+    // At grazing incidence the ray reaches across the centre of the
+    // capsule. The colour offsets are taken entirely from the backdrop.
+    lut[j]=travel*Math.tan(deflection);
+  }
+  for(var row=0;row<rows;row++){
+    var y=(row+.5)*h/rows-h/2;
+    for(var col=0;col<cols;col++){
+      var x=(col+.5)*w/cols-w/2;
+      var sx=x-Math.max(-flat,Math.min(flat,x));
+      var length=Math.sqrt(sx*sx+y*y),inset=radius-length;
+      var i=4*(row*cols+col);
+      var gain=lut[Math.round(512*Math.max(0,Math.min(1,1-inset/depth)))]/Math.max(.0001,length);
+      buf[i]=127.5-unit*(gain*sx+cfg.zoom*x*radius*2/w);
+      buf[i+1]=127.5-unit*(gain*y+cfg.zoom*y);
+      // Blue is the coverage of the curved zone. Flat areas pass through
+      // untouched. Only bent rays receive subpixel antialiasing.
+      var band=Math.min(1, Math.max(0,(1-inset/depth-.12)/.57));
+      buf[i+2]=cfg.thick ? 255*band*band*(3-2*band) : 128;
+      buf[i+3]=255;
     }
   }
-
-  var halfRange = peak;
-  var fullScale = halfRange * 2;
-  var img = ctx.createImageData(width, height);
-  var buf = img.data;
-  for (var i = 0; i < count; i++) {
-    var o = i * 4;
-    var r = Math.round((vx[i] / fullScale + 0.5) * 255);
-    var g = Math.round((vy[i] / fullScale + 0.5) * 255);
-    buf[o] = r < 0 ? 0 : (r > 255 ? 255 : r);
-    buf[o + 1] = g < 0 ? 0 : (g > 255 ? 255 : g);
-    buf[o + 2] = 128;
-    buf[o + 3] = 255;
-  }
-  ctx.putImageData(img, 0, 0);
-  var url = cvs.toDataURL("image/png");
-  mapEl.setAttribute("href", url);
-  mapEl.setAttributeNS("http://www.w3.org/1999/xlink", "href", url);
-  dispEl.setAttribute("scale", fullScale.toFixed(2));
-  return fullScale;
+  ctx.putImageData(field,0,0);
+  var url=canvas.toDataURL("image/png");
+  map.setAttribute("href",url);
+  map.setAttributeNS("http://www.w3.org/1999/xlink","href",url);
+  filter.querySelectorAll("feDisplacementMap").forEach(function(channel) {
+    channel.setAttribute("scale",(2*extent*Number(channel.getAttribute("data-ratio")||1)).toFixed(3));
+  });
+  return extent;
 }
 
 function pmInitDock() {
   var nav = document.getElementById("dockNav");
   var rest = document.getElementById("dockRest");
   var lens = document.getElementById("dockLens");
-  var accent = document.getElementById("dockAccent");
+
   if (!nav || !lens) return;
   var buttons = Array.prototype.slice.call(nav.querySelectorAll('button[role="tab"]'));
   if (!buttons.length) return;
@@ -2443,57 +2747,34 @@ function pmInitDock() {
   var sPos = new PmSpring(0, 17.5, 0.78);
   var sPress = new PmSpring(0, 24, 0.68);
   var sStretch = new PmSpring(0, 32, 0.80);
-  var pressing = false, dragging = false, moved = false, pointerId = null, startX = 0, holdOffset = 0, suppressClick = false;
-  var glideDrop = false;
+  var pressing = false, dragging = false, moved = false, pointerId = null, startX = 0, holdOffset = 0;
+  var pressedTab = -1, releasedPointer = null;
+  var glideDrop = false, highlighted = -1;
 
-  // Build non-interactive visual mirror inside #dockAccent (only span + svg, zero buttons/ids/roles)
-  function syncAccentClones() {
-    if (!accent) return;
-    accent.textContent = "";
-    var nr = nav.getBoundingClientRect();
-    buttons.forEach(function (btn) {
-      var br = btn.getBoundingClientRect();
-      var item = document.createElement("span");
-      item.className = "dock-accent-item";
-      item.style.left = (br.left - nr.left) + "px";
-      item.style.top = (br.top - nr.top) + "px";
-      item.style.width = br.width + "px";
-      item.style.height = br.height + "px";
-      Array.prototype.forEach.call(btn.childNodes, function (ch) {
-        if (ch.nodeType === 1 && (ch.tagName === "SVG" || ch.tagName === "svg" || ch.tagName === "SPAN")) {
-          var copy = ch.cloneNode(true);
-          if (copy.removeAttribute) {
-            copy.removeAttribute("id");
-            copy.removeAttribute("role");
-            copy.removeAttribute("data-p");
-          }
-          item.appendChild(copy);
-        }
-      });
-      accent.appendChild(item);
-    });
-  }
-
+  var rtl = false, lastPillH = 0, lastScale = 0;
+  function slot(index) {return rtl ? buttons.length-1-index : index;}
+  function home() {return slot(activeIdx)*cached.slotW;}
   // Zero-reflow GPU-composited frame painter: never reads layout or mutates SVG filter attrs
   function paintDock() {
     var m = cached;
     if (m.w < 20 || m.h < 20 || m.slotW <= 0) return;
-    var a = pmReduced ? 0 : Math.max(0, Math.min(1.22, sPress.x));
+    var a = (pmReduced || !pmGlassOn) ? 0 : Math.max(0, Math.min(1.22, sPress.x));
     var aClamped = Math.min(1, a);
     var st = pmReduced ? 0 : Math.max(0, Math.min(1, sStretch.x));
-    var sx = 1 + a * (0.18 + 0.28 * st);
-    var sy = 1 + a * (0.28 - 0.16 * st);
+    var sx = 1 + a * (.046 + .18*st);
+    var sy = 1 + a * (.16 - .21*st);
     var rx = 1 + a * 0.08 * st;
     var ry = 1 - a * 0.04 * st;
     var w = m.slotW;
-    var x = sPos.x;
-    var cx = m.pad + x + w * 0.5;
-    var halfW = w * sx * 0.5;
-    var halfH = (m.h - m.pad * 2) * sy * 0.5;
-    var cy = m.h * 0.5;
-
-    var lensOp = (pmReduced || !pmGlassOn) ? 0 : Math.max(0, Math.min(1, (a - 0.02) * 1.35));
-    var restOp = (pmReduced || !pmGlassOn) ? 1 : Math.max(0, Math.min(1, 1 - aClamped * 1.15));
+    var x = Math.max(-4, Math.min(m.innerW-w+4,sPos.x));
+    sx = Math.min(sx,1 + 2*(5+Math.min(x,m.innerW-w-x))/w);
+    var hover = pressing && (dragging || (!pmReduced && pmGlassOn)) ? slot(Math.round(Math.max(0,Math.min(buttons.length-1,x/w)))) : activeIdx;
+    if(hover!==highlighted) {
+      highlighted=hover;
+      buttons.forEach(function (b,i){b.classList.toggle('lit',i===hover);});
+    }
+    var lensOp = pmGlassOn ? 1 : 0;
+    var restOp = 1 - aClamped*.68;
 
     if (rest) {
       rest.style.transform = "translate3d(" + x.toFixed(2) + "px,0,0) scale(" + rx.toFixed(3) + "," + ry.toFixed(3) + ")";
@@ -2501,17 +2782,6 @@ function pmInitDock() {
     }
     lens.style.transform = "translate3d(" + x.toFixed(2) + "px,0,0) scale(" + sx.toFixed(3) + "," + sy.toFixed(3) + ")";
     lens.style.opacity = lensOp.toFixed(3);
-    lens.style.setProperty("--pm-heat", aClamped.toFixed(3));
-    lens.style.setProperty("--pm-ang", (138 + (cx / m.w - 0.5) * 44).toFixed(1) + "deg");
-    lens.style.setProperty("--pm-hx", (50 + (cx / m.w - 0.5) * 32).toFixed(1) + "%");
-
-    if (accent) {
-      var top = Math.max(0, cy - halfH);
-      var bot = Math.max(0, m.h - (cy + halfH));
-      var left = Math.max(0, cx - halfW);
-      var right = Math.max(0, m.w - (cx + halfW));
-      accent.style.clipPath = "inset(" + top.toFixed(1) + "px " + right.toFixed(1) + "px " + bot.toFixed(1) + "px " + left.toFixed(1) + "px round 999px)";
-    }
   }
 
   function stepDock(dt) {
@@ -2525,14 +2795,14 @@ function pmInitDock() {
         sPress.t = 0;
       }
       sStretch.t = Math.min(1, Math.abs(sPos.v) / 480);
-      if (pmReduced) {
-        sPos.reset(sPos.t); sPress.reset(0); sStretch.reset(0);
+      if (pmReduced || !pmGlassOn) {
+        sPos.reset(sPos.t); sPress.reset(0); sStretch.reset(0); glideDrop=false;
       } else {
         sPos.advance(h); sPress.advance(h); sStretch.advance(h);
       }
     }
     paintDock();
-    var done = sPos.settled() && sPress.settled() && sStretch.settled() && !pressing && !dragging && !glideDrop;
+    var done = sPos.settled() && sPress.settled() && sStretch.settled() && !glideDrop;
     if (!done) pmWake(stepDock);
   }
 
@@ -2552,17 +2822,30 @@ function pmInitDock() {
     lens.style.width = slotW.toFixed(1) + "px";
     lens.style.height = pillH.toFixed(1) + "px";
 
-    if (Math.abs(rect.width - lastDockW) > 1 || Math.abs(rect.height - lastDockH) > 1) {
-      lastDockW = rect.width; lastDockH = rect.height;
-      pmBakeOptics(rect.width, rect.height, "pmDockMap", "pmDockDisp", { rim: 0.28, travel: 15, zoom: 0.015, radial: 0.14 });
+    var nextRTL = document.documentElement.dir === "rtl";
+    if (pmGlassOn && pmSwitchDensity !== window.devicePixelRatio) {
+      try {
+        if (pmBakeOptics(28,24,"pmSwMap","pmSwDisp",{rim:.6,travel:7,zoom:.08}))
+          pmSwitchDensity = window.devicePixelRatio;
+      } catch (e) { /* Native track remains usable without refraction. */ }
     }
-    if (Math.abs(slotW - lastSlotW) > 1) {
-      lastSlotW = slotW;
-      // Bake lens displacement once per resize; never touch SVG scale during animation frames
-      pmBakeOptics(slotW, pillH, "pmLensMap", "pmLensDisp", { rim: 0.42, travel: 24, zoom: 0.08, radial: 0.24 });
-      sPos.reset(activeIdx * slotW);
+    var canRefract = pmGlassOn && window.CSS && CSS.supports("backdrop-filter","url(#pmDockFx)");
+    if (canRefract && (rect.width!==lastDockW || rect.height!==lastDockH || pillH!==lastPillH || lastScale!==window.devicePixelRatio)) {
+      try {
+        if (!pmBakeOptics(rect.width,rect.height,"pmDockMap","pmDockDisp",{rim:.91,travel:1.33,zoom:.018,thick:true}) ||
+            !pmBakeOptics(slotW,pillH,"pmLensMap","pmLensDisp",{rim:.93,travel:1.23,zoom:.055,thick:true})) throw Error("optics");
+        lastDockW=rect.width;lastDockH=rect.height;lastPillH=pillH;lastScale=window.devicePixelRatio;
+      } catch(e) { canRefract=false; }
     }
-    syncAccentClones();
+    nav.classList.toggle("optical",!!canRefract);
+    if (nextRTL!==rtl || lastSlotW!==slotW || !pmGlassOn || pmReduced) {
+      rtl=nextRTL;lastSlotW=slotW;pmTasks.delete(stepDock);
+      sPos.reset(home()); sPress.reset(0); sStretch.reset(0); glideDrop=false;
+    }
+    buttons.forEach(function (b) {
+      b.title=b.textContent.trim();
+      b.setAttribute("aria-label",b.title);
+    });
     nav.classList.add("dock-live");
     paintDock();
   }
@@ -2577,6 +2860,8 @@ function pmInitDock() {
     buttons.forEach(function (x, i) {
       x.setAttribute("aria-selected", i === idx ? "true" : "false");
       x.classList.toggle("on", i === idx);
+      x.tabIndex = i===idx ? 0 : -1;
+      x.setAttribute("aria-controls",x.dataset.p);
     });
     document.querySelectorAll("section").forEach(function (x) {
       x.classList.remove("on", "enter-l", "enter-r");
@@ -2586,60 +2871,49 @@ function pmInitDock() {
     if (target) {
       target.hidden = false;
       void target.offsetWidth;
-      target.classList.add("on", idx < prevIdx ? "enter-l" : "enter-r");
+      target.classList.add("on", slot(idx) < slot(prevIdx) ? "enter-l" : "enter-r");
     }
     window.scrollTo(0, tabScroll[idx] || 0);
     if (cached.slotW > 0) {
       sPos.tune(17.5, 0.78);
-      sPos.t = idx * cached.slotW;
-      if (bounce && !pmReduced) {
+      sPos.t = slot(idx) * cached.slotW;
+      if (bounce && !pmReduced && pmGlassOn) {
         sPress.tune(24, 0.68);
         sPress.t = 1;
         glideDrop = true;
-      } else if (!pressing && !dragging) {
-        glideDrop = true;
+      } else if (pmReduced || !pmGlassOn) {
+        glideDrop = false; sPos.reset(sPos.t);sPress.reset(0);
       }
       pmWake(stepDock);
     }
   }
 
   buttons.forEach(function (b, i) {
-    b.addEventListener("click", function () {
-      if (suppressClick) { suppressClick = false; return; }
+    b.addEventListener("keydown",function(e) {
+      if(!["ArrowLeft","ArrowRight","Home","End"].includes(e.key)) return;
+      e.preventDefault();
+      var delta=(e.key==="ArrowRight"?1:-1)*(rtl?-1:1);
+      var next=e.key==="Home"?0:e.key==="End"?buttons.length-1:(i+delta+buttons.length)%buttons.length;
+      activateTab(next,true); buttons[next].focus({preventScroll:true});
+    });
+    b.addEventListener("click", function (ev) {
+      // Pointer release has already settled this gesture. A keyboard or
+      // accessibility activation has no preceding pointer sequence.
+      if (releasedPointer !== null && ev.detail > 0 &&
+          (ev.pointerId == null || ev.pointerId === releasedPointer)) {
+        releasedPointer = null;
+        return;
+      }
       activateTab(i, true);
     });
   });
 
-  // Expose lightweight preview helper for automated visual inspection of mid-drag state
-  nav._pmDragPreview = function (fraction) {
-    if (cached.slotW <= 0) bake();
-    if (cached.slotW <= 0) return;
-    if (fraction === null || fraction === undefined) {
-      pressing = false;
-      dragging = false;
-      glideDrop = false;
-      nav.classList.remove("dragging", "pressing");
-      sPos.reset(activeIdx * cached.slotW);
-      sPress.reset(0);
-      sStretch.reset(0);
-      paintDock();
-      return;
-    }
-    pressing = true;
-    dragging = true;
-    glideDrop = false;
-    nav.classList.add("dragging");
-    var maxX = cached.innerW - cached.slotW;
-    sPos.reset(Math.max(0, Math.min(maxX, fraction * cached.slotW)));
-    sPress.reset(1);
-    sStretch.reset(0.45);
-    paintDock();
-  };
-
   activateTab(activeIdx, false);
 
   nav.addEventListener("pointerdown", function (e) {
-    if (e.button !== undefined && e.button !== 0) return;
+    if (pressing || e.isPrimary === false || e.button !== 0) return;
+    releasedPointer = null;
+    pressedTab = buttons.indexOf(e.target.closest('button[role="tab"]'));
     var rect = nav.getBoundingClientRect();
     cached.rect = rect;
     pressing = true;
@@ -2650,16 +2924,22 @@ function pmInitDock() {
     startX = e.clientX;
     var relX = e.clientX - rect.left - cached.pad;
     holdOffset = relX - (sPos.x + cached.slotW * 0.5);
-    if (Math.abs(holdOffset) > cached.slotW * 0.65) holdOffset = 0;
+    if (!pmReduced && pmGlassOn && cached.slotW > 0) {
+      var targetSlot = Math.max(0, Math.min(buttons.length-1,Math.floor(relX/cached.slotW)));
+      sPos.tune(32,.83);
+      sPos.t = targetSlot*cached.slotW;
+      holdOffset = relX-(sPos.t+cached.slotW*.5);
+      nav.classList.add("tracking");
+    } else if (Math.abs(holdOffset)>cached.slotW*.65) holdOffset=0;
     nav.classList.add("pressing");
-    if (!pmReduced) {
+    if (!pmReduced && pmGlassOn) {
       sPress.tune(24, 0.68);
       sPress.t = 1;
       pmWake(stepDock);
     }
   });
 
-  nav.addEventListener("pointermove", function (e) {
+  window.addEventListener("pointermove", function (e) {
     if (!pressing || e.pointerId !== pointerId) return;
     var dx = e.clientX - startX;
     if (!moved && Math.abs(dx) > 5) {
@@ -2680,50 +2960,60 @@ function pmInitDock() {
     pmWake(stepDock);
   });
 
-  function finishDrag() {
+  function finishDrag(e) {
+    if(e && e.pointerId!==pointerId) return;
     if (!pressing && !dragging) return;
     if (pointerId !== null && nav.releasePointerCapture) {
       try { nav.releasePointerCapture(pointerId); } catch (err) {}
     }
     var wasMoved = moved;
+    var down = pressedTab;
+    pressedTab = -1;
+    releasedPointer = pointerId;
     pressing = false;
     dragging = false;
     moved = false;
     pointerId = null;
-    nav.classList.remove("pressing", "dragging");
-    if (wasMoved) {
-      suppressClick = true;
-      setTimeout(function () { suppressClick = false; }, 90);
-      var snapIdx = Math.round(sPos.t / Math.max(1, cached.slotW));
-      glideDrop = true;
-      activateTab(snapIdx, false);
-    } else if (!glideDrop) {
-      sPress.tune(15, 0.68);
-      sPress.t = 0;
-      pmWake(stepDock);
+    nav.classList.remove("pressing", "dragging", "tracking");
+    // Decide once, using the physical hit point even under implicit
+    // touch capture. A valid tap never targets the previous tab again.
+    var destination = -1;
+    if (e && e.type === "pointerup") {
+      if (wasMoved) {
+        var snapped = Math.round(sPos.t / Math.max(1, cached.slotW));
+        destination = slot(Math.max(0, Math.min(buttons.length-1, snapped)));
+      } else if (down >= 0) {
+        var hit = document.elementFromPoint(e.clientX, e.clientY);
+        if (hit && buttons[down].contains(hit)) destination = down;
+      }
     }
+    if (destination >= 0) {
+      glideDrop = wasMoved && pmGlassOn && !pmReduced;
+      activateTab(destination, !wasMoved);
+      return;
+    }
+    glideDrop = false;
+    sPos.t = home();
+    sPress.tune(15, .68);
+    sPress.t = 0;
+    pmWake(stepDock);
   }
-  nav.addEventListener("pointerup", finishDrag);
-  nav.addEventListener("pointercancel", finishDrag);
+  window.addEventListener("pointerup", finishDrag);
+  window.addEventListener("blur", function(){finishDrag();});
+  window.addEventListener("pointercancel", finishDrag);
 
-  // Subtle rim highlight drift while scrolling (rAF-throttled)
-  var scrollTick = false;
-  window.addEventListener("scroll", function () {
-    if (scrollTick) return;
-    scrollTick = true;
-    requestAnimationFrame(function () {
-      scrollTick = false;
-      var ang = 135 + Math.sin((window.scrollY || 0) * 0.009) * 18;
-      nav.style.setProperty("--pm-dock-ang", ang.toFixed(1) + "deg");
-    });
-  }, { passive: true });
-
-  window.addEventListener("resize", bake);
+  var pendingBake = false;
+  function queueBake() {
+    if (pendingBake) return;
+    pendingBake=true;
+    requestAnimationFrame(function(){pendingBake=false;bake();});
+  }
+  window.addEventListener("resize", queueBake);
   if (typeof ResizeObserver !== "undefined") {
-    try { new ResizeObserver(bake).observe(nav); } catch (e) {}
+    try { new ResizeObserver(queueBake).observe(nav); } catch (e) {}
   }
-  pmDockBake = bake;
-  requestAnimationFrame(bake);
+  pmDockBake = queueBake;
+  queueBake();
 }
 
 // ---------- crystal press & liquid switch interactions ----------
@@ -2775,19 +3065,25 @@ function pmBindSwitches() {
   }
   document.addEventListener("pointerdown", function (e) {
     var sw = e.target && e.target.closest ? e.target.closest(".sw") : null;
-    if (!sw) return;
+    if (!sw || state || !e.isPrimary || e.button !== 0) return;
     var input = sw.querySelector("input");
     if (!input || input.disabled) return;
     var base = input.checked ? maxTravel : 0;
-    state = { sw: sw, input: input, startX: e.clientX, lastX: e.clientX, base: base, next: base, moved: false };
+    state = { sw: sw, input: input, id:e.pointerId, startX:e.clientX, startY:e.clientY,
+              lastX:e.clientX, base:base, next:base, moved:false, scrolling:false };
     sw.classList.add("pm-pressing");
     sw.style.setProperty("--sw-x", base + "px");
     sw.style.setProperty("--sw-sx", "1.36");
     sw.style.setProperty("--sw-sy", "1.24");
   }, { passive: true });
   document.addEventListener("pointermove", function (e) {
-    if (!state) return;
+    if (!state || e.pointerId !== state.id || state.scrolling) return;
     var dx = e.clientX - state.startX;
+    var dy = e.clientY - state.startY;
+    if (Math.abs(dy) > 6 && Math.abs(dy) > Math.abs(dx)) {
+      state.scrolling = true;
+      return;
+    }
     var vx = e.clientX - state.lastX;
     state.lastX = e.clientX;
     if (!state.moved && Math.abs(dx) > 4) {
@@ -2805,27 +3101,37 @@ function pmBindSwitches() {
     state.sw.style.setProperty("--sw-sx", (1.36 + boost).toFixed(3));
     state.sw.style.setProperty("--sw-sy", (1.24 - boost * 0.55).toFixed(3));
   }, { passive: true });
-  function end() {
-    if (!state) return;
+  function end(e) {
+    if (!state || (e.type !== "blur" && e.pointerId !== state.id)) return;
     var cur = state;
     state = null;
     cur.sw.classList.remove("pm-pressing", "pm-dragging");
     cur.sw.style.removeProperty("--sw-x");
     cur.sw.style.removeProperty("--sw-sx");
     cur.sw.style.removeProperty("--sw-sy");
-    if (cur.moved) {
+    // A scroll, cancelled pointer or lost window must never issue a root command.
+    if (e.type !== "pointerup") return;
+    if (cur.moved || cur.scrolling) {
       var want = cur.next >= midPoint;
-      if (want !== cur.input.checked) {
+      if (cur.moved && !cur.scrolling && !cur.input.disabled &&
+          cur.input.checked === (cur.base !== 0) && want !== cur.input.checked) {
         cur.input.checked = want;
         cur.input.dispatchEvent(new Event("change", { bubbles: true }));
       }
-      var stopClick = function (ev) { ev.preventDefault(); ev.stopPropagation(); };
-      cur.input.addEventListener("click", stopClick, { capture: true, once: true });
-      setTimeout(function () { cur.input.removeEventListener("click", stopClick, true); }, 100);
+      // Ignore only the compatibility click generated by this drag.
+      var stopClick = function (ev) {
+        if (!ev.detail || (ev.pointerId != null && ev.pointerId !== cur.id)) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        cur.sw.removeEventListener("click", stopClick, true);
+      };
+      cur.sw.addEventListener("click", stopClick, true);
+      setTimeout(function () { cur.sw.removeEventListener("click", stopClick, true); }, 100);
     }
   }
   document.addEventListener("pointerup", end, { passive: true });
   document.addEventListener("pointercancel", end, { passive: true });
+  window.addEventListener("blur", end);
   document.addEventListener("change", function (e) {
     var input = e.target;
     if (!input || input.type !== "checkbox") return;
@@ -2847,7 +3153,7 @@ document.addEventListener("DOMContentLoaded", function () {
     swGlassEl.addEventListener("change", function (e) {
       var on = !!e.target.checked;
       applyGlass(on, true);
-      toast(on ? "已开启液态玻璃" : "已关闭液态玻璃，切换为轻量外观", false);
+      toast(on ? tr("glass.on") : tr("glass.off"), false);
     });
   }
 
@@ -2861,9 +3167,9 @@ document.addEventListener("DOMContentLoaded", function () {
 
   ROWS = [].concat(cpuRows, gpuRows, busRows, memRows, schedRows, waltRows, sysRows);
 
-  document.getElementById("cpuNote").textContent = "输入框显示目标上限。系统温控或模块降档可能降低实际上限，瞬时频率随负载变化。";
-  pmBakeOptics(38, 28, "pmSwMap", "pmSwDisp", { rim: 0.44, travel: 10, zoom: 0.08, radial: 0.28 });
+  document.getElementById("cpuNote").textContent = tr("cpu.note");
   pmInitDock();
+  pmLanguages.start();
   pmBindPress();
   pmBindSwitches();
 
