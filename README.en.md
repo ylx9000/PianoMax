@@ -41,7 +41,13 @@
 KernelSU Manager → Modules → Install from storage → select the downloaded zip (do not extract or rename) → reboot
 ```
 
-Older versions are on [Releases](https://github.com/ylx9000/PianoMax/releases). Toggle via the KernelSU module card action button or configure in the **WebUI**.
+| Installation | After boot |
+| --- | --- |
+| Fresh install | Starts on Balanced and attempts to apply it after boot |
+| Module upgrade | Retains a valid preset, restores previous changes and stays off for review |
+| Detected system OTA build change | Rebuilds Balanced after successful recovery and stays off |
+
+Open the **WebUI** to check status. The module card action button toggles the module immediately. If it is already off, leave it off before upgrading. See [Releases](https://github.com/ylx9000/PianoMax/releases) for previous versions.
 
 ## WebUI Preview
 
@@ -88,15 +94,15 @@ Choose Follow System, 简体中文, 繁體中文, English, 文言文 or Pirate S
 
 ## The Five Presets
 
-CPU, DDR and LLCC values are in kHz. Lower GPU level numbers mean higher clocks. Switching presets reloads their defaults, so check manual adjustments afterwards.
+CPU, DDR and LLCC values are in kHz. GPU limits are level numbers. Lower levels mean higher clocks. Switching presets reloads their defaults, so check manual adjustments afterwards.
 
-| Preset | LITTLE | Prime | CPU floor | GPU cap / floor | DDR | LLCC |
+| Preset | LITTLE | Prime | CPU floor | GPU cap / floor levels | DDR | LLCC |
 | --- | --- | --- | --- | --- | --- | --- |
-| 省电 (powersave) | 1555200 | 1958400 | auto | 389 MHz / 12 | 1353000 | 533000 |
-| 均衡 (balanced) | 2400000 | 2841600 | auto | 660 MHz / 12 | 3187000 | 933000 |
-| 性能 (performance) | 3321600 | 3993600 | 1555200 / 1958400 | level 2 / 6 | 4224000 | 1066000 |
-| 极限 (extreme) | 3532800 | 4320000 | 2400000 / 2841600 | 1100 MHz / 3 | 4761000 | 1211000 |
-| 狂暴 (overdrive) | 3532800 | 4320000 | 3532800 / 4320000 | 1100 MHz / 0 | 4761000 | 1211000 |
+| 省电 (powersave) | 1555200 | 1958400 | auto | 10 (389 MHz) / 12 | 1353000 | 533000 |
+| 均衡 (balanced) | 2400000 | 2841600 | auto | 6 (660 MHz) / 12 | 3187000 | 933000 |
+| 性能 (performance) | 3321600 | 3993600 | 1555200 / 1958400 | 2 / 6 | 4224000 | 1066000 |
+| 极限 (extreme) | 3532800 | 4320000 | 2400000 / 2841600 | 0 (1100 MHz) / 3 | 4761000 | 1211000 |
+| 狂暴 (overdrive) | 3532800 | 4320000 | 3532800 / 4320000 | 0 (1100 MHz) / 0 | 4761000 | 1211000 |
 
 **Extreme or Overdrive?** Both request the same ceilings. Extreme leaves room for dynamic scaling. Overdrive raises the floors to match the peaks. The guard restores a floor only when the current ceiling permits it and pauses these writes during a GPU thermal limit.
 
@@ -112,11 +118,11 @@ Chip and auxiliary thresholds can be set to 85–95 °C and 45–55 °C. Recover
 
 ## FAQ
 
-**Why are my clocks below target?** Compare requested and actual clocks in System, then check temperatures and `thermal_pwrlevel`. Missing CPU, GPU, DDR or auxiliary data prevents continued pinning.
+**Why are my clocks below target?** Compare requested and actual clocks in System, then check temperatures and `thermal_pwrlevel`. Run diagnostics in System to check the sensors. Missing CPU, GPU, DDR or auxiliary data prevents continued pinning.
 
 **Why is the module off after upgrading?** First boot restores older settings and scenes. Look for `boot_recovery`. If you see `restore_failed`, `scene conflict` or `orphan scene`, keep the module off and preserve the log and `/data/adb/.pianomax/` for recovery.
 
-**How do I share a report?** Use Feedback in System to export TXT or open an email draft. Review personal information and check the attachment before sending. If needed, attach the exported file from Downloads. Copy only uses visible log results. Raw logs can contain sensitive data.
+**How do I share a report?** In System, open **Report a problem** to export TXT or choose **Email the developer** to open a draft. Review personal information and check the attachment before sending. If needed, attach the exported file from Downloads. Copy only uses visible log results. Raw logs can contain sensitive data.
 
 ## Living with Other Modules (Important)
 
