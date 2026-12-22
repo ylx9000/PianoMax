@@ -9,7 +9,7 @@ const presets = fs.readFileSync('module/presets.txt','utf8').split('\n')
 const snapshot = [
   'version='+version, 'state=on', 'guard=123', 'thermald=running', 'max0=2400000',
   'max6=2841600', 'p_target=2400000 2841600', 'cur6=1017600', 'cur0=1200000',
-  'gov=walt', 't_hot=39', 't_skin=33', 'trip_s=62', 'trip_c=105', 'p_min_free=20480',
+  'gov=walt', 't_hot=39', 't_skin=33', 'trip_s=55', 'trip_c=95', 'p_min_free=20480',
   'profile=均衡', 'zones=kernel', 'gpu=389', 'memavail=7841234', 'nolimit=0'
 ].join('\n')
 
@@ -36,13 +36,18 @@ async function test(page) {
   }, {snapshot,presets})
   await page.goto('https://pianomax.test/index.html')
   await page.waitForFunction(() => window.SNAP?.profile === '均衡' && pmLang.code === 'en_us')
+  for (const [old,expected] of [['zh_hk','zh_tw'],['en_gb','en_us'],['ja_jp','auto']]) {
+    await page.evaluate(old=>localStorage.setItem('pianoMaxLanguage',old),old)
+    await page.reload()
+    await page.waitForFunction(v=>localStorage.getItem('pianoMaxLanguage')===v && pmChoice===v && window.SNAP?.profile==='均衡',expected)
+  }
   await page.click('#languageButton')
   const count = JSON.parse(fs.readFileSync(root+'locales/index.json')).length
   assert.equal(await page.locator('[data-language]').count(), count + 1)
-  await page.click('[data-language=ar_sa]')
-  await page.waitForFunction(() => pmLang.code === 'ar_sa')
+  await page.click('[data-language=zh_tw]')
+  await page.waitForFunction(() => pmLang.code === 'zh_tw')
   await page.reload()
-  await page.waitForFunction(() => pmLang.code === 'ar_sa' && window.SNAP?.profile === '均衡')
+  await page.waitForFunction(() => pmLang.code === 'zh_tw' && window.SNAP?.profile === '均衡')
   for (const id of ['pTherm','pMem','pSched','pSys','pPerf']) {
     await page.click('[data-p='+id+']')
     assert.equal(await page.locator('section:not([hidden])').getAttribute('id'), id)
@@ -56,10 +61,9 @@ async function test(page) {
       check(document.querySelector('#profRow .on')?.dataset.k === 'balanced','selected preset')
       check(document.querySelector('#profNote').textContent.includes(tr('profile.warning').trim()), 'warning')
       check(new Set([...document.querySelectorAll('#profRow .n')].map(n=>n.textContent.trim())).size===5, 'labels')
-      for (const tier of ['normal','max']) {
-        const button = document.querySelector('[data-tier='+tier+']')
-        check(button.disabled && button.textContent === tr('thermal.'+tier), 'disabled label')
-      }
+      check(!document.querySelector('[data-tier],#swNolimit'),'obsolete controls')
+      check(document.querySelector('#feedbackTitle').textContent===tr('feedback.title'),'feedback')
+      check(document.querySelector('[data-k=trip] input').max === '95','chip limit')
       for (const btn of document.querySelectorAll('nav button')) {
         btn.click()
         const section = document.querySelector('section:not([hidden])')
@@ -71,13 +75,27 @@ async function test(page) {
   })
   assert.deepEqual(await page.evaluate(()=>writes), [])
   missing = true
-  await page.evaluate(() => pmLanguages.select('ja_jp',true))
+  await page.evaluate(() => pmLanguages.select('en_pt',true))
   assert.deepEqual(await page.evaluate(()=>[pmLang.code,localStorage.pianoMaxLanguage]), ['zh_cn','en_us'])
   missing = false
   await page.evaluate(async () => {
     await pmLanguages.select('en_us',false)
     document.querySelector('[data-p=pPerf]').click()
   })
+  const theme = await page.locator('#themeBtn').boundingBox()
+  const tap = () => page.touchscreen.tap(theme.x + theme.width/2, theme.y + theme.height/2)
+  for (const count of [2,5,6]) {
+    const initial=await page.evaluate(()=>document.documentElement.dataset.theme)
+    for (let i=0; i<count; i++) {
+      await tap()
+      await page.waitForTimeout(i?65:240)
+    }
+    await page.waitForFunction(()=>!themeWave,null,{timeout:3500})
+    const expected=count%2?(initial==='dark'?'light':'dark'):initial
+    assert.deepEqual(await page.evaluate(()=>[document.documentElement.dataset.theme,localStorage.pianoMaxTheme,
+      document.querySelectorAll('.pm-halo,.pm-wave-copy,.pm-halo-clip,.pm-wave,.pm-flow').length, String(getSelection())]),[expected,expected,0,''])
+  }
+  assert.deepEqual(await page.evaluate(()=>writes), [])
   const keys = ['powersave','balanced','performance','extreme','overdrive']
   for (const k of keys) {
     await page.click('#profRow button[data-k='+k+']')
@@ -87,7 +105,7 @@ async function test(page) {
   await page.evaluate(() => {
     clearTimeout(refreshT)
     writes.length = 0
-    render({...SNAP, profile:'狂暴', zones:'module', nolimit:'0'})
+    render({...SNAP, profile:'狂暴', zones:'kernel', joyose:'0'})
     document.querySelector('[data-p=pTherm]').click()
     window.cancelCount = 0
     document.addEventListener('pointercancel', () => ++window.cancelCount)
@@ -97,7 +115,7 @@ async function test(page) {
   for (const [dx,dy] of [[13,-23],[16,-32],[12,-14],[14,-50],[3,-25],[0,-35],[17,0]]) {
     await page.evaluate(()=>window.scrollTo(0,0))
     await page.waitForTimeout(70)
-    const box = await page.locator('#swNolimit').boundingBox()
+    const box = await page.locator('#swJoyose').boundingBox()
     const send = async (type,x=0,y=0) => {
       const touchPoints = type === 'touchEnd' ? [] : [{x:Math.round(box.x+12+x),y:Math.round(box.y+17+y)}]
       await c.send('Input.dispatchTouchEvent',{type,touchPoints})
@@ -107,11 +125,11 @@ async function test(page) {
     await send('touchMove',dx,dy)
     if (dy) await send('touchMove',dx+2,dy-42)
     await send('touchEnd')
-    assert.deepEqual(await page.evaluate(()=>writes),dy ? [] : ['control.sh set nolimit 1'])
+    assert.deepEqual(await page.evaluate(()=>writes),dy ? [] : ['control.sh set joyose 1'])
   }
   assert.ok(await page.evaluate(()=>cancelCount)>=4)
   assert.deepEqual(errors,[])
-  console.log('Passed '+count+' locale switches, RTL navigation, 5 profiles, fallback and touch tests')
+  console.log('Passed '+count+' locale switches, navigation, 5 profiles, fallback and touch tests')
 }
 ;(async()=>{
   const browser = await chromium.launch({executablePath:process.env.CHROMIUM || '/usr/bin/chromium'})

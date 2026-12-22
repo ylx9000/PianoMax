@@ -143,6 +143,8 @@ case "$BATT_T" in ''|*[!0-9]*) BATT_T="" ;; esac
 pm_thresholds
 TRIPC=$PM_TRIPC; TRIPS=$PM_TRIPS_RAW
 kv sensors_valid "$_valid"
+kv trip_ddr "$((PM_TRIPDDR / 1000))"
+if [ "$PM_DDR_PEAK" -gt 0 ]; then kv t_ddr "$((PM_DDR_PEAK / 1000))"; else kv t_ddr "-"; fi
 kv skin_source "$PM_SKIN_SOURCE"
 kv effective_trip_s "$((PM_TRIPS/1000))"
 if [ "$T_SKIN_MAX" -gt 0 ]; then kv t_skin "$((T_SKIN_MAX / 1000))"; else kv t_skin "-"; fi

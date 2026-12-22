@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#0b0b0d" media="(prefers-color-scheme:dark)">
 <title>PianoMax</title>
 <link rel="icon" type="image/png" href="logo.png">
-<style>
+<style id="pmSkin">
 :root{
   --bg:#eef1f6; --surface:rgba(255,255,255,.78); --surface-2:rgba(255,255,255,.56); --field:rgba(15,23,42,.058);
   --fg:#0f141e; --fg-2:#4b5568; --fg-3:#758096;
@@ -343,6 +343,19 @@ select{border:1px solid var(--line);background:var(--surface);color:var(--fg);fo
   transition:transform .12s cubic-bezier(.22,1,.36,1), background .14s var(--ease), box-shadow .16s var(--ease);
   transform:scale(0.955);
 }
+#feedbackCard{margin:14px 0 10px;scroll-margin:16px 0 116px}
+.feedback-head{padding:15px}
+.feedback-head h3{margin:0;font-size:15px;font-weight:600}
+.feedback-head p{font-size:13px;color:var(--fg-2);line-height:1.55;margin:5px 0 12px}
+.feedback-head .note{overflow-wrap:anywhere}
+#feedbackReady{margin-top:10px;border-radius:14px;background:var(--accent-soft);padding:12px;font-size:13px}
+#feedbackReady strong{color:var(--fg)}
+#feedbackReady .logchip{margin:8px 4px 0 0;max-width:100%}
+#feedbackFile{margin-top:4px;direction:ltr;font-size:12px;overflow-wrap:anywhere;color:var(--fg-2);user-select:text;-webkit-user-select:text}
+#feedbackCard a{color:var(--accent);text-decoration:none;overflow-wrap:anywhere}
+#feedbackCard .logchip{min-height:36px;max-width:40%}
+#feedbackCard .t2{font-size:12.5px;color:var(--fg-2);overflow:visible;display:block}
+#vReport{background:none;border:0;padding:6px 0;color:var(--accent);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
 .logstats{display:flex;gap:6px;padding:8px 15px 0;flex-wrap:wrap;align-items:center;font-size:11.5px;color:var(--fg-3)}
 .logbadge{padding:2px 8px;border-radius:var(--radius-pill);background:var(--field);color:var(--fg-2);font-variant-numeric:tabular-nums;font-weight:600}
 .logbadge.e{background:var(--bad-soft);color:var(--bad)}
@@ -379,19 +392,11 @@ header .grow{min-width:0}
 #languageSettings{border:0;width:100%;font:inherit;cursor:pointer;color:var(--fg);text-align:start}
 #languageSettings .t2{color:var(--fg-2)}
 #languageSettings svg{color:var(--accent);flex:none}
-#languageSheet .info-card{height:min(82vh,710px);max-height:calc(100dvh - env(safe-area-inset-top) - 10px - var(--kb,0px))}
+#languageSheet .info-card{height:auto;max-height:calc(96vh - 8px);max-height:calc(100dvh - env(safe-area-inset-top) - 10px - var(--kb,0px))}
 #languageSheet {padding-bottom:var(--kb,0px)}
 #languageSheet .info-head{border:0;align-items:center}
 #languageSheet .info-x{width:38px;height:38px;font-size:22px}
-.lang-tools{padding:0 16px;flex:none;border-bottom:1px solid var(--line)}
-#languageSearch{background:var(--field);border:0;border-radius:15px;color:var(--fg);padding:9px 14px;width:100%;height:44px;font:inherit;font-size:16px}
-#languageFilters{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:11px 0}
-#languageFilters::-webkit-scrollbar{display:none}
-#languageFilters button{border:0;cursor:pointer;background:var(--field);color:var(--fg-2);padding:8px 14px;font:inherit;font-size:13px;font-weight:550;white-space:nowrap;border-radius:999px}
-#languageFilters [aria-pressed=true]{background:var(--accent);color:var(--accent-fg)}
-#languageList{overflow-y:auto;overscroll-behavior:contain;flex:1;min-height:0;padding:0 12px 18px}
-#languageList h3{font-size:12px;margin:15px 12px 5px;color:var(--fg-2);font-weight:650}
-#languageList p{text-align:center;margin:28px 0;color:var(--fg-2)}
+#languageList{overflow-y:auto;overscroll-behavior:contain;flex:0 1 auto;min-height:0;padding:0 12px 18px}
 .language-item{cursor:pointer;display:flex;align-items:center;gap:12px;padding:10px 12px;background:none;color:var(--fg);width:100%;font:inherit;text-align:start;border:0;border-radius:16px}
 .language-stack{flex:1;min-width:0}
 .language-stack b{font-weight:560;display:block;unicode-bidi:isolate}
@@ -431,8 +436,7 @@ html[dir=rtl] .group>h2{margin:0 4px 8px 0}
 @media(max-height:460px){
  #languageSheet .info-grab,#languageSheet .info-kicker{display:none}
  #languageSheet .info-head{padding-block:4px}
- #languageFilters{padding-block:5px}
- #languageSheet .info-card{height:96vh}
+ .language-item{padding-block:7px}
 }
 /* Only the two transparent surfaces sample the page. Text is painted once, above them. */
 nav.dock{
@@ -495,9 +499,11 @@ nav.dock button span{
  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;max-width:100%;
  overflow:hidden;overflow-wrap:anywhere;
 }
-nav.dock button.on,nav.dock:is(.dragging,.tracking) button.lit{color:var(--focus);font-weight:700}
+nav.dock button.on{color:var(--focus);font-weight:700}
+nav.dock:is(.dragging,.tracking) button.lit{color:var(--focus)}
+nav.dock:is(.dragging,.tracking) button.lit:not(.on) span{-webkit-text-stroke:.18px currentColor}
 nav.dock button.on svg,nav.dock:is(.dragging,.tracking) button.lit svg{transform:translateY(-1px) scale(1.08)}
-nav.dock:is(.dragging,.tracking) button.on:not(.lit){color:var(--ink);font-weight:600}
+nav.dock:is(.dragging,.tracking) button.on:not(.lit){color:var(--ink)}
 nav.dock:is(.dragging,.tracking) button.on:not(.lit) svg{transform:none}
 nav.dock button:active svg{transform:scale(.93)}
 nav.dock button:focus:not(:focus-visible){outline:none}
@@ -510,6 +516,63 @@ html[data-glass=off] .dock-rest{background:rgba(var(--dye),.17)}
 }
 @media(max-width:385px){nav.dock button{font-size:10px}}
 @media(max-width:359px){nav.dock{width:calc(100% - 14px)}nav.dock button{font-size:9.5px}}
+/* The mask covers the viewport. Only the radius moves, never its bounding box. */
+@property --pm-radius { syntax:"<length>";inherits:false;initial-value:0px }
+#themeBtn,html.pm-wave{touch-action:manipulation}
+#themeBtn{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+html.pm-wave::view-transition{pointer-events:none}
+html.pm-wave::view-transition-group(root),
+html.pm-wave::view-transition-image-pair(root),
+html.pm-wave::view-transition-old(root){
+  animation:none;mix-blend-mode:normal
+}
+html.pm-wave::view-transition-old(root){z-index:1}
+html.pm-wave::view-transition-new(root){
+  z-index:2;mix-blend-mode:normal;
+  mask-image:radial-gradient(circle at var(--wave-x) var(--wave-y),#000 calc(var(--pm-radius) - 26px),rgba(0,0,0,.5) calc(var(--pm-radius) - 13px),transparent var(--pm-radius));
+  mask-repeat:no-repeat;
+  animation:pmBloom .57s cubic-bezier(.27,.09,.20,1) both,pmFocus .52s ease-out both
+}
+@keyframes pmBloom{from{--pm-radius:0px}to{--pm-radius:var(--wave-end)}}
+@keyframes pmFocus{0%{filter:blur(1.25px)} 55%{filter:blur(.45px)} 100%{filter:blur(0)}}
+/* Freeze only colour tweens during capture so no intermediate theme is recorded. */
+html.pm-wave body,html.pm-wave body::before,html.pm-wave body *{
+  transition-property:transform,opacity!important
+}
+.pm-wave-copy{
+  position:fixed;inset:0;pointer-events:none;z-index:200;overflow:hidden;
+  -webkit-mask-image:radial-gradient(circle at var(--wave-x) var(--wave-y),black calc(var(--pm-radius) - 26px),transparent var(--pm-radius));
+  mask-image:radial-gradient(circle at var(--wave-x) var(--wave-y),black calc(var(--pm-radius) - 26px),transparent var(--pm-radius));
+  -webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;
+}
+@media (prefers-reduced-motion:reduce){
+  html.pm-wave::view-transition-new(root){animation:none!important}
+}
+
+/* The front and its cached glow share one timeline. The two page
+   captures remain still. No frame requires a canvas upload or style rewrite. */
+@property --pm-zoom{syntax:"<number>";inherits:false;initial-value:0}
+@property --pm-spin{syntax:"<angle>";inherits:false;initial-value:0rad}
+html.pm-wave.pm-flow::view-transition-new(root){
+  mask-image:none;animation:pmReveal .76s linear both
+}
+html.pm-wave.pm-flow::view-transition-old(root){filter:blur(.75px)}
+html.pm-flow .pm-wave-copy{
+  -webkit-mask-image:none;mask-image:none;animation:pmReveal .76s linear both
+}
+.pm-halo{position:fixed;top:0;left:0;width:256px;height:256px;pointer-events:none;view-transition-name:pm-halo}
+.pm-halo-clip{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:201}
+html.pm-flow::view-transition-group(pm-halo){z-index:3;animation:none}
+html.pm-flow::view-transition-new(pm-halo),.pm-halo-clip .pm-halo{
+  transform:translate3d(calc(var(--wave-x-px) - 128px),calc(var(--wave-y-px) - 128px),0) rotate(var(--pm-spin)) scale(var(--pm-zoom));
+  mix-blend-mode:normal;transform-origin:50% 50%;animation:pmPush .76s linear both;will-change:transform
+}
+/* Opaque page backgrounds already contain only a soft colour wash. Avoid
+   repeatedly blurring the same background through each card during capture. */
+html.pm-wave :is(.card,.tile,.verdict,.prof button,.icon,.btn),
+section.pm-entering :is(.card,.prof button,.btn){
+  -webkit-backdrop-filter:none;backdrop-filter:none
+}
 </style>
 </head>
 <body>
@@ -578,6 +641,7 @@ html[data-glass=off] .dock-rest{background:rgba(var(--dye),.17)}
     <div class="body">
       <div class="l1" id="vTitle">读取中</div>
       <div class="l2" id="vDesc"></div>
+      <button type="button" id="vReport" data-feedback="quick" hidden>反馈问题</button>
     </div>
     <span class="act" id="vAct" hidden>恢复</span>
   </div>
@@ -619,7 +683,7 @@ html[data-glass=off] .dock-rest{background:rgba(var(--dye),.17)}
     <div class="group">
       <h2>性能档位</h2>
       <div class="prof" id="profRow"></div>
-      <div class="note" id="profNote">五个档位各自是一组完整的参数：省电 / 均衡由内核调频；性能 / 极限启用 28 场景热表并保留保护保险丝；<b>狂暴</b>一键全核锁满、GPU 1100 锁死、禁深睡、抑云控且关闭降档保护。</div>
+      <div class="note" id="profNote">各档均保留系统温控。 <b>狂暴</b>请求 CPU、GPU 与总线最高档，实际频率受系统保护限制。</div>
     </div>
 
     <div class="group">
@@ -648,7 +712,7 @@ html[data-glass=off] .dock-rest{background:rgba(var(--dye),.17)}
           <div class="val" id="tmaxVal">—</div>
         </div>
         <div class="row param">
-          <div class="txt"><div class="t1">芯片绊线</div><div class="t2">结温上限，越线自动降档</div></div>
+          <div class="txt"><div class="t1">芯片绊线</div><div class="t2">CPU 与 GPU 分别监测，85–95°C</div></div>
           <div class="step" data-k="trip">
             <button data-d="-1" aria-label="降低">−</button>
             <input type="text" inputmode="numeric" aria-label="芯片绊线温度">
@@ -656,56 +720,20 @@ html[data-glass=off] .dock-rest{background:rgba(var(--dye),.17)}
           </div>
         </div>
         <div class="row param">
-          <div class="txt"><div class="t1">机身绊线</div><div class="t2">外壳温度上限，越线自动降档</div></div>
+          <div class="txt"><div class="t1">辅助温区阈值</div><div class="t2">取多个辅助传感器的最高读数，45–55°C</div></div>
           <div class="step" data-k="trip_skin">
             <button data-d="-1" aria-label="降低">−</button>
-            <input type="text" inputmode="numeric" aria-label="机身绊线温度">
+            <input type="text" inputmode="numeric" aria-label="辅助温区阈值（°C）">
             <button data-d="1" aria-label="提高">+</button>
           </div>
-        </div>
-        <div class="row">
-          <div class="txt"><div class="t1">无降档模式</div><div class="t2" id="nolimitSub">关闭保护降档与过温还原，死顶满频</div></div>
-          <label class="sw"><input type="checkbox" id="swNolimit" aria-label="无降档模式"><span class="track"></span><span class="knob"></span></label>
         </div>
         <div class="row">
           <div class="txt"><div class="t1">抑制 Joyose 云控</div><div class="t2" id="joyoseSub">停用 com.xiaomi.joyose 防止游戏限频</div></div>
           <label class="sw"><input type="checkbox" id="swJoyose" aria-label="抑制 Joyose 云控"><span class="track"></span><span class="knob"></span></label>
         </div>
-        <div class="row" style="display:block;padding:10px 15px 12px">
-          <button class="btn ghost" id="btnClearTrip" type="button">解除冷却锁并重新应用</button>
-        </div>
       </div>
-        <div class="note">两条绊线彼此独立（芯片 85–120 °C，机身 45–90 °C），默认值随档位变化。
-开启<b>无降档模式</b>后守护进程跳过降档与还原，持续双通道顶频并秒清 GPU 锁存。
-常规模式下越线先降一档，降温连续 15 秒即回升；也可随时点击上方按钮一键解除冷却锁。</div>
+      <div class="note">CPU 或 GPU 达到芯片阈值、DDR 达 90°C 或辅助温区达到阈值时，模块释放性能请求。芯片与 DDR 回落 5°C、辅助温区回落 3°C，并持续 15 秒后自动恢复原档。</div>
     </div>
-
-    <div class="group">
-      <h2>软温控温区</h2>
-      <div class="card">
-        <div class="row">
-          <div class="txt"><div class="t1">停用软温控降频</div><div class="t2" id="zoneSub">—</div></div>
-          <label class="sw"><input type="checkbox" id="swZones" aria-label="停用软温控降频"><span class="track"></span><span class="knob"></span></label>
-        </div>
-      </div>
-      <div class="note" id="zoneNote"></div>
-    </div>
-
-    <div class="group">
-      <div class="card">
-        <div class="row">
-          <div class="txt"><div class="t1">温度伪装</div><div class="t2" id="spoofSub">—</div></div>
-        </div>
-        <div class="seg" id="spoofSeg" role="radiogroup" aria-label="温度伪装档位">
-          <button type="button" data-tier="off" role="radio">关闭</button>
-          <button type="button" data-tier="lock" role="radio">仅框架锁</button>
-          <button type="button" data-tier="normal" role="radio">普通</button>
-          <button type="button" data-tier="max" role="radio">极致</button>
-        </div>
-      </div>
-      <div class="note" id="spoofNote">默认关闭。仅框架锁会改变系统热状态报告。普通和极致对已识别的计算温区写入 25 °C 并保留独立主传感器。温度伪装会影响其他应用和系统判断。</div>
-    </div>
-
     <div class="group">
       <h2>温度明细</h2>
       <div class="card" id="tempCard"></div>
@@ -766,13 +794,36 @@ html[data-glass=off] .dock-rest{background:rgba(var(--dye),.17)}
           <button class="btn ghost" id="btnLog">查看模块日志</button>
         </div>
         <div class="row" style="display:block;padding:0 15px 12px">
-          <button class="btn ghost" id="btnExportLog">导出完整诊断日志 TXT</button>
-        </div>
-        <div class="row" style="display:block;padding:0 15px 12px">
           <button class="btn ghost" id="btnRestore">恢复已记录的原值</button>
         </div>
       </div>
-      <div class="note">导出的 TXT 包含 10 节诊断数据和筛选过的日志。分享前请检查文件内容，确认没有个人信息。</div>
+      <div class="card" id="feedbackCard" tabindex="-1" role="region" aria-labelledby="feedbackTitle">
+        <div class="feedback-head">
+          <h3 id="feedbackTitle" data-feedback="title">反馈问题</h3>
+          <p data-feedback="hint"></p>
+          <button class="btn primary" id="btnExportLog" type="button">导出完整诊断日志 TXT</button>
+          <div id="feedbackReady" role="status" hidden>
+            <strong id="feedbackSaved"></strong>
+            <div id="feedbackFile"></div>
+            <button type="button" class="logchip" id="openDownloads" data-feedback="downloads"></button>
+          </div>
+          <div class="note" data-feedback="privacy"></div>
+        </div>
+        <div class="row">
+          <a class="txt" id="reportMail" href="mailto:fd123666@outlook.com">
+            <span class="t1" data-feedback="mail"></span>
+            <span class="t2" dir="ltr">fd123666@outlook.com</span>
+          </a>
+          <button class="logchip" type="button" id="copyMail" data-feedback="copyMail"></button>
+        </div>
+        <div class="row">
+          <a class="txt" id="reportRepo" href="https://github.com/ylx9000/PianoMax" target="_blank" rel="noopener noreferrer">
+            <span class="t1">GitHub ↗</span>
+            <span class="t2" dir="ltr">github.com/ylx9000/PianoMax</span>
+          </a>
+          <button class="logchip" type="button" id="copyRepo" data-feedback="copyRepo"></button>
+        </div>
+      </div>
       <div class="logstats" id="logStats" hidden></div>
       <div class="logtools" id="logTools" hidden>
         <input type="search" id="logSearch" placeholder="搜索关键字…" aria-label="搜索日志">
@@ -789,7 +840,7 @@ html[data-glass=off] .dock-rest{background:rgba(var(--dye),.17)}
       <div class="logbar" id="logFilterBar" hidden></div>
       <pre class="pre" id="logBox" hidden></pre>
     </div>
-    <div class="note">PianoMax · 小米平板 8 Pro（piano / SM8750P）专用。硬件保护温区（电池/充电/BCL/PMIC）不参与任何改动；计算温区的温度伪装是默认关闭的四档独立开关。</div>
+    <div class="note">小米平板 8 Pro 专用 · 保留原厂温控与传感器读数。</div>
   </section>
 </div>
 <div class="info-ov" id="infoOverlay" hidden>
@@ -809,20 +860,9 @@ html[data-glass=off] .dock-rest{background:rgba(var(--dye),.17)}
   <div class="info-card" role="dialog" aria-modal="true" aria-labelledby="languageTitle">
     <div class="info-grab"></div>
     <div class="info-head"><div class="info-ht">
-      <div class="info-kicker">PianoMax · <span id="languageCount"></span></div>
+      <div class="info-kicker">PianoMax</div>
       <div class="info-t" id="languageTitle">语言</div>
     </div><button class="info-x" id="languageClose" aria-label="取消">×</button></div>
-    <div class="lang-tools">
-      <input type="search" dir="auto" placeholder="搜索语言" aria-label="搜索语言" id="languageSearch" autocomplete="off" spellcheck="false">
-      <div id="languageFilters">
-        <button data-group="all" aria-pressed="true">全部</button>
-        <button data-group="top">常用</button>
-        <button data-group="fun">趣味</button>
-        <button data-group="regional">地区变体</button>
-        <button data-group="classical">古典与人工语言</button>
-        <button data-group="standard">其他语言</button>
-      </div>
-    </div>
     <div id="languageList"></div>
   </div>
 </div>
@@ -830,8 +870,8 @@ html[data-glass=off] .dock-rest{background:rgba(var(--dye),.17)}
 <script>
 "use strict";
 // Bundled Chinese is also the last-resort dictionary for offline WebViews.
-var pmBase = {"app.theme":"切换深浅色","master.title":"模块总开关","master.hint":"应用全部参数，或还原原值","state.loading":"读取中","state.restore":"恢复","tiles.peak":"最高温度","tiles.memory":"可用内存","nav.title":"主导航","nav.performance":"性能","nav.thermal":"温控","nav.memory":"内存","nav.schedule":"调度","nav.system":"系统","profile.title":"性能档位","profile.note":"五个档位各自是一组完整的参数：省电 / 均衡由内核调频；性能 / 极限启用 28 场景热表并保留保护保险丝；","profile.overdrive":"狂暴","profile.warning":"一键全核锁满、GPU 1100 锁死、禁深睡、抑云控且关闭降档保护。","cpu.title":"CPU 频率上限","bus.title":"总线","thermal.title":"温度与保护","thermal.peak":"芯片最高温度","thermal.live":"实时读数","thermal.chip":"芯片绊线","thermal.chipHint":"结温上限，越线自动降档","input.less":"降低","thermal.chipTrip":"芯片绊线温度","input.more":"提高","thermal.skin":"机身绊线","thermal.skinHint":"外壳温度上限，越线自动降档","thermal.skinTrip":"机身绊线温度","thermal.full":"无降档模式","thermal.fullHint":"关闭保护降档与过温还原，死顶满频","thermal.joyose":"抑制 Joyose 云控","thermal.joyoseHint":"停用 com.xiaomi.joyose 防止游戏限频","thermal.unlock":"解除冷却锁并重新应用","thermal.note":"两条绊线彼此独立（芯片 85–120 °C，机身 45–90 °C），默认值随档位变化。\n开启","thermal.warning":"后守护进程跳过降档与还原，持续双通道顶频并秒清 GPU 锁存。\n常规模式下越线先降一档，降温连续 15 秒即回升；也可随时点击上方按钮一键解除冷却锁。","thermal.zones":"软温控温区","thermal.disable":"停用软温控降频","thermal.spoof":"温度伪装","thermal.tier":"温度伪装档位","thermal.off":"关闭","thermal.lock":"仅框架锁","thermal.normal":"普通","thermal.max":"极致","thermal.spoofHint":"默认关闭。仅框架锁会改变系统热状态报告。普通和极致对已识别的计算温区写入 25 °C 并保留独立主传感器。温度伪装会影响其他应用和系统判断。","thermal.details":"温度明细","memory.clean":"内存回收","memory.live":"内存实况","memory.action":"温和整理页面缓存与 ZRAM","memory.note":"仅回收干净页缓存并按 512 MB 分批尝试 ZRAM 回写（内核支持时），不拉高 min_free_kbytes，避免界面卡死。","scheduler.title":"调度器","scheduler.walt":"WALT 提频","system.appearance":"界面外观","glass.title":"液态玻璃","glass.hint":"开启光学折射底栏、晶莹水滴开关与弹性动效","system.status":"运行状态","system.actions":"操作","log.open":"查看模块日志","log.export":"导出完整诊断日志 TXT","system.restore":"恢复已记录的原值","log.note":"导出的 TXT 包含 10 节诊断数据和筛选过的日志。分享前请检查文件内容，确认没有个人信息。","log.query":"搜索关键字…","log.search":"搜索日志","log.rows":"日志行数","log.short":"200 行","log.long":"500 行","log.all":"全部","log.test":"运行体检","log.copy":"复制","log.txt":"导出 TXT","log.clear":"清空","system.note":"PianoMax · 小米平板 8 Pro（piano / SM8750P）专用。硬件保护温区（电池/充电/BCL/PMIC）不参与任何改动；计算温区的温度伪装是默认关闭的四档独立开关。","help.title":"参数说明","cpu.max0":"小核上限","help.max0":"6 个小核允许跑到的最高频率，3532800 即 3.53 GHz。\n模块接管时守护会双通道主动顶住上限。","cpu.max6":"大核上限","help.max6":"两个大核的性能天花板，4320000 即 4.32 GHz 满血。\n模块接管时守护会双通道主动顶住上限。","cpu.min0":"小核底频","help.min0":"6 个小核允许掉到的最低频率。\n设为 3532800 即全天候锁死小核满频。","cpu.min6":"大核底频","help.min6":"两个大核允许掉到的最低频率。\n设为 4320000 即全天候锁死大核满频，游戏零爬频延迟。","cpu.both":"两簇同时生效","help.governor":"决定 CPU 频率调度策略。\n**performance**：恒定顶频，狂暴/极限档默认。\n**walt**：按负载窗口预测提频。\n**schedutil**：按利用率线性调频。","gpu.level":"GPU 性能档位","gpu.levelHint":"0 = 1100 MHz，数字越大上限越低","help.gpuLevel":"GPU 最高能用到第几档，0 档 = 1100 MHz 满血。\n**0 是最快档**，数字越大上限越低。守护会主动清除 GPU 热锁存。","gpu.min":"GPU 最低档位","gpu.minHint":"0 = 锁死 1100 MHz","help.gpuMin":"GPU 允许掉到的最低性能档位。\n设为 **0** 即把 GPU 死锁在 1100 MHz 最高档不掉频。","gpu.idle":"GPU 空闲计时","gpu.idleHint":"越大越不容易降频","help.idle":"GPU 空闲多久后才允许降频（微秒）。\n调大可保持渲染间隙高频，狂暴档拉满 10000000。","gpu.ifpc":"GPU 空闲省电 IFPC","gpu.ifpcHint":"控制帧间低功耗状态","help.ifpc":"允许 GPU 在帧间进入低功耗状态。性能、极限与狂暴档关闭以消除唤醒延迟。","bus.ddr":"DDR 下限","bus.votes":"memlat / bwmon 投票","help.ddr":"内存带宽的保底频率，4761000 是 LPDDR5X 规格上限。","bus.llcc":"LLCC 下限","help.llcc":"最后一级缓存保底频率，1211000 为满频。","mem.min":"最小空闲内存","help.free":"内核为紧急分配预留的内存水位（KB），防杀后台的第一道防线。\n**调大**：更抗内存峰值冲击，降低桌面被系统回收的概率。\n**代价**：可直接分配的常规内存变少。\n8 GB 机型不建议低于默认值。","mem.frag":"碎片阈值","help.frag":"内存碎片到什么程度就触发整理（0-1000），卡顿和它有关。\n**调低**：更早整理碎片，大块内存分配更容易成功。\n**代价**：后台多花一点 CPU。\n配合「后台压缩」一起看，两个都是让大块分配不卡的手段。","mem.compact":"后台压缩","help.compact":"后台空闲时整理内存的积极程度（0-100）。\n**调高**：前台分配大块内存时的卡顿越少，游戏加载更稳。\n**调太高**：后台一直干活，常驻耗电。\n建议幅度 5-10 步地试，感知到卡顿再加。","mem.ttl":"MGLRU 最短驻留","help.ttl":"新调入的内存页在这个时间内保证不被回收（毫秒）。\n**调大**：游戏资源等缓存不被反复丢弃重读，切后台回来不重载。\n**内存紧张时调太大**：可回收页变少，反而更容易杀后台。\n保持默认即可，切换重载明显才加。","sched.slice":"基础时间片","help.slice":"每个任务在一个窗口内被评估负载的时长（纳秒），影响频率升降的脾气。\n**调大**：负载统计更平滑，频率升降更保守、更省电。\n**调小**：响应更快，但更容易抖动。\n一般不动它。","sched.migration":"迁移代价","help.migration":"任务跨核迁移的虚拟代价，调度器据此决定挪不挪核。\n**调大**：少挪核，缓存命中率更高，重载更稳。\n**调小**：更积极挑空闲核，响应快。\n大小核切换频繁的场景（游戏+后台下载）影响最明显。","sched.foreground":"前台最低提升","help.foreground":"前台任务最低按多少利用率给频（0-100），**「跟手」的主要开关**。\n设 40 = 调度器把前台当作至少 40% 的负载来喂频率。\n**调高**：冷启动、滑动提频更快更稳，更耗电。\n**调低**：省电，但轻负载会觉得「肉」。","sched.background":"后台频率上限","help.background":"后台任务最多按多少利用率给频（0-100）。\n**压低**：后台下载/同步的负载信号被截断，不再抢前台的性能。\n附带省电，后台任务只是变慢、不会被杀。\n前台流畅度受后台干扰时先动这里。","sched.rt":"RT 最低提升","help.rt":"实时（RT）线程的最低利用率下限，普通 uclamp 管不到它们。\nRT 线程是音频、触控这类「不能卡」的关键路径。\n**调高**：这类线程响应更有保障，代价是整体功耗。\n一般保持默认，除非明确在调音频/触控延迟。","walt.input":"触摸提频时长","help.input":"手指落屏后强制提频的持续时间（毫秒）。狂暴档默认 1000 ms。","walt.ed":"ED 提频","help.ed":"事件到来时的额外负载注入比例。狂暴档拉满 100。","walt.threshold":"大核上迁阈值","help.threshold":"负载超过该百分比即迁移到大核。越低越激进，狂暴档默认 40，极限档默认 45。","walt.sleep":"禁用 CPU 深睡","help.sleep":"禁止 CPU 进入深睡省电状态，消除高帧游戏唤醒微卡顿。","system.watchdog":"看门狗超时","system.timeout":"system_server 被杀阈值","help.watchdog":"system_server 连续无响应多久判定为系统僵死（毫秒）。\n仅用于辅助抓取卡死现场，不影响日常性能或温控。\n一般保持默认即可，无需手动调整。","system.refresh":"刷新率","help.refresh":"屏幕刷新率（Hz），144 只在支持的应用里生效。\n**省电选 60/120，流畅选 144**：系统灭屏或省电时会自动回落。\n写入系统设置数据库；部分 ROM 会在息屏时静默改回，属系统行为。","error.busy":"有其他操作正在执行，请稍后重试","error.guard":"守护进程不可用，请检查状态","error.rom":"当前系统或预设不支持热表接管","error.disabled":"模块已禁用","error.cooling":"保护中，等待有效温度持续回落后再调整","error.config":"配置保存失败","error.apply":"应用失败，已进入保护状态","error.restore":"恢复未完成，请检查日志并重试","error.table":"热表未确认生效，已请求恢复","error.key":"未知参数","error.number":"不是有效数字","error.range":"超出允许范围","error.write":"写入被内核拒绝","error.governor":"不支持该调度器","error.reject":"内核未接受该调度器","error.master":"模块处于关闭状态，请先打开总开关","error.spoof":"伪装应用失败：温区分类为空","error.value":"取值不合法","error.missing":"缺少参数","error.export":"日志导出失败，请检查存储权限","error.partial":"部分参数未生效，请查看日志","error.readback":"写入未生效（读回 {value}）","error.failed":"写入失败 ","input.accepted":"内核只接受 ","input.skipped":"已应用，部分可选节点被跳过","input.unknown":"写入结果未确认","input.aligned":"已对齐到可用频点 ","input.info":" 说明","input.decrease":" 减少","input.increase":" 增加","input.failed":"未写入","input.rounded":"已对齐","input.clamped":"被钳制","input.applied":"已生效","status.normal":"正常运行","desc.normal":"频率上限保持设定值，守护进程运行中。","status.full":"狂暴无降档运行中","desc.full":"无降档锁定已启用，守护主动维持满频、GPU 锁存清除与全场景热表。长时间运行有过热风险，请关注实际读数。","status.hot":"接近绊线","desc.hot":"温度接近绊线，过热时将降档或还原。","status.pending":"还原未完成","desc.pending":"请重试还原并检查失败日志。","status.drift":"上限偏离设定","desc.drift":"实际频率上限高于设定，请核对运行状态。","status.sensors":"温度读数不完整","desc.sensors":"请还原并关闭，检查 CPU、GPU 和机身传感器。","status.tripped":"保护已触发","desc.tripped":"保护已触发，可等待降温回升或在温控页一键解除。","status.off":"已关闭","desc.off":"已执行还原并恢复记录的原值。","desc.disabled":"请在 KernelSU 管理器中启用本模块。","status.dead":"守护未运行","desc.dead":"守护进程不在，频率将被系统逐步压回。","status.partial":"部分参数未生效","desc.partial":"实际上限低于设定值，正在被系统调整。","status.spoof":"保护降级中","desc.spoof":"热状态显示可能偏离真实温度，请留意独立传感器与机身读数。","action.restart":"重启守护","action.retry":"重新应用","action.disable":"还原并关闭","error.incomplete":"状态不完整，请检查设备节点。","profile.save":"省电","profile.balanced":"均衡","profile.extreme":"极限","error.sensors":"温控服务或关键读数不可用，无法确认状态。","live.ceiling":"，当前上限 ","live.cooling":"过温降档中（","live.stage":"级）","live.recover":"，温度回落会自动升回。","live.partial":"部分参数未生效，请查看日志。","live.target":"设定 ","live.actual":" GHz，实际上限 ","live.missing":"内核无此节点","live.disabled":"已停用 ","live.zones":" 个温区 · 热表 ","live.scenes":" 场景","live.locked":"已部署多场景暴力热表并启用文件防云控锁，守护进程双通道主动顶频。","live.unconfirmed":"未确认模块接管，查看温区数量及热表状态。","live.kernel":"系统温控下仅可选择关闭或仅框架锁","live.framework":"仅框架锁 · 不损失任何传感器读数 · 框架锁","live.on":"已上","live.off":"未上","live.active":"生效中 ","live.chipTrip":" 个温区 · 芯片绊线","live.retained":"依赖保留读数","live.part":"部分有效","live.lock":" · 框架锁","live.inactive":"未启用","live.peak":"芯片最高","live.board":" · 主板代用 ","live.surface":" · 机身参考 ","live.battery":"° · 电池 ","temperature.cpu":"CPU 结温","temperature.gpu":"GPU 温度","temperature.board":"主板代用","temperature.skin":"机身参考","temperature.total":"主板综合","temperature.battery":"电池","memory.free":"空闲","memory.available":"可用","memory.cma":"CMA 空闲","live.gov0":"小核调度","live.gov6":"大核调度","live.gpuMax":"GPU 上限","live.gpuMin":"GPU 底频","live.stopped":"未运行","live.drift":"偏离 ","live.absent":"缺读数 ","live.match":"10 项策略一致","state.title":"状态","state.enabled":"已开启","state.disabled":"被禁用","state.guard":"守护进程","state.stopped":"已停止","state.pid":"运行中 (pid {value})","state.table":"热表","state.unconfirmed":"未确认接管","state.scenes":"场景热表数","state.count":" 张","state.verify":"狂暴目标核对","state.lock":"sconfig 锁","state.running":"运行中","state.cpuMin":"CPU 底频","state.zones":"温区","state.zoneOff":" 已停用","state.gpuThermal":"GPU 热限档","state.gpuMin":"GPU 最低档","state.level":"（档位 {value}）","state.gpuMax":"GPU 硬顶","state.target":"降档目标","state.none":"无","state.trip":"温度绊线","state.tier":"伪装档位","state.ufs":"UFS 寿命","state.blocks":"（保留块 {value}）","state.conflicts":"冲突模块","state.units":" 个（{value}）","state.check":"见体检","state.empty":"未发现","state.failed":"读取状态失败","theme.light":"切换到浅色","theme.dark":"切换到深色","profile.spec":"3.53/4.32G 全核锁满 · GPU 1100 锁死 · 无降档","profile.lock":" · 全锁无降档","profile.partial":"已切档，部分参数未生效","action.busy":"处理中","action.restored":"已还原并关闭，重新开启仍需满足冷却条件","action.applied":"已重新应用全部参数","master.apply":"正在应用…","master.restore":"正在还原…","master.applying":"正在应用全部参数…","master.restoring":"正在还原原值…","master.only":"本次仅执行还原，模块仍关闭","master.partial":"已开启，部分参数未生效","master.default":"应用到设备，或还原原值","master.done":"已应用到设备","master.reset":"已执行还原","master.off":"已关闭并恢复原值","thermal.fullOn":"已开启无降档模式（满频锁定）","thermal.fullOff":"已关闭无降档模式","thermal.joyOff":"已停用 Joyose 云控","thermal.joyOn":"已恢复 Joyose","thermal.unlocked":"已解除冷却锁并重新应用","memory.cleaning":"整理中…","memory.freed":"整理完成，释放约 ","memory.cleaned":"整理完成","thermal.managed":"软温控已由本模块接管","thermal.system":"软温控已交还系统","spoof.off":"温度伪装已关闭，全部温区恢复真实读数","spoof.lock":"仅框架锁：系统看到热状态正常，内核温控不受影响","spoof.normal":"普通伪装已请求，请核对有效数量","spoof.max":"极致伪装已请求，部分温度不可观测","spoof.changed":"已切换","filter.error":"异常","filter.restore":"还原","filter.down":"降档","filter.guard":"守护","filter.apply":"应用","filter.spoof":"伪装","log.diag":"8 项运行体检","log.noDiag":"(没有匹配的体检结果)","log.empty":"(该过滤条件下没有日志行)","log.nothing":"当前没有可复制的内容","log.copied":"已复制当前内容","log.copyError":"复制失败，请使用导出 TXT","log.copyDone":"已复制当前","log.result":"体检结果","log.title":"日志","log.exported":"诊断文件已保存，分享前请检查内容 · ","log.error":"导出失败：","log.download":"已触发浏览器 TXT 下载","log.live":"实时","log.confirm":"再点确认","log.clearError":"清空失败：","log.cleared":"日志已清空","action.confirm":"再点一次确认还原","glass.simple":"已切换为轻量磨砂外观","glass.on":"已开启液态玻璃","glass.off":"已关闭液态玻璃，切换为轻量外观","cpu.note":"输入框显示目标上限。系统温控或模块降档可能降低实际上限，瞬时频率随负载变化。","lang.title":"语言","lang.auto":"跟随系统","lang.search":"搜索语言","lang.none":"未找到语言","lang.cancel":"取消","lang.top":"常用","lang.regional":"地区变体","lang.classical":"古典与人工语言","lang.fun":"趣味","lang.standard":"其他语言","input.bounds":"请输入 {min} 到 {max} 之间的整数","profile.changedTo":"已切换到{mode}","profile.switchingTo":"正在切换到{mode}…","profile.savedOff":"已保存{mode}，总开关仍关闭","live.chipAt":"芯片 {temp} °C，绊线 {limit} °C","live.skinAt":"机身 {temp} °C，绊线 {limit} °C","log.rowsTotal":"共 {count} 行","thermal.setValue":"{label}已设为 {temp} °C"};
-var pmIndex = [{"code":"zh_cn","nativeName":"简体中文","englishName":"Simplified Chinese","region":"中国大陆","zh":"简体中文","tag":"zh-CN","dir":"ltr","category":"standard"},{"code":"zh_tw","nativeName":"繁體中文","englishName":"Traditional Chinese","region":"台灣","zh":"繁体中文","tag":"zh-TW","dir":"ltr","category":"regional"},{"code":"en_us","nativeName":"English","englishName":"English","region":"United States","zh":"英语美国","tag":"en-US","dir":"ltr","category":"standard"},{"code":"ja_jp","nativeName":"日本語","englishName":"Japanese","region":"日本","zh":"日语","tag":"ja","dir":"ltr","category":"standard"},{"code":"ko_kr","nativeName":"한국어","englishName":"Korean","region":"대한민국","zh":"韩语","tag":"ko","dir":"ltr","category":"standard"},{"code":"fr_fr","nativeName":"français","englishName":"French","region":"France","zh":"法语","tag":"fr","dir":"ltr","category":"standard"},{"code":"de_de","nativeName":"Deutsch","englishName":"German","region":"Deutschland","zh":"德语","tag":"de","dir":"ltr","category":"standard"},{"code":"es_es","nativeName":"español","englishName":"Spanish","region":"España","zh":"西班牙语","tag":"es","dir":"ltr","category":"standard"},{"code":"pt_pt","nativeName":"português","englishName":"Portuguese","region":"Portugal","zh":"葡萄牙语葡萄牙","tag":"pt-PT","dir":"ltr","category":"standard"},{"code":"ru_ru","nativeName":"русский","englishName":"Russian","region":"Россия","zh":"俄语","tag":"ru","dir":"ltr","category":"standard"},{"code":"it_it","nativeName":"italiano","englishName":"Italian","region":"Italia","zh":"意大利语","tag":"it","dir":"ltr","category":"standard"},{"code":"ar_sa","nativeName":"العربية","englishName":"Arabic","region":"السعودية","zh":"阿拉伯语","tag":"ar","dir":"rtl","category":"standard"},{"code":"nl_nl","nativeName":"Nederlands","englishName":"Dutch","region":"Nederland","zh":"荷兰语","tag":"nl","dir":"ltr","category":"standard"},{"code":"pl_pl","nativeName":"polski","englishName":"Polish","region":"Polska","zh":"波兰语","tag":"pl","dir":"ltr","category":"standard"},{"code":"tr_tr","nativeName":"Türkçe","englishName":"Turkish","region":"Türkiye","zh":"土耳其语","tag":"tr","dir":"ltr","category":"standard"},{"code":"vi_vn","nativeName":"Tiếng Việt","englishName":"Vietnamese","region":"Việt Nam","zh":"越南语","tag":"vi","dir":"ltr","category":"standard"},{"code":"id_id","nativeName":"Bahasa Indonesia","englishName":"Indonesian","region":"Indonesia","zh":"印度尼西亚语","tag":"id","dir":"ltr","category":"standard"},{"code":"hi_in","nativeName":"हिन्दी","englishName":"Hindi","region":"भारत","zh":"印地语","tag":"hi","dir":"ltr","category":"standard"},{"code":"th_th","nativeName":"ไทย","englishName":"Thai","region":"ไทย","zh":"泰语","tag":"th","dir":"ltr","category":"standard"},{"code":"uk_ua","nativeName":"українська","englishName":"Ukrainian","region":"Україна","zh":"乌克兰语","tag":"uk","dir":"ltr","category":"standard"},{"code":"cs_cz","nativeName":"čeština","englishName":"Czech","region":"Česko","zh":"捷克语","tag":"cs","dir":"ltr","category":"standard"},{"code":"sk_sk","nativeName":"slovenčina","englishName":"Slovak","region":"Slovensko","zh":"斯洛伐克语","tag":"sk","dir":"ltr","category":"standard"},{"code":"sl_si","nativeName":"slovenščina","englishName":"Slovenian","region":"Slovenija","zh":"斯洛文尼亚语","tag":"sl","dir":"ltr","category":"standard"},{"code":"hu_hu","nativeName":"magyar","englishName":"Hungarian","region":"Magyarország","zh":"匈牙利语","tag":"hu","dir":"ltr","category":"standard"},{"code":"ro_ro","nativeName":"română","englishName":"Romanian","region":"România","zh":"罗马尼亚语","tag":"ro","dir":"ltr","category":"standard"},{"code":"bg_bg","nativeName":"български","englishName":"Bulgarian","region":"България","zh":"保加利亚语","tag":"bg","dir":"ltr","category":"standard"},{"code":"sr_sp","nativeName":"српски","englishName":"Serbian","region":"Србија","zh":"塞尔维亚语","tag":"sr","dir":"ltr","category":"standard"},{"code":"hr_hr","nativeName":"hrvatski","englishName":"Croatian","region":"Hrvatska","zh":"克罗地亚语","tag":"hr","dir":"ltr","category":"standard"},{"code":"bs_ba","nativeName":"bosanski","englishName":"Bosnian","region":"Bosna i Hercegovina","zh":"波斯尼亚语","tag":"bs","dir":"ltr","category":"standard"},{"code":"mk_mk","nativeName":"македонски","englishName":"Macedonian","region":"Северна Македонија","zh":"马其顿语","tag":"mk","dir":"ltr","category":"standard"},{"code":"sq_al","nativeName":"shqip","englishName":"Albanian","region":"Shqipëri","zh":"阿尔巴尼亚语","tag":"sq","dir":"ltr","category":"standard"},{"code":"el_gr","nativeName":"Ελληνικά","englishName":"Greek","region":"Ελλάδα","zh":"希腊语","tag":"el","dir":"ltr","category":"standard"},{"code":"sv_se","nativeName":"svenska","englishName":"Swedish","region":"Sverige","zh":"瑞典语","tag":"sv","dir":"ltr","category":"standard"},{"code":"da_dk","nativeName":"dansk","englishName":"Danish","region":"Danmark","zh":"丹麦语","tag":"da","dir":"ltr","category":"standard"},{"code":"fi_fi","nativeName":"suomi","englishName":"Finnish","region":"Suomi","zh":"芬兰语","tag":"fi","dir":"ltr","category":"standard"},{"code":"no_no","nativeName":"norsk bokmål","englishName":"Norwegian Bokmål","region":"Norge","zh":"书面挪威语","tag":"nb-NO","dir":"ltr","category":"standard"},{"code":"nn_no","nativeName":"norsk nynorsk","englishName":"Norwegian Nynorsk","region":"Noreg","zh":"挪威尼诺斯克语","tag":"nn","dir":"ltr","category":"standard"},{"code":"is_is","nativeName":"íslenska","englishName":"Icelandic","region":"Ísland","zh":"冰岛语","tag":"is","dir":"ltr","category":"standard"},{"code":"fo_fo","nativeName":"føroyskt","englishName":"Faroese","region":"Føroyar","zh":"法罗语","tag":"fo","dir":"ltr","category":"standard"},{"code":"lt_lt","nativeName":"lietuvių","englishName":"Lithuanian","region":"Lietuva","zh":"立陶宛语","tag":"lt","dir":"ltr","category":"standard"},{"code":"lv_lv","nativeName":"latviešu","englishName":"Latvian","region":"Latvija","zh":"拉脱维亚语","tag":"lv","dir":"ltr","category":"standard"},{"code":"et_ee","nativeName":"eesti","englishName":"Estonian","region":"Eesti","zh":"爱沙尼亚语","tag":"et","dir":"ltr","category":"standard"},{"code":"be_by","nativeName":"беларуская","englishName":"Belarusian","region":"Беларусь","zh":"白俄罗斯语","tag":"be","dir":"ltr","category":"standard"},{"code":"ca_es","nativeName":"català","englishName":"Catalan","region":"Espanya","zh":"加泰罗尼亚语","tag":"ca","dir":"ltr","category":"standard"},{"code":"eu_es","nativeName":"euskara","englishName":"Basque","region":"Espainia","zh":"巴斯克语","tag":"eu","dir":"ltr","category":"standard"},{"code":"gl_es","nativeName":"galego","englishName":"Galician","region":"España","zh":"加利西亚语","tag":"gl","dir":"ltr","category":"standard"},{"code":"cy_gb","nativeName":"Cymraeg","englishName":"Welsh","region":"Y Deyrnas Unedig","zh":"威尔士语","tag":"cy","dir":"ltr","category":"standard"},{"code":"ga_ie","nativeName":"Gaeilge","englishName":"Irish","region":"Éire","zh":"爱尔兰语","tag":"ga","dir":"ltr","category":"standard"},{"code":"gd_gb","nativeName":"Gàidhlig","englishName":"Scottish Gaelic","region":"An Rìoghachd Aonaichte","zh":"苏格兰盖尔语","tag":"gd","dir":"ltr","category":"standard"},{"code":"mt_mt","nativeName":"Malti","englishName":"Maltese","region":"Malta","zh":"马耳他语","tag":"mt","dir":"ltr","category":"standard"},{"code":"lb_lu","nativeName":"Lëtzebuergesch","englishName":"Luxembourgish","region":"Lëtzebuerg","zh":"卢森堡语","tag":"lb","dir":"ltr","category":"standard"},{"code":"eo_uy","nativeName":"Esperanto","englishName":"Esperanto","region":"Esperantujo","zh":"世界语","tag":"eo","dir":"ltr","category":"classical"},{"code":"ast_es","nativeName":"asturianu","englishName":"Asturian","region":"España","zh":"阿斯图里亚斯语","tag":"ast","dir":"ltr","category":"standard"},{"code":"oc_fr","nativeName":"occitan","englishName":"Occitan","region":"França","zh":"奥克语","tag":"oc","dir":"ltr","category":"standard"},{"code":"sc_it","nativeName":"sardu","englishName":"Sardinian","region":"Itàlia","zh":"萨丁语","tag":"sc","dir":"ltr","category":"standard"},{"code":"he_il","nativeName":"עברית","englishName":"Hebrew","region":"ישראל","zh":"希伯来语","tag":"he","dir":"rtl","category":"standard"},{"code":"fa_ir","nativeName":"فارسی","englishName":"Persian","region":"ایران","zh":"波斯语","tag":"fa","dir":"rtl","category":"standard"},{"code":"ur_pk","nativeName":"اردو","englishName":"Urdu","region":"پاکستان","zh":"乌尔都语","tag":"ur","dir":"rtl","category":"standard"},{"code":"bn_bd","nativeName":"বাংলা","englishName":"Bangla","region":"বাংলাদেশ","zh":"孟加拉语","tag":"bn","dir":"ltr","category":"standard"},{"code":"ms_my","nativeName":"Melayu","englishName":"Malay","region":"Malaysia","zh":"马来语","tag":"ms","dir":"ltr","category":"standard"},{"code":"fil_ph","nativeName":"Filipino","englishName":"Filipino","region":"Pilipinas","zh":"菲律宾语","tag":"fil","dir":"ltr","category":"standard"},{"code":"ta_in","nativeName":"தமிழ்","englishName":"Tamil","region":"இந்தியா","zh":"泰米尔语","tag":"ta","dir":"ltr","category":"standard"},{"code":"te_in","nativeName":"తెలుగు","englishName":"Telugu","region":"భారతదేశం","zh":"泰卢固语","tag":"te","dir":"ltr","category":"standard"},{"code":"kn_in","nativeName":"ಕನ್ನಡ","englishName":"Kannada","region":"ಭಾರತ","zh":"卡纳达语","tag":"kn","dir":"ltr","category":"standard"},{"code":"ml_in","nativeName":"മലയാളം","englishName":"Malayalam","region":"ഇന്ത്യ","zh":"马拉雅拉姆语","tag":"ml","dir":"ltr","category":"standard"},{"code":"mr_in","nativeName":"मराठी","englishName":"Marathi","region":"भारत","zh":"马拉地语","tag":"mr","dir":"ltr","category":"standard"},{"code":"gu_in","nativeName":"ગુજરાતી","englishName":"Gujarati","region":"ભારત","zh":"古吉拉特语","tag":"gu","dir":"ltr","category":"standard"},{"code":"pa_in","nativeName":"ਪੰਜਾਬੀ","englishName":"Punjabi","region":"ਭਾਰਤ","zh":"旁遮普语","tag":"pa","dir":"ltr","category":"standard"},{"code":"ne_np","nativeName":"नेपाली","englishName":"Nepali","region":"नेपाल","zh":"尼泊尔语","tag":"ne","dir":"ltr","category":"standard"},{"code":"si_lk","nativeName":"සිංහල","englishName":"Sinhala","region":"ශ්‍රී ලංකාව","zh":"僧伽罗语","tag":"si","dir":"ltr","category":"standard"},{"code":"my_mm","nativeName":"မြန်မာ","englishName":"Burmese","region":"မြန်မာ","zh":"缅甸语","tag":"my","dir":"ltr","category":"standard"},{"code":"km_kh","nativeName":"ខ្មែរ","englishName":"Khmer","region":"កម្ពុជា","zh":"高棉语","tag":"km","dir":"ltr","category":"standard"},{"code":"lo_la","nativeName":"ລາວ","englishName":"Lao","region":"ລາວ","zh":"老挝语","tag":"lo","dir":"ltr","category":"standard"},{"code":"mn_mn","nativeName":"монгол","englishName":"Mongolian","region":"Монгол","zh":"蒙古语","tag":"mn","dir":"ltr","category":"standard"},{"code":"ka_ge","nativeName":"ქართული","englishName":"Georgian","region":"საქართველო","zh":"格鲁吉亚语","tag":"ka","dir":"ltr","category":"standard"},{"code":"hy_am","nativeName":"հայերեն","englishName":"Armenian","region":"Հայաստան","zh":"亚美尼亚语","tag":"hy","dir":"ltr","category":"standard"},{"code":"az_az","nativeName":"azərbaycan","englishName":"Azerbaijani","region":"Azərbaycan","zh":"阿塞拜疆语","tag":"az","dir":"ltr","category":"standard"},{"code":"uz_uz","nativeName":"o‘zbek","englishName":"Uzbek","region":"Oʻzbekiston","zh":"乌兹别克语","tag":"uz","dir":"ltr","category":"standard"},{"code":"kk_kz","nativeName":"қазақ тілі","englishName":"Kazakh","region":"Қазақстан","zh":"哈萨克语","tag":"kk","dir":"ltr","category":"standard"},{"code":"ky_kg","nativeName":"кыргызча","englishName":"Kyrgyz","region":"Кыргызстан","zh":"吉尔吉斯语","tag":"ky","dir":"ltr","category":"standard"},{"code":"tg_tj","nativeName":"тоҷикӣ","englishName":"Tajik","region":"Тоҷикистон","zh":"塔吉克语","tag":"tg","dir":"ltr","category":"standard"},{"code":"tk_tm","nativeName":"türkmen dili","englishName":"Turkmen","region":"Türkmenistan","zh":"土库曼语","tag":"tk","dir":"ltr","category":"standard"},{"code":"tt_ru","nativeName":"татар","englishName":"Tatar","region":"Россия","zh":"鞑靼语","tag":"tt","dir":"ltr","category":"standard"},{"code":"ba_ru","nativeName":"башҡорт","englishName":"Bashkir","region":"Рәсәй","zh":"巴什基尔语","tag":"ba","dir":"ltr","category":"standard"},{"code":"ug_cn","nativeName":"ئۇيغۇرچە","englishName":"Uyghur","region":"جۇڭگو","zh":"维吾尔语","tag":"ug","dir":"rtl","category":"standard"},{"code":"bo_cn","nativeName":"བོད་སྐད་","englishName":"Tibetan","region":"རྒྱ་ནག","zh":"藏语","tag":"bo","dir":"ltr","category":"standard"},{"code":"yue_hk","nativeName":"粵語","englishName":"Cantonese","region":"香港","zh":"粤语 广东话","tag":"yue","dir":"ltr","category":"standard"},{"code":"as_in","nativeName":"অসমীয়া","englishName":"Assamese","region":"ভাৰত","zh":"阿萨姆语","tag":"as","dir":"ltr","category":"standard"},{"code":"or_in","nativeName":"ଓଡ଼ିଆ","englishName":"Odia","region":"ଭାରତ","zh":"奥里亚语","tag":"or","dir":"ltr","category":"standard"},{"code":"sd_pk","nativeName":"سنڌي","englishName":"Sindhi","region":"پاڪستان","zh":"信德语","tag":"sd","dir":"rtl","category":"standard"},{"code":"ps_af","nativeName":"پښتو","englishName":"Pashto","region":"افغانستان","zh":"普什图语","tag":"ps","dir":"rtl","category":"standard"},{"code":"ku_tr","nativeName":"kurdî (kurmancî)","englishName":"Kurdish","region":"Türkiye","zh":"库尔德语","tag":"ku","dir":"ltr","category":"standard"},{"code":"ckb_iq","nativeName":"کوردیی ناوەندی","englishName":"Central Kurdish","region":"عێراق","zh":"中库尔德语","tag":"ckb","dir":"rtl","category":"standard"},{"code":"yi_de","nativeName":"ייִדיש","englishName":"Yiddish","region":"ייִדיש","zh":"意第绪语","tag":"yi","dir":"rtl","category":"standard"},{"code":"jv_id","nativeName":"Jawa","englishName":"Javanese","region":"Indonesia","zh":"爪哇语","tag":"jv","dir":"ltr","category":"standard"},{"code":"su_id","nativeName":"Basa Sunda","englishName":"Sundanese","region":"Basa Indonesia","zh":"巽他语","tag":"su","dir":"ltr","category":"standard"},{"code":"ceb_ph","nativeName":"Cebuano","englishName":"Cebuano","region":"Philippines","zh":"宿务语","tag":"ceb","dir":"ltr","category":"standard"},{"code":"af_za","nativeName":"Afrikaans","englishName":"Afrikaans","region":"Suid-Afrika","zh":"南非荷兰语","tag":"af","dir":"ltr","category":"standard"},{"code":"sw_tz","nativeName":"Kiswahili","englishName":"Swahili","region":"Tanzania","zh":"斯瓦希里语","tag":"sw","dir":"ltr","category":"standard"},{"code":"am_et","nativeName":"አማርኛ","englishName":"Amharic","region":"ኢትዮጵያ","zh":"阿姆哈拉语","tag":"am","dir":"ltr","category":"standard"},{"code":"so_so","nativeName":"Soomaali","englishName":"Somali","region":"Soomaaliya","zh":"索马里语","tag":"so","dir":"ltr","category":"standard"},{"code":"ha_ng","nativeName":"Hausa","englishName":"Hausa","region":"Nijeriya","zh":"豪萨语","tag":"ha","dir":"ltr","category":"standard"},{"code":"ig_ng","nativeName":"Asụsụ Igbo","englishName":"Igbo","region":"Naịjịrịa","zh":"伊博语","tag":"ig","dir":"ltr","category":"standard"},{"code":"yo_ng","nativeName":"Èdè Yorùbá","englishName":"Yoruba","region":"Nàìjíríà","zh":"约鲁巴语","tag":"yo","dir":"ltr","category":"standard"},{"code":"zu_za","nativeName":"isiZulu","englishName":"Zulu","region":"iNingizimu Afrika","zh":"祖鲁语","tag":"zu","dir":"ltr","category":"standard"},{"code":"xh_za","nativeName":"IsiXhosa","englishName":"Xhosa","region":"EMzantsi Afrika","zh":"科萨语","tag":"xh","dir":"ltr","category":"standard"},{"code":"mg_mg","nativeName":"Malagasy","englishName":"Malagasy","region":"Madagasikara","zh":"马拉加斯语","tag":"mg","dir":"ltr","category":"standard"},{"code":"rw_rw","nativeName":"Ikinyarwanda","englishName":"Kinyarwanda","region":"U Rwanda","zh":"卢旺达语","tag":"rw","dir":"ltr","category":"standard"},{"code":"sn_zw","nativeName":"chiShona","englishName":"Shona","region":"Zimbabwe","zh":"绍纳语","tag":"sn","dir":"ltr","category":"standard"},{"code":"st_za","nativeName":"Sesotho","englishName":"Southern Sotho","region":"Afrika Borwa","zh":"南索托语","tag":"st","dir":"ltr","category":"standard"},{"code":"ny_mw","nativeName":"Nyanja","englishName":"Nyanja","region":"MW","zh":"齐切瓦语","tag":"ny","dir":"ltr","category":"standard"},{"code":"mi_nz","nativeName":"Māori","englishName":"Māori","region":"Aotearoa","zh":"毛利语","tag":"mi","dir":"ltr","category":"standard"},{"code":"sm_ws","nativeName":"Gagana Samoa","englishName":"Samoan","region":"Samoa","zh":"萨摩亚语","tag":"sm","dir":"ltr","category":"standard"},{"code":"fj_fj","nativeName":"Na Vosa Vakaviti","englishName":"Fijian","region":"Viti","zh":"斐济语","tag":"fj","dir":"ltr","category":"standard"},{"code":"ht_ht","nativeName":"Kreyòl Ayisyen","englishName":"Haitian Creole","region":"HT","zh":"海地克里奥尔语","tag":"ht","dir":"ltr","category":"standard"},{"code":"qu_pe","nativeName":"Runasimi","englishName":"Quechua","region":"Perú","zh":"克丘亚语","tag":"qu","dir":"ltr","category":"standard"},{"code":"gn_py","nativeName":"Avañe’ẽ","englishName":"Guarani","region":"Paraguái","zh":"瓜拉尼语","tag":"gn","dir":"ltr","category":"standard"},{"code":"sa_in","nativeName":"संस्कृत भाषा","englishName":"Sanskrit","region":"भारतः","zh":"梵语","tag":"sa","dir":"ltr","category":"classical"},{"code":"scn_it","nativeName":"sicilianu","englishName":"Sicilian","region":"Italia","zh":"西西里语","tag":"scn","dir":"ltr","category":"standard"},{"code":"zh_hk","nativeName":"繁體中文","englishName":"Traditional Chinese","region":"香港","zh":"香港繁体","tag":"zh-HK","dir":"ltr","category":"regional"},{"code":"lzh","nativeName":"文言","englishName":"Classical Chinese","region":"華夏","zh":"文言文","tag":"lzh","dir":"ltr","category":"classical"},{"code":"en_gb","nativeName":"English","englishName":"English","region":"United Kingdom","zh":"英语英国","tag":"en-GB","dir":"ltr","category":"regional"},{"code":"en_au","nativeName":"English","englishName":"English","region":"Australia","zh":"英语澳大利亚","tag":"en-AU","dir":"ltr","category":"regional"},{"code":"en_ca","nativeName":"English","englishName":"English","region":"Canada","zh":"英语加拿大","tag":"en-CA","dir":"ltr","category":"regional"},{"code":"en_nz","nativeName":"English","englishName":"English","region":"New Zealand","zh":"英语新西兰","tag":"en-NZ","dir":"ltr","category":"regional"},{"code":"la_la","nativeName":"Lingua Latina","englishName":"Latin","region":"Latium","zh":"拉丁语","tag":"la","dir":"ltr","category":"classical"},{"code":"tok","nativeName":"toki pona","englishName":"Toki Pona","region":"ma pona","zh":"道本语","tag":"tok","dir":"ltr","category":"classical"},{"code":"jbo_en","nativeName":"la .lojban.","englishName":"Lojban","region":"la jbogu'e","zh":"逻辑语","tag":"jbo","dir":"ltr","category":"classical"},{"code":"ang","nativeName":"Ænglisc","englishName":"Old English","region":"Englaland","zh":"古英语","tag":"ang","dir":"ltr","category":"classical"},{"code":"haw_us","nativeName":"ʻŌlelo Hawaiʻi","englishName":"Hawaiian","region":"Hawaiʻi","zh":"夏威夷语","tag":"haw","dir":"ltr","category":"standard"},{"code":"en_pt","nativeName":"Pirate Speak","englishName":"Pirate English","region":"Seven Seas","zh":"海盗英语","tag":"en","dir":"ltr","category":"fun"},{"code":"lol_us","nativeName":"LOLCAT","englishName":"Cat Speak","region":"Cat Kingdom","zh":"喵星语","tag":"en","dir":"ltr","category":"fun"},{"code":"en_ws","nativeName":"Shakespearean English","englishName":"Early Modern English","region":"The Globe","zh":"莎士比亚英语","tag":"en","dir":"ltr","category":"fun"},{"code":"en_ud","nativeName":"ɥsᴉlƃuƎ","englishName":"Upside Down English","region":"uʍoᗡ ǝpᴉsd∩","zh":"倒转英语","tag":"en","dir":"ltr","category":"fun"},{"code":"tlh_aa","nativeName":"tlhIngan Hol","englishName":"Klingon","region":"Qo’noS","zh":"克林贡语","tag":"tlh","dir":"ltr","category":"classical"},{"code":"pt_br","nativeName":"português","englishName":"Portuguese","region":"Brasil","zh":"葡萄牙语巴西","tag":"pt-BR","dir":"ltr","category":"regional"},{"code":"fr_ca","nativeName":"français","englishName":"French","region":"Canada","zh":"法语加拿大","tag":"fr-CA","dir":"ltr","category":"regional"},{"code":"fr_ch","nativeName":"français","englishName":"French","region":"Suisse","zh":"法语瑞士","tag":"fr-CH","dir":"ltr","category":"regional"},{"code":"es_mx","nativeName":"español","englishName":"Spanish","region":"México","zh":"西班牙语墨西哥","tag":"es-MX","dir":"ltr","category":"regional"},{"code":"es_ar","nativeName":"español","englishName":"Spanish","region":"Argentina","zh":"西班牙语阿根廷","tag":"es-AR","dir":"ltr","category":"regional"},{"code":"es_cl","nativeName":"español","englishName":"Spanish","region":"Chile","zh":"西班牙语智利","tag":"es-CL","dir":"ltr","category":"regional"},{"code":"de_at","nativeName":"Deutsch","englishName":"German","region":"Österreich","zh":"德语奥地利","tag":"de-AT","dir":"ltr","category":"regional"},{"code":"de_ch","nativeName":"Deutsch","englishName":"German","region":"Schweiz","zh":"德语瑞士","tag":"de-CH","dir":"ltr","category":"regional"},{"code":"nl_be","nativeName":"Nederlands","englishName":"Dutch","region":"België","zh":"荷兰语比利时","tag":"nl-BE","dir":"ltr","category":"regional"},{"code":"zh_sg","nativeName":"简体中文","englishName":"Simplified Chinese","region":"新加坡","zh":"新加坡简体","tag":"zh-SG","dir":"ltr","category":"regional"}];
+var pmBase = {"app.theme":"切换深浅色","master.title":"模块总开关","master.hint":"应用全部参数，或还原原值","state.loading":"读取中","state.restore":"恢复","tiles.peak":"最高温度","tiles.memory":"可用内存","nav.title":"主导航","nav.performance":"性能","nav.thermal":"温控","nav.memory":"内存","nav.schedule":"调度","nav.system":"系统","profile.title":"性能档位","profile.note":"各档均保留系统温控。","profile.overdrive":"狂暴","profile.warning":"请求 CPU、GPU 与总线最高档，实际频率受系统保护限制。","cpu.title":"CPU 频率上限","bus.title":"总线","thermal.title":"温度与保护","thermal.peak":"芯片最高温度","thermal.live":"实时读数","thermal.chip":"芯片绊线","thermal.chipHint":"CPU 与 GPU 分别监测，85–95°C","input.less":"降低","thermal.chipTrip":"芯片绊线温度","input.more":"提高","thermal.skin":"辅助温区阈值","thermal.skinHint":"取多个辅助传感器的最高读数，45–55°C","thermal.skinTrip":"辅助温区阈值（°C）","thermal.joyose":"抑制 Joyose 云控","thermal.joyoseHint":"停用 com.xiaomi.joyose 防止游戏限频","thermal.note":"CPU 或 GPU 达到芯片阈值、DDR 达 90°C 或辅助温区达到阈值时，模块释放性能请求。芯片与 DDR 回落 5°C、辅助温区回落 3°C，并持续 15 秒后自动恢复原档。","thermal.zones":"软温控温区","thermal.spoof":"温度伪装","thermal.tier":"温度伪装档位","thermal.off":"关闭","thermal.lock":"仅框架锁","thermal.normal":"普通","thermal.max":"极致","thermal.details":"温度明细","memory.clean":"内存回收","memory.live":"内存实况","memory.action":"温和整理页面缓存与 ZRAM","memory.note":"仅回收干净页缓存并按 512 MB 分批尝试 ZRAM 回写（内核支持时），不拉高 min_free_kbytes，避免界面卡死。","scheduler.title":"调度器","scheduler.walt":"WALT 提频","system.appearance":"界面外观","glass.title":"液态玻璃","glass.hint":"开启光学折射底栏、晶莹水滴开关与弹性动效","system.status":"运行状态","system.actions":"操作","log.open":"查看模块日志","log.export":"导出完整诊断日志 TXT","system.restore":"恢复已记录的原值","log.note":"导出的 TXT 包含 10 节诊断数据和筛选过的日志。分享前请检查文件内容，确认没有个人信息。","log.query":"搜索关键字…","log.search":"搜索日志","log.rows":"日志行数","log.short":"200 行","log.long":"500 行","log.all":"全部","log.test":"运行体检","log.copy":"复制","log.txt":"导出 TXT","log.clear":"清空","system.note":"小米平板 8 Pro 专用 · 保留原厂温控与传感器读数。","help.title":"参数说明","cpu.max0":"小核上限","help.max0":"频率请求值受系统温控限制。","cpu.max6":"大核上限","help.max6":"频率请求值受系统温控限制。","cpu.min0":"小核底频","help.min0":"频率请求值受系统温控限制。","cpu.min6":"大核底频","help.min6":"频率请求值受系统温控限制。","cpu.both":"两簇同时生效","help.governor":"决定 CPU 频率调度策略。\n**performance**：恒定顶频，狂暴/极限档默认。\n**walt**：按负载窗口预测提频。\n**schedutil**：按利用率线性调频。","gpu.level":"GPU 性能档位","gpu.levelHint":"0 = 1100 MHz，数字越大上限越低","help.gpuLevel":"0 为最高档，系统温控可能限制实际频率。","gpu.min":"GPU 最低档位","gpu.minHint":"0 = 请求 GPU 最高档","help.gpuMin":"0 请求 GPU 最高档，实际频率由系统决定。","gpu.idle":"GPU 空闲计时","gpu.idleHint":"越大越不容易降频","help.idle":"GPU 空闲计时器（微秒）。","gpu.ifpc":"GPU 空闲省电 IFPC","gpu.ifpcHint":"控制帧间低功耗状态","help.ifpc":"默认保留驱动的帧间低功耗设置。","bus.ddr":"DDR 下限","bus.votes":"memlat / bwmon 投票","help.ddr":"内存带宽的保底频率，4761000 是 LPDDR5X 规格上限。","bus.llcc":"LLCC 下限","help.llcc":"最后一级缓存保底频率，1211000 为满频。","mem.min":"最小空闲内存","help.free":"内核为紧急分配预留的内存水位（KB），防杀后台的第一道防线。\n**调大**：更抗内存峰值冲击，降低桌面被系统回收的概率。\n**代价**：可直接分配的常规内存变少。\n8 GB 机型不建议低于默认值。","mem.frag":"碎片阈值","help.frag":"内存碎片到什么程度就触发整理（0-1000），卡顿和它有关。\n**调低**：更早整理碎片，大块内存分配更容易成功。\n**代价**：后台多花一点 CPU。\n配合「后台压缩」一起看，两个都是让大块分配不卡的手段。","mem.compact":"后台压缩","help.compact":"后台空闲时整理内存的积极程度（0-100）。\n**调高**：前台分配大块内存时的卡顿越少，游戏加载更稳。\n**调太高**：后台一直干活，常驻耗电。\n建议幅度 5-10 步地试，感知到卡顿再加。","mem.ttl":"MGLRU 最短驻留","help.ttl":"新调入的内存页在这个时间内保证不被回收（毫秒）。\n**调大**：游戏资源等缓存不被反复丢弃重读，切后台回来不重载。\n**内存紧张时调太大**：可回收页变少，反而更容易杀后台。\n保持默认即可，切换重载明显才加。","sched.slice":"基础时间片","help.slice":"每个任务在一个窗口内被评估负载的时长（纳秒），影响频率升降的脾气。\n**调大**：负载统计更平滑，频率升降更保守、更省电。\n**调小**：响应更快，但更容易抖动。\n一般不动它。","sched.migration":"迁移代价","help.migration":"任务跨核迁移的虚拟代价，调度器据此决定挪不挪核。\n**调大**：少挪核，缓存命中率更高，重载更稳。\n**调小**：更积极挑空闲核，响应快。\n大小核切换频繁的场景（游戏+后台下载）影响最明显。","sched.foreground":"前台最低提升","help.foreground":"前台任务最低按多少利用率给频（0-100），**「跟手」的主要开关**。\n设 40 = 调度器把前台当作至少 40% 的负载来喂频率。\n**调高**：冷启动、滑动提频更快更稳，更耗电。\n**调低**：省电，但轻负载会觉得「肉」。","sched.background":"后台频率上限","help.background":"后台任务最多按多少利用率给频（0-100）。\n**压低**：后台下载/同步的负载信号被截断，不再抢前台的性能。\n附带省电，后台任务只是变慢、不会被杀。\n前台流畅度受后台干扰时先动这里。","sched.rt":"RT 最低提升","help.rt":"实时（RT）线程的最低利用率下限，普通 uclamp 管不到它们。\nRT 线程是音频、触控这类「不能卡」的关键路径。\n**调高**：这类线程响应更有保障，代价是整体功耗。\n一般保持默认，除非明确在调音频/触控延迟。","walt.input":"触摸提频时长","help.input":"手指落屏后强制提频的持续时间（毫秒）。狂暴档默认 1000 ms。","walt.ed":"ED 提频","help.ed":"事件到来时的额外负载注入比例。狂暴档拉满 100。","walt.threshold":"大核上迁阈值","help.threshold":"负载超过该百分比即迁移到大核。越低越激进，狂暴档默认 40，极限档默认 45。","walt.sleep":"禁用 CPU 深睡","help.sleep":"禁止 CPU 进入深睡省电状态，消除高帧游戏唤醒微卡顿。","system.watchdog":"看门狗超时","system.timeout":"system_server 被杀阈值","help.watchdog":"system_server 连续无响应多久判定为系统僵死（毫秒）。\n仅用于辅助抓取卡死现场，不影响日常性能或温控。\n一般保持默认即可，无需手动调整。","system.refresh":"刷新率","help.refresh":"屏幕刷新率（Hz），144 只在支持的应用里生效。\n**省电选 60/120，流畅选 144**：系统灭屏或省电时会自动回落。\n写入系统设置数据库；部分 ROM 会在息屏时静默改回，属系统行为。","error.busy":"有其他操作正在执行，请稍后重试","error.guard":"守护进程不可用，请检查状态","error.rom":"当前系统或预设不支持热表接管","error.disabled":"模块已禁用","error.cooling":"保护中，等待有效温度持续回落后再调整","error.config":"配置保存失败","error.apply":"应用失败，已进入保护状态","error.restore":"恢复未完成，请检查日志并重试","error.table":"热表未确认生效，已请求恢复","error.key":"未知参数","error.number":"不是有效数字","error.range":"超出允许范围","error.write":"写入被内核拒绝","error.governor":"不支持该调度器","error.reject":"内核未接受该调度器","error.master":"模块处于关闭状态，请先打开总开关","error.spoof":"伪装应用失败：温区分类为空","error.value":"取值不合法","error.missing":"缺少参数","error.export":"日志导出失败，请检查存储权限","error.partial":"部分参数未生效，请查看日志","error.readback":"写入未生效（读回 {value}）","error.failed":"写入失败 ","input.accepted":"内核只接受 ","input.skipped":"已应用，部分可选节点被跳过","input.unknown":"写入结果未确认","input.aligned":"已对齐到可用频点 ","input.info":" 说明","input.decrease":" 减少","input.increase":" 增加","input.failed":"未写入","input.rounded":"已对齐","input.clamped":"被钳制","input.applied":"已生效","status.normal":"正常运行","desc.normal":"守护运行中，保留系统温控。","status.hot":"接近绊线","desc.hot":"接近温度阈值，达到阈值后将释放性能请求。","status.pending":"还原未完成","desc.pending":"请重试还原并检查失败日志。","status.drift":"上限偏离设定","desc.drift":"实际频率上限高于设定，请核对运行状态。","status.sensors":"温度读数不完整","desc.sensors":"请检查 CPU、GPU、DDR 和辅助温区读数。","status.tripped":"保护已触发","desc.tripped":"温度保护会在稳定冷却后自动恢复。其他故障请关闭并检查日志。","status.off":"已关闭","desc.off":"性能请求已关闭。请核对还原日志。","desc.disabled":"请在 KernelSU 管理器中启用本模块。","status.dead":"守护未运行","desc.dead":"守护进程不在，频率将被系统逐步压回。","status.partial":"部分参数未生效","desc.partial":"实际上限低于设定值，正在被系统调整。","status.spoof":"保护降级中","desc.spoof":"热状态显示可能偏离真实温度，请留意独立传感器与机身读数。","action.restart":"重启守护","action.retry":"重新应用","action.disable":"还原并关闭","error.incomplete":"状态不完整，请检查设备节点。","profile.save":"省电","profile.balanced":"均衡","profile.extreme":"极限","error.sensors":"温控服务或关键读数不可用，无法确认状态。","live.ceiling":"，当前上限 ","live.cooling":"过温降档中（","live.stage":"级）","live.recover":"，温度回落会自动升回。","live.partial":"部分参数未生效，请查看日志。","live.target":"设定 ","live.actual":" GHz，实际上限 ","live.missing":"内核无此节点","live.disabled":"已停用 ","live.zones":" 个温区 · 热表 ","live.scenes":" 场景","live.kernel":"系统温控下仅可选择关闭或仅框架锁","live.framework":"仅框架锁 · 不损失任何传感器读数 · 框架锁","live.on":"已上","live.off":"未上","live.active":"生效中 ","live.chipTrip":" 个温区 · 芯片绊线","live.retained":"依赖保留读数","live.part":"部分有效","live.lock":" · 框架锁","live.inactive":"未启用","live.peak":"芯片最高","live.board":" · 主板代用 ","live.surface":" · 辅助温区 ","live.battery":"° · 电池 ","temperature.cpu":"CPU 结温","temperature.gpu":"GPU 温度","temperature.board":"主板代用","temperature.skin":"辅助温区","temperature.total":"主板综合","temperature.battery":"电池","memory.free":"空闲","memory.available":"可用","memory.cma":"CMA 空闲","live.gov0":"小核调度","live.gov6":"大核调度","live.gpuMax":"GPU 上限","live.gpuMin":"GPU 底频","live.stopped":"未运行","live.drift":"偏离 ","live.absent":"缺读数 ","live.match":"10 项策略一致","state.title":"状态","state.enabled":"已开启","state.disabled":"被禁用","state.guard":"守护进程","state.stopped":"已停止","state.pid":"运行中 (pid {value})","state.table":"热表","state.unconfirmed":"未确认接管","state.scenes":"场景热表数","state.count":" 张","state.verify":"狂暴目标核对","state.lock":"sconfig 锁","state.running":"运行中","state.cpuMin":"CPU 底频","state.zones":"温区","state.zoneOff":" 已停用","state.gpuThermal":"GPU 热限档","state.gpuMin":"GPU 最低档","state.level":"（档位 {value}）","state.gpuMax":"GPU 硬顶","state.target":"降档目标","state.none":"无","state.trip":"温度绊线","state.tier":"伪装档位","state.ufs":"UFS 寿命","state.blocks":"（保留块 {value}）","state.conflicts":"冲突模块","state.units":" 个（{value}）","state.check":"见体检","state.empty":"未发现","state.failed":"读取状态失败","theme.light":"切换到浅色","theme.dark":"切换到深色","profile.spec":"3.53/4.32 GHz · GPU 1100 MHz","profile.lock":" · GPU 最高档","profile.partial":"已切档，部分参数未生效","action.busy":"处理中","action.restored":"已还原并关闭，重新开启仍需满足冷却条件","action.applied":"已重新应用全部参数","master.apply":"正在应用…","master.restore":"正在还原…","master.applying":"正在应用全部参数…","master.restoring":"正在还原原值…","master.only":"本次仅执行还原，模块仍关闭","master.partial":"已开启，部分参数未生效","master.default":"应用到设备，或还原原值","master.done":"已应用到设备","master.reset":"已执行还原","master.off":"已关闭并恢复原值","thermal.joyOff":"已停用 Joyose 云控","thermal.joyOn":"已恢复 Joyose","memory.cleaning":"整理中…","memory.freed":"整理完成，释放约 ","memory.cleaned":"整理完成","thermal.system":"软温控已交还系统","spoof.off":"温度伪装已关闭，全部温区恢复真实读数","spoof.lock":"仅框架锁：系统看到热状态正常，内核温控不受影响","spoof.normal":"普通伪装已请求，请核对有效数量","spoof.max":"极致伪装已请求，部分温度不可观测","spoof.changed":"已切换","filter.error":"异常","filter.restore":"还原","filter.down":"降档","filter.guard":"守护","filter.apply":"应用","filter.spoof":"伪装","log.diag":"10 节运行体检","log.noDiag":"(没有匹配的体检结果)","log.empty":"(该过滤条件下没有日志行)","log.nothing":"当前没有可复制的内容","log.copied":"已复制当前内容","log.copyError":"复制失败，请使用导出 TXT","log.copyDone":"已复制当前","log.result":"体检结果","log.title":"日志","log.exported":"诊断文件已保存，分享前请检查内容 · ","log.error":"导出失败：","log.download":"已触发浏览器 TXT 下载","log.live":"实时","log.confirm":"再点确认","log.clearError":"清空失败：","log.cleared":"日志已清空","action.confirm":"再点一次确认还原","glass.simple":"已切换为轻量磨砂外观","glass.on":"已开启液态玻璃","glass.off":"已关闭液态玻璃，切换为轻量外观","cpu.note":"输入框显示目标上限。系统温控或模块降档可能降低实际上限，瞬时频率随负载变化。","lang.title":"语言","lang.auto":"跟随系统","input.bounds":"请输入 {min} 到 {max} 之间的整数","profile.changedTo":"已切换到{mode}","profile.switchingTo":"正在切换到{mode}…","profile.savedOff":"已保存{mode}，总开关仍关闭","live.chipAt":"芯片 {temp} °C，绊线 {limit} °C","live.skinAt":"机身 {temp} °C，绊线 {limit} °C","log.rowsTotal":"共 {count} 行","thermal.setValue":"{label}已设为 {temp} °C","feedback.title":"反馈问题","feedback.quick":"反馈问题","feedback.hint":"点「给作者写邮件」，我会把最近的日志填进草稿，并尝试附上完整 TXT。","feedback.privacy":"发送前请检查内容。只有你点发送，作者才会收到。","feedback.busy":"正在整理日志…","feedback.again":"重新导出","feedback.ready":"日志已保存","feedback.downloads":"打开下载目录","feedback.noFolder":"请在文件管理器的「下载」中查找。","feedback.mail":"给作者写邮件 ↗","feedback.copyMail":"复制邮箱","feedback.copyRepo":"复制链接","feedback.copied":"已复制","feedback.failed":"请长按复制","feedback.unavailable":"无法打开应用，请复制地址后手动打开。","feedback.attached":"已请求添加日志和附件，请在草稿中检查。","feedback.inline":"已请求把最近的日志填入正文，未附加文件。","log.other":"其他 {count}"};
+var pmIndex = [{"code":"zh_cn","nativeName":"简体中文","englishName":"Simplified Chinese","region":"中国大陆","zh":"简体中文","tag":"zh-CN","dir":"ltr","category":"standard"},{"code":"zh_tw","nativeName":"繁體中文","englishName":"Traditional Chinese","region":"台灣","zh":"繁体中文","tag":"zh-TW","dir":"ltr","category":"regional"},{"code":"en_us","nativeName":"English","englishName":"English","region":"United States","zh":"英语","tag":"en-US","dir":"ltr","category":"standard"},{"code":"lzh","nativeName":"文言文","englishName":"Classical Chinese","region":"華夏","zh":"文言文","tag":"lzh","dir":"ltr","category":"classical"},{"code":"en_pt","nativeName":"Pirate Speak","englishName":"Pirate English","region":"Seven Seas","zh":"海盗语","tag":"en","dir":"ltr","category":"fun"}];
 var pmDict = pmBase, pmChoice = "auto", pmLang = pmIndex[0];
 function tr(id, args) {
   var value = pmDict[id];
@@ -841,9 +881,8 @@ function tr(id, args) {
 }
 var pmLanguages = (function () {
   var root = document.documentElement, byId = function (id) { return document.getElementById(id); };
-  var sheet = byId("languageSheet"), search = byId("languageSearch"), list = byId("languageList");
-  var group = "all", returnFocus, serial = 0;
-  var popular = ["zh_cn","zh_tw","zh_hk","en_us","ja_jp","ko_kr","es_es","fr_fr","de_de","ru_ru","ar_sa","pt_br"];
+  var sheet = byId("languageSheet"), list = byId("languageList");
+  var returnFocus, serial = 0;
   var labels = {}, bindings = [];
   // Bind the original static text nodes once. Preserve nested emphasis and event handlers.
   Object.keys(pmBase).forEach(function (key) { labels[pmBase[key]] = key; });
@@ -870,25 +909,15 @@ var pmLanguages = (function () {
     for (var i=0; i<tags.length; i++) {
       var tag = String(tags[i]).toLowerCase().replace(/_/g,"-");
       var lang = tag.split("-")[0];
-      if (lang === "zh") {
-        if (/-hk|-mo/.test(tag)) return "zh_hk";
-        if (/-hant|-tw/.test(tag)) return "zh_tw";
-        return /-sg/.test(tag) ? "zh_sg" : "zh_cn";
-      }
-      lang = ({iw:"he",in:"id",no:"nb",tl:"fil",ji:"yi"})[lang] || lang;
-      var exact = pmIndex.find(function (it) { return it.category !== "fun" && it.tag.toLowerCase() === tag; });
-      if (exact) return exact.code;
-      var base = pmIndex.find(function (it) { return it.category !== "fun" && it.tag.split("-")[0] === lang; });
-      if (base) return base.code;
+      if (lang === "zh") return /-(hant|tw|hk|mo)\b/.test(tag) && !/-hans\b/.test(tag) ? "zh_tw" : "zh_cn";
+      if (lang === "en") return "en_us";
+      if (lang === "lzh") return "lzh";
     }
     return "en_us";
   }
-  function fold(x) {
-    return x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f\s_.-]/g,"");
-  }
-  function title(it) { return it.nativeName+" · "+it.region; }
+  function title(it) { return it.nativeName; }
   function draw() {
-    var query = fold(search.value), count = 0, frag = document.createDocumentFragment();
+    var frag = document.createDocumentFragment();
     list.textContent = "";
     function add(it, auto) {
       var code = auto ? "auto" : it.code;
@@ -899,31 +928,19 @@ var pmLanguages = (function () {
       var name = el("b",null,auto ? tr("lang.auto") : title(it));
       if (!auto) { name.lang = it.tag; name.dir = it.dir; }
       stack.appendChild(name);
-      var sub = el("small",null,auto ? title(it) : it.englishName+" · "+it.code);
+      var label = pmLang.code.indexOf("en_")===0 ? it.englishName : it.zh;
+      if (pmLang.code==="zh_tw" || pmLang.code==="lzh") label = ["簡體中文","繁體中文","英語","文言文","海盜語"][pmIndex.indexOf(it)];
+      var sub = el("small",null,auto ? title(it) : label);
       sub.dir = "auto";
-      stack.appendChild(sub);
+      if (auto || (it.code==="en_pt" || it.code==="lzh") && label!==title(it)) stack.appendChild(sub);
       item.appendChild(stack);
       item.appendChild(el("span","language-tick",pmChoice === code ? "✓" : ""));
       frag.appendChild(item);
     }
-    if (!query && group==="all") add(byCode(detect()),true);
-    var seen = new Set();
-    ["top","fun","standard","regional","classical"].forEach(function (key) {
-      if (group!=="all" && group!==key) return;
-      var entries = key==="top" ? popular.map(byCode) : pmIndex.filter(function (it) {return it.category===key;});
-      entries = entries.filter(function (it) {
-        return it && !seen.has(it.code) && fold([it.nativeName,it.englishName,it.region,it.code,it.zh,it.tag].join(" ")).includes(query);
-      });
-      if (!entries.length) return;
-      if (key!=="top") entries.sort(function(a,b){return a.englishName.localeCompare(b.englishName);});
-      frag.appendChild(el("h3",null,tr("lang."+key)));
-      entries.forEach(function (it) {seen.add(it.code); add(it,false);count++;});
-    });
-    if (!count) frag.appendChild(el("p",null,tr("lang.none")));
+    add(byCode(detect()), true);
+    pmIndex.forEach(function(it) { add(it,false); });
     list.appendChild(frag);
     list.scrollTop = 0;
-    byId("languageCount").textContent = count===pmIndex.length ? count : count+" / "+pmIndex.length;
-    byId("languageFilters").querySelectorAll("button").forEach(function (b) {b.setAttribute("aria-pressed",String(b.dataset.group===group));});
   }
   function repaint() {
     clearTimeout(toastT);
@@ -931,6 +948,7 @@ var pmLanguages = (function () {
     root.lang = pmLang.tag;
     root.dir = pmLang.dir;
     bindings.forEach(function (update) { update(); });
+    paintFeedback();
     byId("languageValue").textContent = (pmChoice==="auto" ? tr("lang.auto")+" · " : "") + title(pmLang);
     byId("languageButton").title = tr("lang.title")+" · "+title(pmLang);
     applyTheme(root.dataset.theme,false);
@@ -964,15 +982,16 @@ var pmLanguages = (function () {
   }
   function open(e) {
     returnFocus = e.currentTarget;
-    group = "all";search.value = "";
-    sheet.hidden=false;
+    clearTimeout(sheet._closeTimer); sheet.hidden=false; sheet.inert=false;
     document.querySelector(".wrap").setAttribute("inert","");
     document.body.style.overflow="hidden";
-    draw(); sheet.classList.add("show");
+    draw(); void sheet.offsetHeight; sheet.classList.add("show");
     byId("languageClose").focus({preventScroll:true});
   }
   function close() {
-    ++serial; sheet.classList.remove("show");sheet.hidden=true;
+    ++serial; sheet.classList.remove("show"); sheet.inert=true;
+    if (pmReduced) sheet.hidden=true;
+    else sheet._closeTimer=setTimeout(function(){sheet.hidden=true;},260);
     document.querySelector(".wrap").removeAttribute("inert");
     document.body.style.overflow="";
     if (returnFocus) returnFocus.focus({preventScroll:true});
@@ -1007,20 +1026,20 @@ var pmLanguages = (function () {
   list.addEventListener("click",function(e){
     var b=e.target.closest("[data-language]"); if(b) select(b.dataset.language,true);
   });
-  search.addEventListener("input",draw);
-  byId("languageFilters").addEventListener("click",function(e){
-    if(e.target.dataset.group){group=e.target.dataset.group;draw();}
-  });
   byId("languageButton").addEventListener("click",open);
   byId("languageSettings").addEventListener("click",open);
   byId("languageClose").addEventListener("click",close);
   sheet.addEventListener("click",function(e){if(e.target===sheet) close();});
-  document.addEventListener("keydown",function(e){if(!sheet.hidden && e.key==="Escape") close();});
+  document.addEventListener("keydown",function(e){if(sheet.classList.contains("show") && e.key==="Escape") close();});
   window.addEventListener("languagechange",function(){if(pmChoice==="auto") select("auto",false);});
   function start() {
     var saved;
     try { saved=localStorage.getItem("pianoMaxLanguage"); } catch(e) {}
-    select(byCode(saved) ? saved : "auto",false);
+    if (saved && !byCode(saved) && saved!=="auto") {
+      saved = /^zh_(hk|mo)$/.test(saved) ? "zh_tw" : saved==="zh_sg" ? "zh_cn" : /^en_/.test(saved) ? "en_us" : "auto";
+      try { localStorage.setItem("pianoMaxLanguage",saved); } catch(e) {}
+    }
+    select(saved || "auto",false);
   }
   return {start:start,select:select};
 })();
@@ -1510,7 +1529,6 @@ function makeRows(list, host) {
 // ---------- verdict: who is limiting me, and am I still safe ----------
 var VERDICTS = {
   on:       { cls: "",     get title(){return tr("status.normal");}, get desc(){return tr("desc.normal");} },
-  nolimit:  { cls: "warn", get title(){return tr("status.full");}, get desc(){return tr("desc.full");} },
   hot:      { cls: "warn", get title(){return tr("status.hot");}, get desc(){return tr("desc.hot");} },
   pending:  { cls: "bad", get title(){return tr("status.pending");}, get desc(){return tr("desc.pending");} },
   drift:    { cls: "warn", get title(){return tr("status.drift");}, get desc(){return tr("desc.drift");} },
@@ -1531,6 +1549,7 @@ function setVerdict(key, override) {
   document.getElementById("vDesc").textContent = override || v.desc;
   // The action chip only makes sense when there is something to do.
   var act = document.getElementById("vAct");
+  document.getElementById("vReport").hidden = !["pending","tripped","sensors","dead","nocpu"].includes(key);
   var needsRestore = key === "pending" || key === "tripped" || key === "sensors";
   var fixable = key === "dead" || key === "nocpu" || needsRestore;
   act.dataset.command = needsRestore ? "restore" : "apply";
@@ -1560,7 +1579,7 @@ function render(d) {
   if (!window._presetsPulled) { window._presetsPulled = true; refreshProfiles(); }
   buildProfiles();
   markProfile(profileKey(d.profile));
-  var isOd = d.nolimit === "1" || profileKey(d.profile) === "overdrive" || String(d.hold || "") === "nolimit";
+  var isOd = profileKey(d.profile) === "overdrive";
   if (document.documentElement.dataset.mode !== (isOd ? "overdrive" : "")) {
     if (isOd) document.documentElement.dataset.mode = "overdrive";
     else delete document.documentElement.dataset.mode;
@@ -1580,35 +1599,24 @@ function render(d) {
   var th = parseInt(d.t_hot, 10);
   setText("kTemp", isNaN(th) ? "-" : th + "\u00b0");
   var tTile = document.getElementById("tTile");
-  var tcls = "tile" + (th >= 105 ? " bad" : (th >= 95 ? " hot" : ""));
+  var tcls = "tile" + (th >= 95 ? " bad" : (th >= 90 ? " hot" : ""));
   if (tTile.className !== tcls) tTile.className = tcls;
   var av = parseInt(d.memavail, 10);
   setText("kMem", isNaN(av) ? "-" : (av / 1048576).toFixed(1) + "G");
 
   // verdict
-  var tripC = parseInt(d.trip_c, 10) || 105;
-  var tripS = parseInt(d.effective_trip_s || d.trip_s, 10) || 60;
+  var tripC = parseInt(d.trip_c, 10) || 95;
+  var tripS = parseInt(d.effective_trip_s || d.trip_s, 10) || 55;
   var ts = parseInt(d.t_skin, 10);
   if (d.restore_pending === "1") setVerdict("pending");
   else if (d.state === "disabled") setVerdict("disabled");
   else if (d.state === "off") setVerdict("off");
   else if (!d.guard || d.guard === "down") setVerdict("dead");
-  else if (String(d.hold || "").indexOf("tripped") === 0) setVerdict("tripped");
+  else if (String(d.hold || "").indexOf("tripped") === 0) setVerdict("tripped", tr("desc.tripped") + " · " + d.hold.split(" ").slice(1).join(" "));
   else if (d.sensors_valid === "0" || !th || !ts) setVerdict("sensors");
   else if (d.thermald !== "running" || !d.max0 || !d.max6)
     setVerdict("dead", tr("error.sensors"));
-  else if (d.nolimit === "1" || String(d.hold || "") === "nolimit") setVerdict("nolimit");
-  else if (String(d.hold || "").indexOf("backoff") === 0) {
-    // Name the enforced ceiling, not just the stage ordinal: the extreme
-    // preset's stage 1 pins the prime pair at 3801 MHz while the little
-    // cluster stays near its 3532 cap, and "the UI said 4.32 but the device
-    // runs 3.80" is exactly the confusion this line exists to end.
-    var stv = (d.p_stage || "").split(" ");
-    var stTxt = (stv.length === 2 && !isNaN(parseInt(stv[0], 10)))
-      ? tr("live.ceiling") + (parseInt(stv[0], 10) / 1000000).toFixed(2) + " / " + (parseInt(stv[1], 10) / 1000000).toFixed(2) + " GHz"
-      : "";
-    setVerdict("hot", tr("live.cooling") + String(d.hold).split(" ")[1] + tr("live.stage") + stTxt + tr("live.recover"));
-  }
+  else if (Number(d.t_ddr) >= 85) setVerdict("hot", "DDR " + d.t_ddr + " °C / 90 °C");
   else if (!isNaN(th) && th >= tripC - 5) setVerdict("hot", tr("live.chipAt",{temp:th,limit:tripC}));
   else if (!isNaN(ts) && ts >= tripS - 3) setVerdict("hot", tr("live.skinAt",{temp:ts,limit:tripS}));
   else if (d.spoof && d.spoof !== "off" && d.spoof !== "-") setVerdict("spoofed");
@@ -1661,56 +1669,8 @@ function render(d) {
   var zonesOff = parseInt(d.zone_off, 10) || 0;
   var zonesOn = parseInt(d.zone_on, 10) || 0;
   var zonesTotal = zonesOff + zonesOn;
-  var ownedZones = d.zone_owned === undefined ? zonesOff : Number(d.zone_owned);
-  var zonesDisabled = up && d.zones === "module" && !!d.table && ownedZones > 0 && !/^tripped/.test(d.hold || "");
-  var zoneSwitch = document.getElementById("swZones");
-  if (!zoneSwitch.disabled) zoneSwitch.checked = zonesDisabled;
-  var nlEl = document.getElementById("swNolimit");
-  if (nlEl && !nlEl._pending) { nlEl.checked = d.nolimit === "1"; nlEl.disabled = !nlEl.checked && profileKey(d.profile) !== "overdrive"; }
   var jyEl = document.getElementById("swJoyose");
   if (jyEl && !jyEl.disabled) jyEl.checked = d.joyose === "1";
-  setText("zoneSub", tr("live.disabled") + zonesOff + " / " + zonesTotal + tr("live.zones") + (d.scenes_count || 0) + tr("live.scenes"));
-  setText("zoneNote", zonesDisabled
-    ? tr("live.locked")
-    : tr("live.unconfirmed"));
-
-  // Spoof tier reflects the live state, not just the mode file: control.sh
-  // reports off / lock / normal / max and the count it actually reaches.
-  var tier = String(d.spoof || "off");
-  if (["off", "lock", "normal", "max"].indexOf(tier) < 0) tier = "off";
-  var spoofN = parseInt(d.spoof_n, 10) || 0;
-  var spoofCap = parseInt(d.spoof_cap, 10) || 0;
-  var ovLocked = String(d.override || "").indexOf("true") !== -1;
-  var seg = document.getElementById("spoofSeg");
-  if (seg) {
-    // Only disable emul tiers when zones is explicitly "kernel".
-    var kernelPreset = d.zones === "kernel";
-    for (var si = 0; si < seg.children.length; si++) {
-      var btn = seg.children[si];
-      var on = btn.getAttribute("data-tier") === tier;
-      // DOM property writes only when the value actually flips: setting the
-      // same attribute every snapshot is style-invalidating busywork.
-      if (btn.getAttribute("aria-checked") !== (on ? "true" : "false")) btn.setAttribute("aria-checked", on ? "true" : "false");
-      var isEmul = btn.getAttribute("data-tier") === "normal" || btn.getAttribute("data-tier") === "max";
-      var dis = kernelPreset && isEmul;
-      if (btn.disabled !== dis || (dis && btn.title !== tr("live.kernel"))) {
-        btn.disabled = dis;
-        btn.title = dis ? tr("live.kernel") : "";
-      }
-    }
-  }
-  var subText;
-  if (tier === "lock") {
-    subText = tr("live.framework") + (ovLocked ? tr("live.on") : tr("live.off"));
-  } else if (tier === "normal" || tier === "max") {
-    subText = tr("live.active") + spoofN + " / " + spoofCap + tr("live.chipTrip") +
-      (tier === "max" ? tr("live.retained") : tr("live.part")) + tr("live.lock") + (ovLocked ? tr("live.on") : tr("live.off"));
-  } else {
-    subText = tr("live.inactive");
-  }
-  var subEl = document.getElementById("spoofSub");
-  if (subEl.textContent !== subText) subEl.textContent = subText;
-
   // trip steppers follow the snapshot unless the user is editing them
   TRIP_ROWS.forEach(function (row) { if (row._redraw) row._redraw(); });
 
@@ -1729,6 +1689,7 @@ function render(d) {
     var tRows = [
       [tr("temperature.cpu"), cpuTxt === "\u2014" ? "\u2014" : cpuTxt + " \u00b0C"],
       [tr("temperature.gpu"), gpuTxt === "\u2014" ? "\u2014" : gpuTxt + " \u00b0C"],
+      ["DDR", d.t_ddr || "-", "°C"], ["DDR · "+tr("state.trip"), 90, "°C"],
       [tr("live.peak"), d.t_hot, "\u00b0C"],
       [d.skin_source === "board" ? tr("temperature.board") : tr("temperature.skin"), d.t_skin, "\u00b0C"]
     ];
@@ -1783,7 +1744,7 @@ function render(d) {
     if (d[key] == null || d[key] === "" || d[key] === "-") missing.push(titles[key]);
     else if (String(d[key]) !== goal[key]) drift.push(titles[key]);
   });
-  var odRead = d.nolimit !== "1" || !up ? tr("live.inactive") :
+  var odRead = !isOd || !up ? tr("live.inactive") :
     d.restore_pending === "1" || d.guard === "down" || String(d.hold || "").indexOf("tripped") === 0 ? tr("live.stopped") :
     [drift.length ? tr("live.drift") + drift.join(", ") : "", missing.length ? tr("live.absent") + missing.join(", ") : ""].filter(Boolean).join(" · ") || tr("live.match");
 
@@ -1793,9 +1754,7 @@ function render(d) {
     updateValCard(rc, [
       [tr("state.title"), d.state === "on" ? tr("state.enabled") : (d.state === "off" ? tr("status.off") : tr("state.disabled"))],
       [tr("state.guard"), d.guard === "down" ? tr("state.stopped") : tr("state.pid", {value:d.guard})],
-      [tr("state.table"), d.table || tr("state.unconfirmed")],
-      [tr("state.scenes"), d.scenes_count !== undefined ? d.scenes_count + tr("state.count") : "-"],
-      [tr("thermal.full"), d.nolimit === "1" ? tr("state.enabled") : tr("thermal.off")],
+      [tr("state.table"), d.table || "HyperOS"],
       [tr("state.verify"), odRead],
       [tr("state.lock"), d.sconfig || "-"],
       ["mi_thermald", d.thermald === "running" ? tr("state.running") : tr("state.stopped")],
@@ -1861,6 +1820,7 @@ function refresh(delay, mode) {
 }
 
 function doRefresh() {
+  if (themeWave && pollMode === "light") { refresh(250); return; }
   if (refreshing) { refresh(tickMs); return; }
   if (document.hidden) { refresh(tickMs); return; }
   refreshing = true;
@@ -1931,10 +1891,277 @@ function initialTheme() {
   return systemTheme();
 }
 
-document.getElementById("themeBtn").addEventListener("click", function () {
-  var cur = document.documentElement.getAttribute("data-theme");
-  applyTheme(cur === "dark" ? "light" : "dark", true);
+var themeWave=null;
+// Bake each colour once and retain a single set of keyframes per viewport.
+var flowCache={key:"",style:null,light:null,dark:null}, rimPoints=[];
+for(var ri=0;ri<72;ri++){
+  var ra=ri*Math.PI/36, rq=ra+.065*Math.sin(5*ra+2)+.035*Math.sin(9*ra-3);
+  var rr=1+.061*(.58*Math.sin(7*rq-2.5)+.28*Math.cos(13*rq+4)+.14*Math.sin(22*rq-3.5));
+  rimPoints.push([rr*Math.cos(ra),rr*Math.sin(ra)]);
+}
+// Matching quadratic segments give a smooth outline with few control points.
+function rimPath(x,y,u,v){
+  var points=rimPoints.map(function(p){return [x+p[0]*u-p[1]*v,y+p[0]*v+p[1]*u];});
+  function pair(x,y){return x.toFixed(2)+" "+y.toFixed(2);}
+  function mid(i){
+    var a=points[i],b=points[(i+1)%points.length];
+    return pair((a[0]+b[0])/2,(a[1]+b[1])/2);
+  }
+  var path="M"+mid(points.length-1);
+  for(var i=0;i<points.length;i++) path+="Q"+pair(points[i][0],points[i][1])+" "+mid(i);
+  return path+"Z";
+}
+function makeHalo(to){
+  if(flowCache[to]) return flowCache[to];
+  var c=document.createElement("canvas");
+  c.className="pm-halo"; c.setAttribute("aria-hidden","true");
+  c.width=c.height=384;
+  var g=c.getContext("2d");
+  if(!g) return null;
+  g.translate(192,192);g.scale(1.5,1.5);
+  var path=new Path2D(rimPath(0,0,100,0));
+  g.lineJoin="round";
+  // Nested translucent strokes form the soft outer bloom and bright core.
+  var tones=to==="dark"?["100,128,255","113,171,255","149,213,255","223,248,255"]:
+                        ["255,151,110","255,185,100","255,216,137","255,243,214"];
+  for(var i=24;i>0;i--){
+    g.lineWidth=i*1.6;
+    g.strokeStyle="rgba("+tones[i>16?0:i>8?1:i>3?2:3]+","+(.009+.44*Math.pow(1-i/25,4))+")";
+    g.stroke(path);
+  }
+  g.lineWidth=1.6;g.strokeStyle="rgb("+tones[3]+")";g.stroke(path);
+  return flowCache[to]=c;
+}
+function flowGeometry(x,y,far){
+  var key=[x,y,far].join();
+  if(key===flowCache.key) return;
+  var edge="", glow="";
+  for(var i=0;i<=8;i++){
+    var t=i/8, p=t*(.9+t*(1.06-.96*t)), r=far*1.19*p;
+    var theta=(p-.5)*.43, u=r*Math.cos(theta), v=r*Math.sin(theta);
+    edge+=i*12.5+"%{clip-path:path('"+rimPath(x,y,u,v)+"')}";
+    // Animate typed properties so both the clip and the halo are sampled
+    // on the same frame even if the WebView misses a vsync.
+    var motion=CSS.registerProperty?
+      "--pm-spin:"+theta+"rad;--pm-zoom:"+(r/100):
+      "transform:translate3d("+(x-128)+"px,"+(y-128)+"px,0) rotate("+theta+"rad) scale("+(r/100)+")";
+    glow+=i*12.5+"%{"+motion+"}";
+  }
+  var style=flowCache.style;
+  if(!style){
+    style=flowCache.style=document.createElement("style");
+    document.head.appendChild(style);
+  }
+  style.textContent="@keyframes pmReveal{"+edge+"}@keyframes pmPush{"+glow+"}";
+  if(!style.sheet || style.sheet.cssRules.length!==2) throw Error("wave CSS");
+  flowCache.key=key;
+}
+function flowOrigin(btn){
+  var box=btn.getBoundingClientRect(), x=box.left+box.width/2, y=box.top+box.height/2;
+  return [x,y,Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y))];
+}
+function prepareFlow(wave,origin){
+  if(!window.CSS || !window.Path2D || !CSS.supports("clip-path","path('M0 0L0 1L1 0Z')")) return false;
+  if(document.startViewTransition && !CSS.supports("view-transition-name","pm-halo")) return false;
+  flowGeometry(origin[0],origin[1],origin[2]);
+  wave.halo=makeHalo(wave.to);
+  return !!wave.halo;
+}
+function warmFlow(){
+  if(pmReduced || document.hidden || themeWave || !window.CSS || !window.Path2D) return;
+  try{
+    var origin=flowOrigin(document.getElementById("themeBtn"));
+    if(origin[1]>0) flowGeometry(origin[0],origin[1],origin[2]);
+    makeHalo("light");makeHalo("dark");
+  }catch(e){}
+}
+window.addEventListener("load",function(){
+  if(window.requestIdleCallback) requestIdleCallback(warmFlow);
+  else setTimeout(warmFlow,480);
 });
+if(window.matchMedia){
+  var reduceWave=matchMedia("(prefers-reduced-motion: reduce)");
+  if(reduceWave.addEventListener) reduceWave.addEventListener("change",function(e){
+    if(e.matches) endThemeWave(themeWave);
+  });
+}
+function endThemeWave(wave) {
+  if (!wave || wave!==themeWave) return;
+  themeWave=null;
+  clearTimeout(wave.timer);
+  if(wave.raf) cancelAnimationFrame(wave.raf);
+  if (wave.transition && !wave.done) wave.transition.skipTransition();
+  if (wave.halo) wave.halo.remove();
+  if (wave.layer) wave.layer.remove();
+  var root=document.documentElement;
+  if (root.dataset.theme!==wave.to || wave.retargeted) {
+    applyTheme(wave.to,true);
+    // Commit the theme before restoring per-control colour transitions.
+    void root.offsetWidth;
+  }
+  root.classList.remove("pm-wave","pm-flow");
+  if(wave.clip) wave.clip.remove();
+  root.style.removeProperty("--wave-x-px");
+  root.style.removeProperty("--wave-y-px");
+  root.style.removeProperty("--wave-end");
+  root.style.removeProperty("--wave-x");
+  root.style.removeProperty("--wave-y");
+}
+
+// Old Android WebViews have no View Transition API. Use an isolated, inert
+// copy of only the active page for the duration of the reveal.
+function legacyThemeWave(wave) {
+  var layer=wave.layer=document.createElement("div");
+  layer.className="pm-wave-copy";
+  layer.inert=true; layer.setAttribute("aria-hidden","true");
+  var shadow=layer.attachShadow({mode:"closed"});
+  var css=document.createElement("style");
+  css.textContent=document.getElementById("pmSkin").textContent.replace(":root{","html{")+
+    "html,body{display:block} *{animation:none!important;transition:none!important}";
+  var tree=document.createElement("html"), body=document.createElement("body");
+  tree.dataset.theme=wave.to;
+  tree.dataset.glass=document.documentElement.dataset.glass;
+  tree.dataset.mode=document.documentElement.dataset.mode || "";
+  body.style.top=-window.scrollY+"px";
+  var wrap=document.querySelector(".wrap"), copy=wrap.cloneNode(false);
+  Array.prototype.forEach.call(wrap.children,function(node){
+    if (node.tagName!=="SECTION" || node.classList.contains("on")) copy.appendChild(node.cloneNode(true));
+  });
+  copy.querySelector("#themeBtn").textContent=wave.to==="dark"?"☾":"☀";
+  copy.querySelectorAll(".pm-down").forEach(function(node){node.classList.remove("pm-down");});
+  body.appendChild(copy); tree.appendChild(body); shadow.appendChild(css); shadow.appendChild(tree);
+  document.body.appendChild(layer);
+  var frames=[
+    {"--pm-radius":"0px",filter:"blur(1.25px)"},
+    {"--pm-radius":wave.radius,filter:"blur(0px)"}
+  ];
+  if (!window.CSS || !CSS.registerProperty) {
+    layer.style.webkitMaskImage=layer.style.maskImage="none";
+    var origin=" at "+wave.origin+")";
+    frames=[{clipPath:"circle(0px"+origin,filter:"blur(1.25px)"},
+            {clipPath:"circle("+wave.radius+origin,filter:"blur(0px)"}];
+  }
+  if(wave.flow) {
+    var clip=wave.clip=document.createElement("div");
+    clip.className="pm-halo-clip";clip.appendChild(wave.halo);document.body.appendChild(clip);
+    layer.addEventListener("animationend",function(e){
+      if(e.target===layer && (!wave.motion || wave.motion[0].playState==="finished")) endThemeWave(wave);
+    });
+    wave.timer=setTimeout(function(){endThemeWave(wave);},950);
+    return;
+  }
+  var animation=layer.animate(frames,{duration:570,easing:"cubic-bezier(.27,.09,.20,1)",fill:"both"});
+  animation.onfinish=animation.oncancel=function(){endThemeWave(wave);};
+}
+var themeButton=document.getElementById("themeBtn");
+// Keep single taps on native CSS. On reversal, drive both effects from
+// one position. Negative playback can leave a moving rim with an empty clip.
+function reverseThemeWave(wave){
+  wave.to=wave.to===wave.from?wave.destination:wave.from;
+  wave.retargeted=true;
+  function settle(){ endThemeWave(wave); }
+  if(!wave.flow || (wave.transition && !wave.ready) || !document.getAnimations){
+    settle();
+    return;
+  }
+  try {
+    if(!wave.motion){
+      var pair=document.getAnimations().filter(function(a){
+        return a.animationName==="pmReveal" || a.animationName==="pmPush";
+      });
+      if(pair.length!==2 || pair.some(function(a){return a.playState!=="running" || a.currentTime==null;})){
+        settle();
+        return;
+      }
+      wave.duration=pair[0].effect.getTiming().duration;
+      if(!(wave.duration>0)){settle();return;}
+      wave.pos=pair[0].currentTime;
+      wave.motion=pair;
+      pair.forEach(function(a){a.pause();a.currentTime=wave.pos;});
+    }
+    try{localStorage.setItem("pianoMaxTheme",wave.to);}catch(e){}
+    themeButton.setAttribute("aria-label",tr(wave.to==="dark"?"theme.light":"theme.dark"));
+    clearTimeout(wave.timer);
+    wave.timer=setTimeout(settle,wave.duration+300);
+    if(wave.raf) cancelAnimationFrame(wave.raf);
+    var start=performance.now(), pos=wave.pos, dir=wave.to===wave.from?-1:1;
+    function step(now){
+      if(wave!==themeWave) return;
+      wave.pos=pos+dir*Math.max(0,now-start);
+      if((dir<0 && wave.pos<=0) || (dir>0 && wave.pos>=wave.duration)){settle();return;}
+      try {
+        wave.motion.forEach(function(a){a.currentTime=wave.pos;});
+        wave.raf=requestAnimationFrame(step);
+      } catch(e){settle();}
+    }
+    wave.raf=requestAnimationFrame(step);
+  } catch(e){settle();}
+}
+function toggleTheme(){
+  var root=document.documentElement;
+  if(themeWave && !pmReduced && !document.hidden) return reverseThemeWave(themeWave);
+  endThemeWave(themeWave);
+  var to=root.dataset.theme==="dark"?"light":"dark";
+  if (pmReduced || document.hidden) { applyTheme(to,true); return; }
+  var origin=flowOrigin(themeButton), x=origin[0]/innerWidth, y=origin[1]/innerHeight;
+  var wave=themeWave={to:to,from:root.dataset.theme,destination:to,origin:(100*x)+"% "+(100*y)+"%"};
+  var far=origin[2];
+  wave.hit=themeButton.getBoundingClientRect();
+  wave.radius=Math.ceil(far+28)+"px";
+  root.style.setProperty("--wave-x-px",origin[0]+"px");
+  root.style.setProperty("--wave-y-px",origin[1]+"px");
+  try {
+    wave.flow=prepareFlow(wave,origin);
+    if(wave.flow) root.classList.add("pm-flow");
+  } catch(e){wave.flow=false;}
+  if(!wave.flow){
+    root.style.setProperty("--wave-end",wave.radius);
+    root.style.setProperty("--wave-x", (100*x)+"%");
+    root.style.setProperty("--wave-y", (100*y)+"%");
+  }
+  root.classList.add("pm-wave");
+  try {
+    if (document.startViewTransition && window.CSS && CSS.registerProperty && CSS.supports("mask-size","100% 100%")) {
+      var transition=wave.transition=document.startViewTransition(function(){
+        if (themeWave===wave) {
+          applyTheme(to,true);
+          if(wave.flow) document.body.appendChild(wave.halo);
+        }
+      });
+      transition.ready.then(function(){wave.ready=true;},function(){endThemeWave(wave);});
+      transition.finished.then(function(){wave.done=true;endThemeWave(wave);},function(){endThemeWave(wave);});
+    } else legacyThemeWave(wave);
+  } catch(err) {endThemeWave(wave);}
+}
+themeButton.addEventListener("click",toggleTheme);
+// During a View Transition Chromium sends trusted taps to the document
+// element. Forward only taps that both start and end within the button.
+(function(){
+  var pressed=null;
+  function inside(e,box){
+    return box && e.clientX>=box.left && e.clientX<=box.right && e.clientY>=box.top && e.clientY<=box.bottom;
+  }
+  document.addEventListener("pointerdown",function(e){
+    pressed=null;
+    if(themeWave && themeWave.transition && e.isPrimary && e.button===0 && inside(e,themeWave.hit)){
+      pressed=themeWave.hit;
+    }
+  },true);
+  // During capture the root receives mouse events. Suppress its native
+  // word selection only for presses that started on the theme control.
+  document.addEventListener("mousedown",function(e){
+    if(e.button===0 && inside(e,pressed) && (e.target===document.documentElement || e.target===document.body)) e.preventDefault();
+  },true);
+  document.addEventListener("pointercancel",function(){pressed=null;},true);
+  document.addEventListener("click",function(e){
+    var box=pressed;pressed=null;
+    if(e.isTrusted && (e.target===document.documentElement || e.target===document.body) && inside(e,box)) toggleTheme();
+  },true);
+})();
+["resize","scroll","pagehide"].forEach(function(name){
+  window.addEventListener(name,function(){endThemeWave(themeWave);},{passive:true});
+});
+document.addEventListener("visibilitychange",function(){if(document.hidden)endThemeWave(themeWave);});
 
 // Follow the system while the user has not picked a theme explicitly.
 try {
@@ -2018,7 +2245,7 @@ function markProfile(name) {
   if (!row) return;
   Array.prototype.forEach.call(row.children, function (b) {
     var on = b.dataset.k === name;
-    b.className = on ? "on" : "";
+    b.classList.toggle("on",on);
   });
 }
 
@@ -2110,22 +2337,6 @@ document.getElementById("swMaster").addEventListener("change", function (e) {
   });
 });
 
-// ---------- nolimit / joyose / clear_trip ----------
-var swNolimit = document.getElementById("swNolimit");
-if (swNolimit) {
-  swNolimit.addEventListener("change", function (e) {
-    var on = e.target.checked;
-    e.target.disabled = true;
-    e.target._pending = true;
-    setValue("nolimit", on ? "1" : "0").then(function (res) {
-      e.target._pending = false;
-      e.target.disabled = false;
-      if (!res.ok) { toast(res.msg, true); e.target.checked = !on; return; }
-      toast(on ? tr("thermal.fullOn") : tr("thermal.fullOff"), !on ? false : true);
-      refresh(600, "full");
-    });
-  });
-}
 var swJoyose = document.getElementById("swJoyose");
 if (swJoyose) {
   swJoyose.addEventListener("change", function (e) {
@@ -2136,22 +2347,6 @@ if (swJoyose) {
       if (!res.ok) { toast(res.msg, true); e.target.checked = !on; return; }
       toast(on ? tr("thermal.joyOff") : tr("thermal.joyOn"), false);
       refresh(600, "full");
-    });
-  });
-}
-var btnClearTrip = document.getElementById("btnClearTrip");
-if (btnClearTrip) {
-  btnClearTrip.addEventListener("click", function () {
-    btnClearTrip.disabled = true;
-    writeCommand("sh " + CTL + " clear_trip", 25000).then(function (r) {
-      btnClearTrip.disabled = false;
-      var out = (r.stdout || "").trim();
-      if (r.errno !== 0 || (out.indexOf("ok:") !== 0 && out.indexOf("warn:partial:") !== 0)) {
-        toast(describeErr(out, r.stderr), true);
-      } else {
-        toast(tr("thermal.unlocked"), false);
-      }
-      refresh(400, "full");
     });
   });
 }
@@ -2175,59 +2370,19 @@ if (btnCompact) {
   });
 }
 
-// ---------- zone switch ----------
-document.getElementById("swZones").addEventListener("change", function (e) {
-  var on = e.target.checked;
-  e.target.disabled = true;
-  setValue("zones", on ? "on" : "off").then(function (res) {
-    e.target.disabled = false;
-    if (!res.ok) { toast(res.msg, true); e.target.checked = !on; return; }
-    toast(on ? tr("thermal.managed") : tr("thermal.system"), false);
-    refresh(900, "full");
-  });
-});
-
-// ---------- temperature spoof tier ----------
-// One button per tier.  The tiers are not interchangeable settings: they differ
-// in how many sensors stop reporting the truth, so the control says which one
-// is active instead of hiding the choice behind a checkbox.
-var TIER_TOAST = {
-  get off(){return tr("spoof.off");},
-  get lock(){return tr("spoof.lock");},
-  get normal(){return tr("spoof.normal");},
-  get max(){return tr("spoof.max");}
-};
-(function () {
-  var seg = document.getElementById("spoofSeg");
-  if (!seg) return;
-  seg.addEventListener("click", function (e) {
-    var btn = e.target;
-    while (btn && btn !== seg && !btn.getAttribute("data-tier")) btn = btn.parentNode;
-    if (!btn || btn === seg || btn.disabled) return;
-    var tier = btn.getAttribute("data-tier");
-    var all = seg.querySelectorAll("button");
-    for (var i = 0; i < all.length; i++) all[i].disabled = true;
-    setValue("spoof", tier).then(function (res) {
-      for (var i = 0; i < all.length; i++) all[i].disabled = false;
-      if (!res.ok) { toast(res.msg, true); refresh(300); return; }
-      toast(TIER_TOAST[tier] || tr("spoof.changed"), tier === "max");
-      refresh(900, "full");
-    });
-  });
-})();
-
 // ---------- trip steppers ----------
-// Two independent thresholds: silicon junction and chassis surface.  Each is a
+// Two independent thresholds: CPU/GPU and auxiliary sensors.  Each is a
 // stepper in the markup with a data-k naming which one it edits.
 [
-  { k: "trip",      live: "trip_c", min: 85, max: 120, def: 115, get label(){return tr("thermal.chip");} },
-  { k: "trip_skin", live: "trip_s", min: 45, max: 90,  def: 85,  get label(){return tr("thermal.skin");} }
+  { k: "trip",      live: "trip_c", min: 85, max: 95, def: 95, get label(){return tr("thermal.chip");} },
+  { k: "trip_skin", live: "trip_s", min: 45, max: 55,  def: 55,  get label(){return tr("thermal.skin");} }
 ].forEach(function (cfg) {
   var row = document.querySelector('[data-k="' + cfg.k + '"]');
   if (!row) return;
   var input = row.querySelector("input");
   var btns = row.querySelectorAll("button");
 
+  input.min = cfg.min; input.max = cfg.max;
   function clamp(v) { return v < cfg.min ? cfg.min : (v > cfg.max ? cfg.max : v); }
 
   function push(v) {
@@ -2269,7 +2424,7 @@ var TIER_TOAST = {
 // ---------- actions ----------
 // ---------- log viewer ----------
 // Parse v2 lines: "<date> <L> <comp> <evt> <msg> [k=v ...]".
-var LOG_FIELD_RE = /^\d{2}-\d{2} \d{2}:\d{2}:\d{2} ([ENWDI]) (\S+) (\S+) /;
+var LOG_FIELD_RE = /^\x00*\d{2}-\d{2} \d{2}:\d{2}:\d{2} ([ENWDI]) (\S+) (\S+)(?: |$)/;
 var LOG_FILTERS = [
   { k: "all",     get label(){return tr("log.all");}, f: null },
   { k: "warn",    get label(){return tr("filter.error");}, f: function (lv) { return lv === "E" || lv === "W"; } },
@@ -2287,6 +2442,7 @@ var logLive = false;
 var logTimer = null;
 var logDiagMode = false;
 var logRawText = "";
+var logCached = false;
 var logShownText = "";
 
 function updateLogStats(lines) {
@@ -2308,7 +2464,10 @@ function updateLogStats(lines) {
   stats.appendChild(el("span", cnt.E > 0 ? "logbadge e" : "logbadge", "E " + cnt.E));
   stats.appendChild(el("span", cnt.W > 0 ? "logbadge w" : "logbadge", "W " + cnt.W));
   stats.appendChild(el("span", cnt.N > 0 ? "logbadge n" : "logbadge", "N " + cnt.N));
+  stats.appendChild(el("span", "logbadge", "I " + cnt.I));
   stats.appendChild(el("span", "logbadge", "D " + cnt.D));
+  var other = cnt.tot - cnt.E - cnt.W - cnt.N - cnt.I - cnt.D;
+  if(other) stats.appendChild(el("span", "logbadge", tr("log.other",{count:other})));
 }
 
 function renderLog(text) {
@@ -2324,7 +2483,7 @@ function renderLog(text) {
     if (f.f) {
       lines = lines.filter(function (l) {
         var m = LOG_FIELD_RE.exec(l);
-        if (!m) return true;
+        if (!m) return false;
         return f.f(m[1], m[2], m[3]);
       });
     }
@@ -2332,7 +2491,10 @@ function renderLog(text) {
   if (q) {
     lines = lines.filter(function (l) { return l.toLowerCase().indexOf(q) !== -1; });
   }
-  logShownText = lines.join("\n");
+  var visibleLines = lines.map(function(line) {
+    return line.replace(/\x00+/g,function(run){return "⟦NUL × "+run.length+"⟧ ";});
+  });
+  logShownText = visibleLines.join("\n");
   box.textContent = "";
   if (!lines.length) {
     box.textContent = logDiagMode ? tr("log.noDiag") : tr("log.empty");
@@ -2357,7 +2519,7 @@ function renderLog(text) {
     }
     var sp = document.createElement("span");
     sp.className = cls;
-    sp.textContent = line + (i < lines.length - 1 ? "\n" : "");
+    sp.textContent = visibleLines[i] + (i < lines.length - 1 ? "\n" : "");
     frag.appendChild(sp);
   }
   box.appendChild(frag);
@@ -2381,6 +2543,7 @@ function pullLog() {
   ksuExec(cmd, 12000).then(function (r) {
     pullingLog = false;
     if (logQueued) { pullLog(); return; }
+    logCached = r.errno === 0 && !logDiagMode;
     renderLog((r.stdout || "").replace(/\r?\n$/, ""));
   });
 }
@@ -2399,8 +2562,78 @@ function fallbackCopyText(text) {
   return ok;
 }
 
+var reportPath = "", reportBusy = false, reportStatus = "";
+var reportMail = document.getElementById("reportMail");
+var reportRepo = document.getElementById("reportRepo");
+var reportEmail = reportMail.querySelector(".t2").textContent;
+function paintFeedback() {
+  document.querySelectorAll("[data-feedback]").forEach(function(n){ n.textContent=tr("feedback."+n.dataset.feedback); });
+  var ready = !!reportPath;
+  document.getElementById("feedbackReady").hidden = !reportStatus;
+  setText("feedbackSaved", reportStatus ? tr("feedback."+reportStatus) : "");
+  setText("feedbackFile",reportPath);
+  document.getElementById("openDownloads").hidden = !/^\/(sdcard|storage\/emulated\/0)\/Download\//.test(reportPath);
+  var btn = document.getElementById("btnExportLog");
+  btn.disabled = reportBusy;
+  btn.textContent = reportBusy ? tr("feedback.busy") : ready ? tr("feedback.again") : tr("log.export");
+  btn.classList.toggle("primary",!ready);
+  btn.classList.toggle("ghost",ready);
+  reportMail.setAttribute("aria-disabled",String(reportBusy));
+  document.getElementById("vReport").disabled = reportBusy;
+}
+function copyContact(value) {
+  function done(ok) { toast(ok ? tr("feedback.copied") : tr("feedback.failed"), !ok); }
+  function fallback() { done(fallbackCopyText(value)); }
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(value).then(function () { done(true); }, fallback);
+    } else fallback();
+  } catch (e) { fallback(); }
+}
+document.getElementById("openDownloads").onclick = function () {
+  ksuExec("am start --user current -a android.intent.action.VIEW_DOWNLOADS", 5000).then(function (r) {
+    if (r.errno || /Error:|Exception|unable to resolve/i.test(r.stdout+r.stderr)) toast(tr("feedback.noFolder"), true);
+  });
+};
+document.getElementById("copyMail").onclick = function () { copyContact(reportEmail); };
+document.getElementById("copyRepo").onclick = function () { copyContact(reportRepo.href); };
+reportRepo.addEventListener("click", function (e) {
+  if (typeof ksu === "undefined" || !ksu.exec) return;
+  e.preventDefault();
+  ksuExec("am start --user current -a android.intent.action.VIEW -d 'https://github.com/ylx9000/PianoMax'",5000).then(function(r){
+    if (r.errno || /Error:|Exception|unable to resolve/i.test(r.stdout+r.stderr)) toast(tr("feedback.unavailable"),true);
+  });
+});
+function composeLogMail(e) {
+  if (e) e.preventDefault();
+  if (reportBusy) return;
+  if (typeof ksu === "undefined" || !ksu.exec) {
+    toast(tr("feedback.unavailable"),true);
+    return;
+  }
+  reportBusy = true;
+  reportStatus = reportPath = "";
+  paintFeedback();
+  ksuExec("sh " + CTL + " mail_log", 35000).then(function(r) {
+    reportBusy = false;
+    var m = /^(attached|inline|unavailable):([^\r\n]*)$/.exec(r.stdout.trim());
+    reportStatus = !m || r.errno ? "unavailable" : m[1];
+    reportPath = m ? m[2] : "";
+    paintFeedback();
+    if (reportStatus === "unavailable") toast(tr("feedback.unavailable"),true);
+  });
+}
+reportMail.addEventListener("click",composeLogMail);
+function showFeedback() {
+  document.getElementById("feedbackCard").scrollIntoView({block:"center"});
+}
+document.getElementById("vReport").onclick = function () {
+  document.querySelector('#dockNav [data-p="pSys"]').click();
+  showFeedback();
+  document.getElementById("feedbackCard").focus({preventScroll:true});
+};
 function copyLogText() {
-  var text = logShownText || logRawText;
+  var text = logShownText;
   if (!text) { toast(tr("log.nothing"), true); return; }
   function runFallback() {
     var ok = fallbackCopyText(text);
@@ -2428,23 +2661,30 @@ function downloadBlobTxt(text, name) {
 }
 
 function exportLogTxt(triggerBtn) {
+  if (reportBusy) return;
+  reportBusy = true;
+  paintFeedback();
   if (triggerBtn) triggerBtn.disabled = true;
   if (typeof ksu !== "undefined" && ksu.exec) {
     ksuExec("sh " + CTL + " export_log", 20000).then(function (r) {
+      reportBusy = false;
       if (triggerBtn) triggerBtn.disabled = false;
       var out = String(r.stdout || "").trim();
       if (r.errno === 0 && out.indexOf("ok:") === 0) {
-        var path = out.slice(3);
-        var msg = tr("log.exported") + path;
-        toast(msg, false);
-        if (ksu.toast) { try { ksu.toast(msg); } catch (e) {} }
+        reportPath = out.slice(3);
+        reportStatus="ready";
+        paintFeedback();
+        if (!document.getElementById("pSys").hidden) showFeedback();
       } else {
+        paintFeedback();
         toast(tr("log.error") + describeErr(out, r.stderr), true);
       }
     });
     return;
   }
   if (triggerBtn) triggerBtn.disabled = false;
+  reportBusy = false;
+  paintFeedback();
   var fallback = logRawText || "PianoMax diagnostic log (preview)\n";
   downloadBlobTxt(fallback, "PianoMax-log.txt");
   toast(tr("log.download"), false);
@@ -2465,7 +2705,8 @@ function buildLogFilters() {
       if (diagBtn) diagBtn.setAttribute("aria-pressed", "false");
       logFilter = f.k;
       bar.querySelectorAll(".logchip[data-k]").forEach(function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
-      pullLog();
+      if (logCached && !pullingLog) renderLog(logRawText);
+      else if (!pullingLog) pullLog();
     });
     bar.appendChild(b);
   });
@@ -2492,6 +2733,8 @@ function buildLogFilters() {
   if (diagBtn) {
     diagBtn.addEventListener("click", function () {
       logDiagMode = !logDiagMode;
+      logCached = false;
+      renderLog("");
       diagBtn.setAttribute("aria-pressed", logDiagMode ? "true" : "false");
       bar.hidden = logDiagMode;
       pullLog();
@@ -2524,6 +2767,8 @@ function buildLogFilters() {
         clearBtn.disabled = false;
         if (r.errno !== 0) { toast(tr("log.clearError") + describeErr(r.stdout, r.stderr), true); return; }
         toast(tr("log.cleared"), false);
+        logCached = false;
+        renderLog("");
         logDiagMode = false;
         if (diagBtn) diagBtn.setAttribute("aria-pressed", "false");
         bar.hidden = false;
@@ -2754,17 +2999,14 @@ function pmInitDock() {
   var rtl = false, lastPillH = 0, lastScale = 0;
   function slot(index) {return rtl ? buttons.length-1-index : index;}
   function home() {return slot(activeIdx)*cached.slotW;}
-  // Zero-reflow GPU-composited frame painter: never reads layout or mutates SVG filter attrs
+  // Only write the visible surface. No layout reads or SVG edits during motion.
   function paintDock() {
     var m = cached;
     if (m.w < 20 || m.h < 20 || m.slotW <= 0) return;
     var a = (pmReduced || !pmGlassOn) ? 0 : Math.max(0, Math.min(1.22, sPress.x));
-    var aClamped = Math.min(1, a);
     var st = pmReduced ? 0 : Math.max(0, Math.min(1, sStretch.x));
     var sx = 1 + a * (.046 + .18*st);
     var sy = 1 + a * (.16 - .21*st);
-    var rx = 1 + a * 0.08 * st;
-    var ry = 1 - a * 0.04 * st;
     var w = m.slotW;
     var x = Math.max(-4, Math.min(m.innerW-w+4,sPos.x));
     sx = Math.min(sx,1 + 2*(5+Math.min(x,m.innerW-w-x))/w);
@@ -2773,15 +3015,12 @@ function pmInitDock() {
       highlighted=hover;
       buttons.forEach(function (b,i){b.classList.toggle('lit',i===hover);});
     }
-    var lensOp = pmGlassOn ? 1 : 0;
-    var restOp = 1 - aClamped*.68;
-
-    if (rest) {
-      rest.style.transform = "translate3d(" + x.toFixed(2) + "px,0,0) scale(" + rx.toFixed(3) + "," + ry.toFixed(3) + ")";
-      rest.style.opacity = restOp.toFixed(3);
+    var position="translate3d("+x.toFixed(2)+"px,0,0)";
+    if(pmGlassOn){
+      lens.style.transform=position+" scale("+sx.toFixed(3)+","+sy.toFixed(3)+")";
+    }else if(rest){
+      rest.style.transform=position;
     }
-    lens.style.transform = "translate3d(" + x.toFixed(2) + "px,0,0) scale(" + sx.toFixed(3) + "," + sy.toFixed(3) + ")";
-    lens.style.opacity = lensOp.toFixed(3);
   }
 
   function stepDock(dt) {
@@ -2819,6 +3058,7 @@ function pmInitDock() {
       rest.style.width = slotW.toFixed(1) + "px";
       rest.style.height = pillH.toFixed(1) + "px";
     }
+    lens.style.opacity=pmGlassOn?"1":"0";
     lens.style.width = slotW.toFixed(1) + "px";
     lens.style.height = pillH.toFixed(1) + "px";
 
@@ -2850,7 +3090,7 @@ function pmInitDock() {
     paintDock();
   }
 
-  var tabScroll = {};
+  var tabScroll = {}, ready=false, enterTimer;
   function activateTab(idx, bounce) {
     idx = Math.max(0, Math.min(buttons.length - 1, idx));
     var prevIdx = activeIdx;
@@ -2863,17 +3103,25 @@ function pmInitDock() {
       x.tabIndex = i===idx ? 0 : -1;
       x.setAttribute("aria-controls",x.dataset.p);
     });
-    document.querySelectorAll("section").forEach(function (x) {
-      x.classList.remove("on", "enter-l", "enter-r");
-      x.hidden = true;
-    });
-    var target = document.getElementById(b.getAttribute("data-p"));
-    if (target) {
-      target.hidden = false;
-      void target.offsetWidth;
-      target.classList.add("on", slot(idx) < slot(prevIdx) ? "enter-l" : "enter-r");
+    if (prevIdx!==idx || !ready) {
+      var target=document.getElementById(b.dataset.p);
+      document.querySelectorAll("section").forEach(function(section){
+        if(section===target || section.hidden) return;
+        section.classList.remove("on","enter-l","enter-r","pm-entering");
+        section.hidden=true;
+      });
+      if(target){
+        target.hidden=false;
+        clearTimeout(enterTimer);
+        if(!pmReduced){
+          target.classList.add("pm-entering");
+          enterTimer=setTimeout(function(){target.classList.remove("pm-entering");},450);
+        }
+        target.classList.add("on",slot(idx)<slot(prevIdx)?"enter-l":"enter-r");
+      }
+      ready=true;
+      if(tabScroll[idx] || tabScroll[prevIdx]) window.scrollTo(0,tabScroll[idx] || 0);
     }
-    window.scrollTo(0, tabScroll[idx] || 0);
     if (cached.slotW > 0) {
       sPos.tune(17.5, 0.78);
       sPos.t = slot(idx) * cached.slotW;
@@ -3018,7 +3266,7 @@ function pmInitDock() {
 
 // ---------- crystal press & liquid switch interactions ----------
 function pmBindPress() {
-  var active = null;
+  var active = null, pressBox;
   function clear() {
     if (!active) return;
     var el = active;
@@ -3031,7 +3279,7 @@ function pmBindPress() {
     var target = e.target && e.target.closest ? e.target.closest(".prof button, .btn, .icon, .step button, .seg button, .verdict .act") : null;
     if (!target || target.disabled) return;
     active = target;
-    var r = target.getBoundingClientRect();
+    var r = pressBox = target.getBoundingClientRect();
     var px = Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width)));
     var py = Math.max(0, Math.min(1, (e.clientY - r.top) / Math.max(1, r.height)));
     target.style.setProperty("--pm-hx", (px * 100).toFixed(1) + "%");
@@ -3042,7 +3290,7 @@ function pmBindPress() {
   }, { passive: true });
   document.addEventListener("pointermove", function (e) {
     if (!active) return;
-    var r = active.getBoundingClientRect();
+    var r = pressBox;
     var px = Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width)));
     var py = Math.max(0, Math.min(1, (e.clientY - r.top) / Math.max(1, r.height)));
     active.style.setProperty("--pm-hx", (px * 100).toFixed(1) + "%");

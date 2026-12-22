@@ -57,72 +57,21 @@ fi
 
 hdr "3. thermal table ownership"
 [ ! -f "$PM_DIR/.restore_pending" ] || say_fail "restore pending, retry restore"
-if [ -f "$PM_DIR/.thermal_mode" ]; then
-    MODE=$(cat "$PM_DIR/.thermal_mode")
-    say_ok "thermal stamp present: $MODE"
-    if [ -f /data/vendor/thermal/decrypt.txt ]; then
-        SZ=$(stat -c %s /data/vendor/thermal/decrypt.txt 2>/dev/null)
-        say_ok "decrypt.txt live, $SZ bytes"
-        if [ -f "$PM_DIR/.thermal_ts" ]; then
-            TS_M=$(stat -c %Y "$PM_DIR/.thermal_ts" 2>/dev/null)
-            DT_M=$(stat -c %Y /data/vendor/thermal/decrypt.txt 2>/dev/null)
-            if [ -n "$TS_M" ] && [ -n "$DT_M" ]; then
-                if [ "$DT_M" -ge "$TS_M" ]; then
-                    say_ok "reload timestamp consistent ($MODE), active scene unconfirmed"
-                else
-                    say_warn "table installed but daemon did not re-read -- check current policy"
-                fi
-            else
-                say_warn "install-time reference unreadable -- check current policy"
-            fi
-        else
-            say_warn "no .thermal_ts reference -- check current policy"
-        fi
-    else
-        say_warn "decrypt.txt unavailable -- verify reload in the module log (PID confirmation is supported)"
+. "$PM_DIR/lib/thermal.sh"
+[ ! -e "$T_STAMP" ] || say_warn "legacy table marker present; restore before enabling"
+legacy=0
+for scene in $T_SCENES; do
+    if pm_is_own_table "$T_DIR/$scene"; then
+        say_fail "legacy module table: $scene; keep module off and verify the original backup"
+        legacy=$((legacy+1))
     fi
-    if [ -f "$PM_DIR/thermal/$MODE/thermal-normal.conf" ]; then
-        . "$PM_DIR/lib/thermal.sh"
-        ENC=$(md5sum "$PM_DIR/thermal/$MODE/thermal-normal.conf" | cut -d' ' -f1)
-        _okn=0; _totn=0; _badn=0
-        for _s in $T_SCENES; do
-            _totn=$((_totn + 1))
-            LIVE=$(md5sum "/data/vendor/thermal/config/$_s" 2>/dev/null | cut -d' ' -f1)
-            if [ "$LIVE" = "$ENC" ]; then
-                _okn=$((_okn + 1))
-            else
-                _badn=$((_badn + 1))
-            fi
-        done
-        if [ "$_badn" -eq 0 ]; then
-            say_ok "all $_okn/$_totn scene thermal tables match ($MODE, md5 $ENC)"
-        else
-            say_fail "$_badn/$_totn scene tables differ from $MODE (ok=$_okn)"
-        fi
-        if command -v lsattr >/dev/null 2>&1; then
-            _imm=$(lsattr /data/vendor/thermal/config/thermal-normal.conf 2>/dev/null | awk '{print $1}')
-            case "$_imm" in *i*) say_ok "thermal-normal.conf immutable lock active" ;; *) say_warn "thermal-normal.conf immutable flag absent ($_imm)" ;; esac
-        fi
-    fi
-    pm_nolimit_on && say_ok "nolimit mode active (no backoff/trip)" || say_ok "nolimit mode off"
-    _sc=$(pm_cat "$TM/sconfig")
-    [ -n "$_sc" ] && echo "  sconfig=$_sc"
-    echo "  gpu thermal_pwrlevel=$(pm_cat "$GPU/thermal_pwrlevel") max_pwrlevel=$(pm_cat "$GPU/max_pwrlevel") min_pwrlevel=$(pm_cat "$GPU/min_pwrlevel")"
-else
-    _deployed=$(md5sum /data/vendor/thermal/config/thermal-normal.conf 2>/dev/null | cut -d' ' -f1)
-    _ours=no
-    if [ -n "$_deployed" ]; then
-        for _cand in "$PM_DIR"/thermal/*/*.conf; do
-            [ -f "$_cand" ] || continue
-            if [ "$(md5sum "$_cand" 2>/dev/null | cut -d' ' -f1)" = "$_deployed" ]; then _ours=yes; break; fi
-        done
-    fi
-    if [ "$_ours" = "yes" ]; then
-        say_warn "no stamp but OUR table is deployed -- swap failed after the copy; check live state. Re-select the preset to repair"
-    else
-        say_ok "no table deployed -- system policy"
-    fi
+done
+[ "$legacy" -ne 0 ] || say_ok "no known PianoMax tables detected in vendor scenes"
+if [ -d "$T_BACK" ]; then
+    pm_backup_complete && say_warn "previous thermal backup still present" ||
+        say_warn "legacy or incomplete thermal backup; preserve for recovery"
 fi
+echo "  gpu thermal_pwrlevel=$(pm_cat "$GPU/thermal_pwrlevel") max_pwrlevel=$(pm_cat "$GPU/max_pwrlevel") min_pwrlevel=$(pm_cat "$GPU/min_pwrlevel")"
 THERM=$(getprop init.svc.mi_thermald)
 THERM_PID=$(pidof mi_thermald 2>/dev/null | awk '{print $1}')
 [ "$THERM" = "running" ] && say_ok "mi_thermald running (pid=${THERM_PID:-unknown})" || say_fail "mi_thermald state: $THERM (pid=${THERM_PID:-none})"
@@ -177,45 +126,27 @@ FRZ=$(cat /sys/fs/cgroup/uid_0/cgroup.freeze 2>/dev/null)
 [ -n "$FRZ" ] && echo "  uid_0 cgroup.freeze=$FRZ"
 
 hdr "5. residue checks"
-# emul_temp is write-only (mode 0200), so emulation residue is detected via temp == 25000.
+# A real 25 C reading alone is not evidence of emulation.
 EMU=0
-POLL=0
-PROTECTED_TOT=0
-for z in /sys/class/thermal/thermal_zone*; do
-    [ -d "$z" ] || continue
-    zn=${z##*/}; zn=${zn#thermal_zone}
-    zt=""; IFS= read -r zt 2>/dev/null < "$z/type"
-    prot=0
-    pm_zone_spoofable "$zn" "$zt" || { prot=1; PROTECTED_TOT=$((PROTECTED_TOT + 1)); }
-    v=$(cat "$z/temp" 2>/dev/null)
-    [ "$v" = "25000" ] && [ -f "$PM_SAVED/emulated/$zn" ] || continue
+for mark in "$PM_SAVED"/emulated/*; do
+    [ -f "$mark" ] || continue
     EMU=$((EMU+1))
-    if [ "$prot" = "1" ]; then
-        POLL=$((POLL+1))
-        echo "  PROTECTED zone emulated: $z ($zt)"
-    fi
+    say_fail "legacy temperature override marker: zone ${mark##*/}"
 done
-case "$(cat "$PM_DIR/.spoof" 2>/dev/null)" in
-    on|max|normal)
-        if [ "$(pm_zones_kernel)" = "yes" ]; then
-            [ "$EMU" -eq 0 ] && say_ok "temp spoof degraded to framework lock (kernel-governed preset, 0 zones at 25 C)" \
-                || say_fail "$EMU zone(s) emulated on kernel-governed preset"
-        elif [ "$EMU" -gt 0 ]; then
-            say_ok "temp spoof active: $EMU zone(s) at 25 C"
-        else
-            say_warn "spoof tier is emul but no zone reads 25 C (between refreshes)"
-        fi ;;
-    *)
-        [ "$EMU" -eq 0 ] && say_ok "no temperature emulation residue" \
-            || say_fail "$EMU zone(s) still emulated with the switch off" ;;
-esac
-[ "$POLL" -eq 0 ] && say_ok "protection family clean (0 of $PROTECTED_TOT zones emulated)" \
-    || say_fail "$POLL protection zone(s) emulated -- spoof escaped its set"
+[ "$EMU" -gt 0 ] || say_ok "no legacy temperature override markers"
 [ -d "$PM_PERSIST/thermal" ] && echo "  note: $PM_PERSIST/thermal backup exists (revert data available)"
 [ -d "$PM_DIR/.thermal_orig" ] && echo "  note: .thermal_orig snapshot exists (revert data available)"
 
 hdr "6. tripwire coverage"
-pm_zone_cache_ok || pm_build_zone_cache
+pm_build_zone_cache
+pm_thresholds
+if pm_sample; then
+    say_ok "sensor peaks (mC): CPU=$PM_CPU_PEAK GPU=$PM_GPU_PEAK DDR=$PM_DDR_PEAK aux=$PM_TSKIN"
+    pm_below_limits || say_warn "at or above threshold: $(pm_heat_reason)"
+else
+    say_fail "check CPU, GPU, DDR and auxiliary sensors before enabling"
+fi
+echo "  limits (mC): CPU/GPU=$PM_TRIPC DDR=$PM_TRIPDDR aux=$PM_TRIPS"
 OFFLIST=""; OFFN=0
 STOCKLIST=""; STOCKN=0
 for z in /sys/class/thermal/thermal_zone*; do
@@ -228,17 +159,10 @@ for z in /sys/class/thermal/thermal_zone*; do
         STOCKLIST="$STOCKLIST $zn"; STOCKN=$((STOCKN + 1))
     fi
 done
-UNGOV=""; UNGOVN=0
-for zn in $OFFLIST; do
-    case "$PM_SILICON_ZONES" in
-        *" $zn "*) ;;
-        *) UNGOV="$UNGOV $zn"; UNGOVN=$((UNGOVN + 1)) ;;
-    esac
-done
-if [ "$UNGOVN" -eq 0 ]; then
-    say_ok "tripwire covers every module-disabled zone ($OFFN/$OFFN)"
+if [ "$OFFN" -eq 0 ]; then
+    say_ok "no module-disabled thermal zones"
 else
-    say_warn "$UNGOVN module-disabled zone(s) no tripwire reads:$UNGOV -- governor off, module blind; update PM_SILICON_ZONES"
+    say_fail "legacy disabled zones still tracked:$OFFLIST"
 fi
 [ "$STOCKN" -gt 0 ] && echo "  stock-disabled zone(s) untouched by module:$STOCKLIST"
 
@@ -276,7 +200,7 @@ if [ -n "$LINE" ] && [ -f "$PM_DIR/.target" ]; then
 else
     say_warn ".profile or .target missing (fresh install?)"
 fi
-[ -f "$PM_DIR/.stage" ] && say_warn ".stage present: $(cat "$PM_DIR/.stage") (active back-off)"
+[ -f "$PM_DIR/.stage" ] && say_warn ".stage present: $(cat "$PM_DIR/.stage") (legacy protection marker)"
 
 hdr "9. conflict module scan"
 _cf_out=$(pm_scan_conflicts 2>/dev/null)

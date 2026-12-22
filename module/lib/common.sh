@@ -89,6 +89,9 @@ pm_wr_opt() {
 }
 
 pm_pin_opt() {
+    # Sysctl permissions can be kernel-owned. Snapshot the value only,
+    # without trying to pin the mode or forcing a read-only node writable.
+    case "$1" in /proc/sys/*) pm_wr_opt "$1" "$2"; return $? ;; esac
     [ -e "$1" ] || { PM_SKIPS=$((PM_SKIPS + 1)); return 0; }
     _pm_had=0; [ -s "$PM_SAVED/${1#/}" ] && _pm_had=1
     _pm_mf="$PM_SAVED/modes/${1#/}"
@@ -157,8 +160,21 @@ EOF
 . "$PM_DIR/lib/safety.sh"
 
 # Reconstruct missing working state files from the active preset before applying.
+pm_set_floors() {
+    rm -f "$PM_NOLIMIT" "$PM_DIR/.spoof" "$PM_CPUIDLE" "$PM_JOYOSE" "$PM_DIR/.gov" || return 1
+    case "$1" in
+        overdrive)
+            pm_atomic "$PM_MIN_TARGET" "$2 $3" && pm_atomic "$PM_GPU_MINP" 0 &&
+            pm_atomic "$PM_CPUIDLE" 1 && pm_atomic "$PM_JOYOSE" 1 ;;
+        extreme) pm_atomic "$PM_MIN_TARGET" "2400000 2841600" && pm_atomic "$PM_GPU_MINP" 3 ;;
+        performance) pm_atomic "$PM_MIN_TARGET" "1555200 1958400" && pm_atomic "$PM_GPU_MINP" 6 ;;
+        *) rm -f "$PM_MIN_TARGET" "$PM_GPU_MINP" ;;
+    esac
+}
+
 pm_state_rebuild() {
-    if [ -s "$PM_TARGET" ] && [ -s "$PM_TRIP" ] && [ -s "$PM_GPU" ] &&
+    rm -f "$PM_NOLIMIT" "$PM_DIR/.spoof" || return 1
+    if [ "$1" != balanced ] && [ -s "$PM_TARGET" ] && [ -s "$PM_TRIP" ] && [ -s "$PM_GPU" ] &&
        [ -s "$PM_BUS" ] && [ -s "$PM_ZONES" ] && [ -s "$PM_PROFILE" ] &&
        [ ! -f "$PM_DIR/.config_pending" ]; then
         pm_config_valid && return 0
@@ -180,37 +196,17 @@ pm_state_rebuild() {
     [ -n "$_rbl" ] || return 1
     set -- $_rbl
     shift
-    if [ "$_rbk" = overdrive ] && [ "$(pm_cat "$PM_ZONES")" = kernel ]; then
-        set -- "$1" "$2" "$3" "$4" "$5" "$6" "$7" "$8" kernel
-    fi
     pm_save_profile "$@" || return 1
-    if [ "$_rbk" = overdrive ]; then
-        [ "$(pm_cat "$PM_NOLIMIT")" = 0 ] || pm_atomic "$PM_NOLIMIT" 1 || return 1
-        pm_atomic "$PM_CPUIDLE" 1
-        pm_atomic "$PM_JOYOSE" 1
-        pm_atomic "$PM_MIN_TARGET" "$2 $3"
-        pm_atomic "$PM_GPU_MINP" 0
-    elif [ "$_rbk" = extreme ]; then
-        rm -f "$PM_NOLIMIT" "$PM_CPUIDLE" "$PM_JOYOSE"
-        pm_atomic "$PM_MIN_TARGET" "2400000 2841600"
-        pm_atomic "$PM_GPU_MINP" 3
-    elif [ "$_rbk" = performance ]; then
-        rm -f "$PM_NOLIMIT" "$PM_CPUIDLE" "$PM_JOYOSE"
-        pm_atomic "$PM_MIN_TARGET" "1555200 1958400"
-        pm_atomic "$PM_GPU_MINP" 6
-    else
-        rm -f "$PM_NOLIMIT" "$PM_CPUIDLE" "$PM_JOYOSE" "$PM_MIN_TARGET" "$PM_GPU_MINP"
-    fi
-    rm -f "$PM_DIR/.gov"
+    pm_set_floors "$_rbk" "$2" "$3" || { touch "$PM_DIR/.config_pending"; return 1; }
     pm_logn "state_rebuild: from preset $_rbk"
     return 0
 }
 
 # Zero-fork reader for guard.sh's 1 Hz loop (sets PM_TRIPC / PM_TRIPS).
-PM_TRIPC=105000
-PM_TRIPS=60000
+PM_TRIPC=95000
+PM_TRIPS=55000
 pm_trip_pair_vars() {
-    PM_TRIPC=105000; PM_TRIPS=60000
+    PM_TRIPC=95000; PM_TRIPS=55000
     _tp_v=""
     IFS= read -r _tp_v 2>/dev/null < "$PM_TRIP" || _tp_v=""
     if [ -n "$_tp_v" ]; then

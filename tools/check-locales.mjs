@@ -9,6 +9,7 @@ const html = read('index.html')
 assert.deepEqual(JSON.parse(html.match(/^var pmBase = (.*);$/m)[1]), base, 'embedded Chinese')
 assert.deepEqual(JSON.parse(html.match(/^var pmIndex = (.*);$/m)[1]), index, 'embedded locale index')
 const codes = index.map(it => it.code)
+assert.deepEqual(codes, ['zh_cn','zh_tw','en_us','lzh','en_pt'], 'five supported languages')
 assert.equal(new Set(codes).size, index.length, 'duplicate language codes')
 assert.deepEqual(readdirSync(new URL('locales/', root)).sort(), [...codes, 'index'].map(c => c + '.json').sort())
 const slots = text => (text.match(/\{\w+\}/g) || []).sort()
@@ -25,7 +26,7 @@ for (const {code, dir, tag} of index) {
     assert.ok(typeof dict[key] === 'string' && dict[key].trim(), code + ' ' + key)
     assert.deepEqual(slots(dict[key]), slots(base[key]), code + ' ' + key)
   }
-  for (const [on, off] of [['live.on','live.off'], ['thermal.fullOn','thermal.fullOff'],
+  for (const [on, off] of [['live.on','live.off'], ['theme.light','theme.dark'],
     ['thermal.joyOn','thermal.joyOff'], ['state.enabled','state.disabled']]) {
     assert.notEqual(dict[on].trim(), dict[off].trim(), code + ' ' + on)
   }

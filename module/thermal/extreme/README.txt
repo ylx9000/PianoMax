@@ -1,3 +1,4 @@
+# Legacy identification only. Beta 14 never deploys this table.
 # Encrypted thermal table for the extreme preset.
 #
 # Base: OS3.0.309.0.WPYCNXM vendor thermal-normal.conf (AES-128-CBC,

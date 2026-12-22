@@ -22,6 +22,12 @@ sleep 8
 
 chmod 755 "$PM_DIR"/*.sh "$PM_DIR"/lib/*.sh 2>/dev/null
 _cur_rom=$(getprop ro.build.version.incremental 2>/dev/null)
+if [ -f "$PM_DIR/.restore_pending" ] || [ -f "$PM_DIR/.applying" ] ||
+   [ -d "$PM_PERSIST/thermal" ] || [ -f "$PM_DIR/.thermal_mode" ]; then
+    sh "$PM_DIR/tune.sh" off >/dev/null || exit 1
+    pm_state_rebuild || exit 1
+    pm_logw "boot_recovery: restored, left off"
+fi
 if [ -f "$PM_DIR/.ota_detected" ]; then
     _ota_info=$(pm_cat "$PM_DIR/.ota_detected")
     if ! sh "$PM_DIR/tune.sh" off >/dev/null 2>&1; then

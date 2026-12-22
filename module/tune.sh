@@ -23,10 +23,13 @@ case "$1" in
         fi
         if ! touch "$PM_DIR/.applying" || ! pm_apply_all || ! pm_guard_start || ! rm -f "$PM_DIR/.applying"; then
             pm_loge "apply_fail: fails=$PM_FAILS"
-            pm_atomic "$PM_DIR/.tripped" apply_failed
+            pm_atomic "$PM_DIR/.tripped" "${PM_REJECT:-apply_failed}"
             sh "$PM_DIR/restore.sh" >/dev/null || { echo err:restore_failed; exit 1; }
             rm -f "$PM_DIR/.applying"
             pm_guard_start >/dev/null
+            case "$PM_REJECT" in
+                silicon|gpu|ddr|skin|sensors) echo err:cooling; exit 2 ;;
+            esac
             echo err:apply_failed
             exit 1
         fi
@@ -34,8 +37,8 @@ case "$1" in
         echo ok:on ;;
     restore|off)
         [ "$(getprop ro.product.device)" = piano ] || { echo err:unsupported_device; exit 2; }
-        touch "$PM_OFF" || exit 1
         pm_enter restore
+        touch "$PM_DIR/.restore_pending" && touch "$PM_OFF" || exit 1
         rm -f "$PM_DIR/.boot_probe"
         pm_guard_stop || { echo err:guard; exit 1; }
         if ! sh "$PM_DIR/restore.sh" >/dev/null; then
@@ -51,6 +54,11 @@ case "$1" in
                 pm_state_rebuild balanced || { echo err:config; exit 1; }
             pm_logn "repair: invalid profile reset to balanced while off"
         fi
+        # Only a verified explicit restore can release a non-thermal error latch.
+        case "$(pm_cat "$PM_DIR/.tripped")" in
+            silicon|gpu|ddr|skin|sensors) ;;
+            *) rm -f "$PM_DIR/.tripped" "$PM_STAGE" "$PM_DIR/.level" ;;
+        esac
         rm -f "$PM_DIR/.applying"
         pm_logn "off_done: restored"
         echo ok:off ;;

@@ -172,6 +172,9 @@ _exp_mgr_ver() {
 pm_redact_log() {
     sed -E 's/[[:alnum:]_.%+-]+@[[:alnum:].-]+\.[[:alpha:]]{2,}/<email>/g
             s/(^|[^[:alnum:]_])((com|cn|org|net|io|tv|me|dev|app|co|de|jp|ai)\.)([[:alpha:]_][[:alnum:]_]*\.)+[[:alpha:]_][[:alnum:]_]*/\1<pkg>/g
+            s/(^|[^[:alnum:]_.])([0-9]{1,3}\.){3}[0-9]{1,3}([^[:alnum:]_.]|$)/\1<ip>\3/g
+            s/(^|[^[:alnum:]_:])([[:xdigit:]]{1,4}:){7}[[:xdigit:]]{1,4}([^[:alnum:]_:]|$)/\1<ip>\3/g
+            s/(^|[^[:alnum:]_:])([[:xdigit:]]{1,4}:)*[[:xdigit:]]{0,4}::([[:xdigit:]]{1,4}:)*[[:xdigit:]]{1,4}([^[:alnum:]_:]|$)/\1<ip>\4/g
             s/([[:xdigit:]]{2}:){5}[[:xdigit:]]{2}/<mac>/g
             s/([Ss]erial([Nn]o)?|IMEI|imei|android_id)[=: ][[:space:]]*[^[:space:],;]+/\1=<id>/g'
 }
@@ -272,10 +275,10 @@ pm_export_log_txt() (
         fi
         echo ""
         echo "==== 3. Live Status Snapshot ===="
-        sh "$PM_DIR/status.sh" full 2>&1 || echo "status.sh exited non-zero"
+        sh "$PM_DIR/status.sh" full 2>&1 || echo "status.sh rc=$?"
         echo ""
         echo "==== 4. 10-Section Diagnostic Sweep ===="
-        sh "$PM_DIR/piano_diag.sh" 2>&1 || true
+        sh "$PM_DIR/piano_diag.sh" 2>&1 || echo "piano_diag.sh rc=$?"
         echo ""
         echo "==== 5. Thermal Zones, Cooling Devices & thermal_message ===="
         echo "--- thermal_zones ---"
@@ -439,12 +442,13 @@ pm_export_log_txt() (
         echo "--- system optimizer packages ---"
         if command -v pm >/dev/null 2>&1; then
             for _pkg in com.xiaomi.joyose com.miui.powerkeeper; do
-                if pm list packages -d 2>/dev/null | grep -qx "package:$_pkg"; then
-                    echo "  $_pkg=disabled"
-                elif pm list packages 2>/dev/null | grep -qx "package:$_pkg"; then
-                    echo "  $_pkg=enabled"
+                _label=${_pkg##*.}
+                if pm list packages -d 2>/dev/null | grep -Fqx "package:$_pkg"; then
+                    echo "  $_label=disabled"
+                elif pm list packages 2>/dev/null | grep -Fqx "package:$_pkg"; then
+                    echo "  $_label=enabled"
                 else
-                    echo "  $_pkg=absent"
+                    echo "  $_label=absent"
                 fi
             done
         else

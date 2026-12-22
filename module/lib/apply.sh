@@ -12,85 +12,17 @@ ensure_thermald() {
     fi
 }
 
-# Only restore modes that this boot's apply actually changed.
-disable_compute_zones() {
-    pm_build_zone_cache
-    if [ "$(pm_zones_kernel)" = yes ]; then
-        for _f in "$PM_SAVED"/sys/class/thermal/thermal_zone*/mode; do
-            [ -f "$_f" ] || continue
-            _node=${_f#"$PM_SAVED"}
-            if ! { echo enabled > "$_node" && [ "$(pm_cat "$_node")" = enabled ] && rm -f "$_f"; }; then
-                pm_loge "zones: failed to re-enable $_node"
-                return 1
-            fi
-        done
-        return 0
-    fi
-    if [ "$PM_COMPUTE_ZONES" = " " ]; then
-        pm_loge "zones: compute zone list is empty"
-        return 1
-    fi
-    for z in $PM_COMPUTE_ZONES; do
-        node="/sys/class/thermal/thermal_zone$z"
-        if ! { pm_get _type "$node/type" && pm_zone_spoofable "$z" "$_type"; }; then
-            pm_loge "zones: refused unexpected zone $z"
-            return 1
-        fi
-        pm_get _m "$node/mode" && [ "$_m" = enabled ] || continue
-        if ! { pm_wr "$node/mode" disabled && [ "$(pm_cat "$node/mode")" = disabled ]; }; then
-            pm_loge "zones: failed to disable zone $z type=$_type"
-            return 1
-        fi
-    done
-    return 0
-}
-
-pin_boost_daemons() {
-    for svc in perfd perfd.dyn qti-perfd perf-l2 vendor.perfservice miuibooster vendor_tcpdump; do
-        [ "$(getprop "init.svc.$svc" 2>/dev/null)" = "running" ] || continue
-        mkdir -p "$PM_SAVED/services" && touch "$PM_SAVED/services/$svc" || continue
-        stop "$svc" >/dev/null 2>&1 || continue
-        pm_logn "boost: daemon $svc stopped"
-    done
-}
-
-pm_cpu_limits_wr() {
-    [ -e "$TM/cpu_limits" ] || return 0
-    _cl0=$1; _cl6=$2
-    for _ci in 0 1 2 3 4 5; do
-        echo "cpu$_ci $_cl0" > "$TM/cpu_limits" 2>/dev/null
-    done
-    for _ci in 6 7; do
-        echo "cpu$_ci $_cl6" > "$TM/cpu_limits" 2>/dev/null
-    done
-}
-
-pm_gpu_clear_latch() {
-    [ -d "$GPU" ] || return 0
-    _cdev=$(pm_cat "$PM_DIR/.gpu_cdev")
-    _ct=""
-    [ -n "$_cdev" ] && pm_get _ct "$_cdev/type"
-    if [ -n "$_cdev" ] && [ "$_ct" = "gpu" ]; then
-        echo 0 > "$_cdev/cur_state" 2>/dev/null
-    else
-        for _c in /sys/class/thermal/cooling_device*; do
-            [ -d "$_c" ] || continue
-            pm_get _t "$_c/type" || continue
-            [ "$_t" = "gpu" ] || continue
-            echo "$_c" > "$PM_DIR/.gpu_cdev" 2>/dev/null
-            echo 0 > "$_c/cur_state" 2>/dev/null
-            break
-        done
-    fi
-    [ -e "$GPU/thermal_pwrlevel" ] && echo 0 > "$GPU/thermal_pwrlevel" 2>/dev/null
-    return 0
+# Always leave thermal cooling devices, GPU power management and vendor services in charge.
+pm_fast_profile() {
+    case "$(pm_preset_key)" in performance|extreme|overdrive) return 0 ;; *) return 1 ;; esac
 }
 
 pin_cpu() {
     a=$(pm_target0); b=$(pm_target6)
+    pm_remember "$CFG/policy0/scaling_min_freq" && pm_remember "$CFG/policy6/scaling_min_freq" || return 1
     pm_remember "$CFG/policy0/scaling_max_freq" && pm_remember "$CFG/policy6/scaling_max_freq" || return 1
     PM_GOV=performance
-    if [ "$(pm_zones_kernel)" = yes ]; then
+    if ! pm_fast_profile; then
         PM_GOV=$(pm_cat "$CFG/policy0/scaling_governor")
         case "$PM_GOV" in performance|"")
             case "$(pm_cat "$CFG/policy0/scaling_available_governors")" in
@@ -103,21 +35,6 @@ pin_cpu() {
     esac; }
     pm_wr "$CFG/policy0/scaling_governor" "$PM_GOV"
     pm_wr "$CFG/policy6/scaling_governor" "$PM_GOV"
-    if [ "$(pm_zones_kernel)" = no ]; then
-        for _ci in 0 1 2 3 4 5 6 7; do
-            pm_wr_opt "/sys/devices/system/cpu/cpu$_ci/online" 1
-        done
-        pm_wr_opt /sys/module/msm_performance/parameters/cpu_max_freq "0:4294967295 1:4294967295 2:4294967295 3:4294967295 4:4294967295 5:4294967295 6:4294967295 7:4294967295"
-        pm_wr_opt /sys/module/msm_performance/parameters/cpu_min_freq "0:0 1:0 2:0 3:0 4:0 5:0 6:0 7:0"
-        pm_cpu_limits_wr "$a" "$b"
-        [ -e "$TM/sconfig" ] && pm_wr_opt "$TM/sconfig" -1
-        [ -e "$TM/temp_state" ] && pm_wr_opt "$TM/temp_state" 0
-        [ -e "$TM/market_download_limit" ] && pm_wr_opt "$TM/market_download_limit" 0
-        if [ "$(pm_preset_key)" = overdrive ] || pm_nolimit_on; then
-            [ -e "$TM/dynamic_tj" ] && pm_wr_opt "$TM/dynamic_tj" 1105105
-            [ -e "$TM/cpu_nolimit_temp" ] && pm_wr_opt "$TM/cpu_nolimit_temp" 55000
-        fi
-    fi
     # Lower scaling_min_freq before scaling_max_freq so max >= min always holds (e.g. Perf HAL boost).
     _cm0=$(pm_cat "$CFG/policy0/scaling_min_freq")
     _cm6=$(pm_cat "$CFG/policy6/scaling_min_freq")
@@ -130,7 +47,6 @@ pin_cpu() {
     # Retry once if perf HAL launch boost momentarily clamps or raises the ceiling (~600 ms on SM8750P).
     if [ "$_p0" != "$a" ] || [ "$_p6" != "$b" ]; then
         sleep 0.7 2>/dev/null || sleep 1
-        [ "$(pm_zones_kernel)" = no ] && pm_cpu_limits_wr "$a" "$b"
         _cm0=$(pm_cat "$CFG/policy0/scaling_min_freq")
         _cm6=$(pm_cat "$CFG/policy6/scaling_min_freq")
         if pm_num "$_cm0" && [ "$_cm0" -gt "$a" ]; then pm_wr_opt "$CFG/policy0/scaling_min_freq" "$a"; fi
@@ -147,6 +63,7 @@ pin_cpu() {
     m0=$(pm_min0); m6=$(pm_min6)
     if pm_num "$m0" && [ -e "$CFG/policy0/scaling_min_freq" ]; then
         [ "$m0" -le "$a" ] || m0=$a
+        [ "$m0" -le "$_p0" ] || m0=$_p0
         pm_wr_opt "$CFG/policy0/scaling_min_freq" "$m0"
     elif [ -s "$PM_SAVED/${CFG#/}/policy0/scaling_min_freq" ]; then
         _ov=$(pm_cat "$PM_SAVED/${CFG#/}/policy0/scaling_min_freq")
@@ -157,6 +74,7 @@ pin_cpu() {
     fi
     if pm_num "$m6" && [ -e "$CFG/policy6/scaling_min_freq" ]; then
         [ "$m6" -le "$b" ] || m6=$b
+        [ "$m6" -le "$_p6" ] || m6=$_p6
         pm_wr_opt "$CFG/policy6/scaling_min_freq" "$m6"
     elif [ -s "$PM_SAVED/${CFG#/}/policy6/scaling_min_freq" ]; then
         _ov=$(pm_cat "$PM_SAVED/${CFG#/}/policy6/scaling_min_freq")
@@ -174,19 +92,33 @@ pin_cpu() {
             return 1
         fi
     done
+    if [ "$(pm_preset_key)" = overdrive ] &&
+       { [ "$(pm_cat "$CFG/policy0/scaling_min_freq")" != "$(pm_min0)" ] ||
+         [ "$(pm_cat "$CFG/policy6/scaling_min_freq")" != "$(pm_min6)" ]; }; then
+        pm_logw "cpu_floor: targets limited by system"
+        PM_FAILS=$((PM_FAILS+1))
+    fi
     pm_logn "apply_cpu: c0=$(pm_cat $CFG/policy0/scaling_max_freq) c6=$(pm_cat $CFG/policy6/scaling_max_freq) min=${m0:-auto}/${m6:-auto}"
 }
 
 pin_gpu() {
-    [ -d "$GPU" ] || return 0
+    [ -d "$GPU" ] || return 1
     _pk=$(pm_preset_key)
     lvl=$(pm_gpu_level)
     minp=$(pm_gpu_minp)
     [ "$minp" -ge "$lvl" ] || minp=$lvl
-    if [ "$(pm_zones_kernel)" = no ]; then
-        pm_gpu_clear_latch
-    fi
     # GPU level 0 is highest clock; keep max_pwrlevel <= min_pwrlevel during transitions.
+    # Snapshot both ends before a driver clamps the other end of the range.
+    pm_remember "$GPU/min_pwrlevel" && pm_remember "$GPU/max_pwrlevel" || return 1
+    _tp=$(pm_cat "$GPU/thermal_pwrlevel")
+    if pm_range "$_tp" 1 13 && [ "$lvl" -lt "$_tp" ]; then
+        pm_logw "gpu_clamp: level=$lvl thermal=$_tp"
+        # Wait for the driver to release its own cap, then re-read the profile.
+        touch "$PM_SAVED/gpu_deferred" || return 1
+        pm_logw "gpu_defer: waiting for system thermal release"
+        return 0
+    fi
+    rm -f "$PM_SAVED/gpu_deferred"
     _cur_minp=$(pm_cat "$GPU/min_pwrlevel")
     if pm_num "$_cur_minp" && [ "$_cur_minp" -lt "$lvl" ]; then
         pm_wr "$GPU/min_pwrlevel" "$minp"
@@ -196,48 +128,37 @@ pin_gpu() {
         pm_wr "$GPU/min_pwrlevel" "$minp"
     fi
     [ "$(pm_cat "$GPU/max_pwrlevel")" = "$lvl" ] || PM_FAILS=$((PM_FAILS+1))
-    [ "$(pm_zones_kernel)" = no ] || return 0
-    pm_wr "$GPU/idle_timer" 10000000
-    pm_wr "$GPU/ifpc" 0
-    pm_wr "$GPU/wake_nice" -20
-    pm_wr "$GPU/wake_timeout" 300
-    if [ "$_pk" = overdrive ] || [ "$_pk" = extreme ] || pm_nolimit_on; then
-        pm_wr_opt "$GPU/devfreq/mod_percent" 100
-    fi
-    if [ "$_pk" = overdrive ] || pm_nolimit_on; then
-        pm_wr_opt "$GPU/default_pwrlevel" 0
-        pm_pin_opt "$GPU/throttling" 0
-        pm_pin_opt "$GPU/bus_split" 0
-        if [ -e "$GPU/devfreq/min_freq" ] && [ -e "$GPU/max_gpuclk" ]; then
-            _gtop=$(pm_cat "$GPU/max_gpuclk")
-            pm_num "$_gtop" && pm_wr_opt "$GPU/devfreq/min_freq" "$_gtop"
-        fi
-    fi
-    pm_logn "apply_gpu: cur_mhz=$(pm_cat $GPU/clock_mhz) tp=$(pm_cat $GPU/thermal_pwrlevel) max_lvl=$lvl min_lvl=$minp max_hz=$(pm_cat $GPU/max_gpuclk)"
+    [ "$(pm_cat "$GPU/min_pwrlevel")" = "$minp" ] || PM_FAILS=$((PM_FAILS+1))
+    pm_logn "apply_gpu: cur_mhz=$(pm_cat $GPU/clock_mhz) tp=$(pm_cat $GPU/thermal_pwrlevel) max_lvl=$(pm_cat "$GPU/max_pwrlevel") min_lvl=$(pm_cat "$GPU/min_pwrlevel") max_hz=$(pm_cat $GPU/max_gpuclk)"
 }
 
 pin_bus() {
     ddr=$(pm_bus_ddr)
     llcc=$(pm_bus_llcc)
     _pk=$(pm_preset_key)
-    for v in prime prime-latfloor gold gold-compute; do
-        pm_wr "$BUS/DDR/soc:qcom,memlat:ddr:$v/min_freq" "$ddr"
-        d="$BUS/LLCC/soc:qcom,memlat:llcc:$v/min_freq"
-        [ -e "$d" ] && pm_wr "$d" "$llcc"
+    # One pass over frequency floors. Never chmod or raise a thermal ceiling.
+    for _domain in DDR LLCC; do
+        _floor=$ddr
+        [ "$_domain" = DDR ] || _floor=$llcc
+        for _n in "$BUS/$_domain"/*bwmon*/min_freq "$BUS/$_domain"/*memlat*/min_freq "$BUS/$_domain"/boost_freq; do
+            [ -e "$_n" ] || continue
+            _requested=$_floor
+            if pm_get _limit "${_n%/*}/max_freq" && pm_num "$_limit" &&
+               [ "$_limit" -gt 0 ] && [ "$_limit" -lt "$_requested" ]; then
+                _requested=$_limit
+                pm_logw "bus_clamp: $_n floor=$_floor limit=$_limit"
+            fi
+            if ! pm_get _actual "$_n" || [ "$_actual" != "$_requested" ]; then
+                pm_wr_opt "$_n" "$_requested"
+            fi
+        done
+        _name=$(printf %s "$_domain" | tr A-Z a-z)
+        _node="$BUS/$_domain/soc:qcom,memlat:$_name:prime/min_freq"
+        if ! pm_get _actual "$_node" || [ "$_actual" != "$_floor" ]; then
+            PM_FAILS=$((PM_FAILS+1))
+            pm_logw "bus_floor: $_domain requested=$_floor actual=${_actual:-unknown}"
+        fi
     done
-    for b in 240b3400.qcom,bwmon-llcc-gold 240b7400.qcom,bwmon-llcc-prime; do
-        pm_wr "$BUS/LLCC/$b/max_freq" "$llcc"
-        pm_wr "$BUS/LLCC/$b/min_freq" "$llcc"
-    done
-    # Extended DDR/LLCC bwmon and memlat voters
-    for _n in "$BUS"/DDR/*bwmon*/max_freq "$BUS"/DDR/*bwmon*/min_freq "$BUS"/DDR/*memlat*/min_freq; do
-        [ -e "$_n" ] && pm_wr_opt "$_n" "$ddr"
-    done
-    for _n in "$BUS"/LLCC/*bwmon*/max_freq "$BUS"/LLCC/*bwmon*/min_freq "$BUS"/LLCC/*memlat*/min_freq; do
-        [ -e "$_n" ] && pm_wr_opt "$_n" "$llcc"
-    done
-    pm_wr_opt "$BUS/DDR/boost_freq" "$ddr"
-    pm_wr_opt "$BUS/LLCC/boost_freq" "$llcc"
     # L3 cache bus (extreme/overdrive = top freq, performance = second highest)
     if [ -d "$BUS/L3" ] && [ -s "$BUS/L3/available_frequencies" ]; then
         _l3_freqs=$(pm_cat "$BUS/L3/available_frequencies")
@@ -286,76 +207,7 @@ pin_bus() {
             pm_wr_opt "$BUS/DDRQOS/boost_freq" "$_dq_want"
         fi
     fi
-    # Dynamic hw_max_freq lock across all bus_dcvs domains (extreme/overdrive/nolimit only)
-    if [ "$(pm_zones_kernel)" = no ] && [ -d "$BUS" ] &&
-       { [ "$_pk" = overdrive ] || [ "$_pk" = extreme ] || pm_nolimit_on; }; then
-        for _bd in "$BUS"/*; do
-            [ -f "$_bd/hw_max_freq" ] || continue
-            _hw_top=$(pm_cat "$_bd/hw_max_freq")
-            pm_num "$_hw_top" || continue
-            for _sub in "$_bd"/*; do
-                [ -f "$_sub/max_freq" ] && pm_pin_opt "$_sub/max_freq" "$_hw_top"
-            done
-        done
-    fi
-    # Devfreq bandwidth and latency floor tuning when present
-    if [ "$_pk" = overdrive ] || pm_nolimit_on; then
-        for _df in /sys/class/devfreq/*cpubw* /sys/class/devfreq/*gpubw* /sys/class/devfreq/*llccbw* /sys/class/devfreq/*ddr* /sys/class/devfreq/*llcc* /sys/class/devfreq/*l3* /sys/class/devfreq/*lat /sys/class/devfreq/*latfloor /sys/class/devfreq/*qoslat /sys/class/devfreq/*snoc_cnoc_keepalive; do
-            [ -d "$_df" ] || continue
-            [ -e "$_df/max_freq" ] && pm_pin_opt "$_df/max_freq" 9999000000
-            _dmax=$(pm_cat "$_df/max_freq")
-            pm_num "$_dmax" && pm_wr_opt "$_df/min_freq" "$_dmax"
-        done
-    fi
     pm_logn "apply_bus: ddr=$(pm_cat $BUS/DDR/cur_freq)/$ddr llcc=$(pm_cat $BUS/LLCC/cur_freq)/$llcc l3=$(pm_cat $BUS/L3/cur_freq) ddrqos=$(pm_cat $BUS/DDRQOS/cur_freq)"
-}
-
-PM_SPOOF_STATE="$PM_DIR/.spoof"
-
-# Tiers: off | lock | normal | max ("on" accepted as alias for max).
-apply_temp_spoof() {
-    want=$(cat "$PM_SPOOF_STATE" 2>/dev/null)
-    case "$want" in
-        on|max) TIER=max ;;
-        normal) TIER=normal ;;
-        lock)   TIER=lock ;;
-        *)      TIER=off ;;
-    esac
-    pm_build_zone_cache
-    case "$TIER" in
-        max|normal)
-            if [ "$(pm_zones_kernel)" != no ]; then
-                pm_loge "spoof: rejected tier=$TIER under kernel thermal policy"
-                return 1
-            fi
-            [ "$TIER" = normal ] && _keep=$PM_SPOOF_CORE || _keep=$PM_SPOOFABLE
-            if [ "$_keep" = " " ] || ! pm_sample; then
-                pm_loge "spoof: cannot enable tier=$TIER sensors invalid or zone set empty"
-                return 1
-            fi ;;
-        *) _keep="" ;;
-    esac
-    pm_clear_spoof || { pm_loge "spoof: failed to clear previous spoof state"; return 1; }
-    for _sz in $_keep; do
-        _zone=/sys/class/thermal/thermal_zone$_sz
-        if ! { pm_get _type "$_zone/type" && pm_zone_spoofable "$_sz" "$_type"; }; then
-            pm_loge "spoof: refused zone=$_sz"
-            return 1
-        fi
-        if ! { mkdir -p "$PM_SAVED/emulated" && echo "$_type" > "$PM_SAVED/emulated/$_sz" &&
-            echo 25000 > "$_zone/emul_temp"; }; then
-            pm_loge "spoof: write emul_temp failed zone=$_sz type=$_type"
-            return 1
-        fi
-    done
-    if [ "$TIER" != off ]; then
-        if ! { mkdir -p "$PM_SAVED" && touch "$PM_SAVED/override" &&
-            timeout 3 cmd thermalservice override-status 0 >/dev/null 2>&1; }; then
-            pm_loge "spoof: thermalservice override-status failed tier=$TIER"
-            return 1
-        fi
-    fi
-    pm_logn "spoof: tier=$TIER"
 }
 
 pm_clear_spoof() {
@@ -389,7 +241,7 @@ tune_mem() {
 }
 
 tune_sched() {
-    if [ "$(pm_preset_key)" = overdrive ] || pm_nolimit_on; then
+    if [ "$(pm_preset_key)" = overdrive ]; then
         pm_wr_opt /sys/kernel/debug/sched/base_slice_ns 1000000
         pm_wr_opt /sys/kernel/debug/sched/migration_cost_ns 500000
         pm_wr /dev/cpuctl/top-app/cpu.uclamp.latency_sensitive 1
@@ -430,7 +282,7 @@ tune_walt() {
         esac
     fi
     _dnm=$((_upm - 15)); [ "$_dnm" -ge 5 ] || _dnm=5
-    if [ "$(pm_preset_key)" = overdrive ] || pm_nolimit_on; then
+    if [ "$(pm_preset_key)" = overdrive ]; then
         pm_wr "$IB/input_boost_freq" "3532800 3532800 3532800 3532800 3532800 3532800 4320000 4320000"
         pm_wr "$IB/input_boost_ms" 1000
         pm_wr /proc/sys/walt/sched_ed_boost 100
@@ -447,9 +299,10 @@ tune_walt() {
         pm_wr /proc/sys/walt/sched_pipeline_busy_boost_pct 30
     fi
     pm_wr /proc/sys/walt/sched_high_perf_cluster_freq_cap 2147483647
-    pm_wr /proc/sys/walt/sched_boost 1
+    # Leave sched_boost to WALT. On vote-based kernels the effective
+    # level is not a value we can write back to undo our own request.
     pm_wr /proc/sys/walt/sched_ravg_window_nr_ticks 2
-    if [ "$(pm_preset_key)" = overdrive ] || pm_nolimit_on; then
+    if [ "$(pm_preset_key)" = overdrive ]; then
         pm_wr /proc/sys/walt/walt_rtg_cfs_boost_prio 99
         pm_wr_opt /proc/sys/walt/walt_low_latency_task_threshold 1
         pm_wr_opt /proc/sys/walt/sched_pipeline_util_thres 1
@@ -562,59 +415,30 @@ tune_joyose() {
     fi
 }
 
-pm_core_ctl_unlock() {
-    for _cc_pair in "cpu0:6" "cpu6:2"; do
-        _cc_c=${_cc_pair%%:*}
-        _cc_n=${_cc_pair#*:}
-        _cc_d="/sys/devices/system/cpu/$_cc_c/core_ctl"
-        if [ -e "$_cc_d/max_cpus" ] && [ -e "$_cc_d/min_cpus" ]; then
-            pm_wr_opt "$_cc_d/enable" 1
-            pm_wr_opt "$_cc_d/max_cpus" "$_cc_n"
-            pm_wr_opt "$_cc_d/min_cpus" "$_cc_n"
-        fi
-    done
-}
-
-pm_quiet_vendor_sched() {
-    for _mp in cluaff_control mi_fboost_enable mi_freq_enable mi_link_enable mi_switch_enable mi_viptask mpc_fboost_enable vip_link_enable; do
-        pm_pin_opt "/sys/module/metis/parameters/$_mp" 0
-    done
-    pm_pin_opt /sys/module/migt/parameters/glk_disable 1
-    pm_pin_opt /sys/module/migt/parameters/mi_freq_enable 0
-    pm_pin_opt /sys/module/migt/parameters/glk_freq_limit_start 0
-    pm_pin_opt /sys/module/migt/parameters/glk_freq_limit_walt 0
-    pm_pin_opt /sys/module/migt/parameters/glk_maxfreq "0 0 0"
-    pm_pin_opt /sys/module/migt/parameters/migt_ceiling_freq "0:0 1:0 2:0 3:0 4:0 5:0 6:0 7:0"
-    pm_pin_opt /sys/module/migt/parameters/migt_freq "0:0 1:0 2:0 3:0 4:0 5:0 6:0 7:0"
-    pm_pin_opt /sys/module/migt/parameters/glk_fbreak_enable 0
-    pm_pin_opt /sys/module/migt/parameters/thermal_break_enable 0
-    pm_pin_opt /sys/module/migt/parameters/is_break_enable 0
-    pm_pin_opt /sys/module/migt/parameters/force_cluster_sched_enable 0
-    pm_pin_opt /sys/module/migt/parameters/force_stask_to_big 0
-    pm_pin_opt /sys/module/migt/parameters/render_prefer_cluster -1
-    pm_pin_opt /sys/module/migt/parameters/vip_prefer_cluster -1
-    pm_pin_opt /sys/module/migt/parameters/force_reset_runtime 0
-    pm_pin_opt /sys/module/mi_game/parameters/mi_freq_enable 0
-    pm_wr_opt /sys/module/perfmgr/parameters/load_scaling_y 1
-    pm_pin_opt /proc/sys/glk/glk_disable 1
-    pm_pin_opt /proc/sys/glk/freq_break_enable 0
-    pm_pin_opt /proc/sys/glk/game_maxfreq_limit "0 0 0"
-    pm_pin_opt /proc/sys/migt/enable_pkg_monitor 0
-    pm_pin_opt /proc/sys/migt/boost_pid 0
-}
-
+# Only read old table assets to recognize and restore a previous installation.
 pm_reconcile() {
     . "$PM_DIR/lib/thermal.sh"
-    if [ "$(pm_zones_kernel)" = yes ]; then
-        pm_thermal_revert || return 1
-        case "$(pm_cat "$PM_DIR/.spoof")" in normal|max|on) rm -f "$PM_DIR/.spoof" ;; esac
-    else
-        pm_thermal_swap "$(pm_preset_key)" || return 1
+    pm_clear_spoof && pm_thermal_revert
+}
+pm_check_live() {
+    pm_thresholds
+    PM_REJECT=""
+    if ! pm_guard_up || ! pm_config_valid || [ -f "$PM_DIR/.config_pending" ]; then
+        PM_REJECT=config
+    elif [ "$(getprop init.svc.mi_thermald)" != running ] || ! pm_sample; then
+        PM_REJECT=sensors
+    elif ! pm_below_limits; then
+        PM_REJECT=$(pm_heat_reason)
     fi
-    disable_compute_zones && apply_temp_spoof
+    if [ -n "$PM_REJECT" ]; then
+        pm_loge "apply_abort: $1 cpu=$PM_CPU_PEAK gpu=$PM_GPU_PEAK ddr=$PM_DDR_PEAK aux=$PM_TSKIN"
+        return 1
+    fi
+    return 0
 }
 
 pm_apply_all() {
+    PM_REJECT=""
     PM_FAILS=0
     PM_SKIPS=0
     if ! pm_state_rebuild; then
@@ -628,45 +452,22 @@ pm_apply_all() {
         pm_loge "apply_abort: mi_thermald not running svc=$(getprop init.svc.mi_thermald)"
         return 1
     fi
+    pm_reconcile || { pm_loge "apply_abort: legacy restore failed"; return 1; }
     pm_build_zone_cache
-    pm_thresholds
-    if [ "$NOLIMIT" != "1" ]; then
-        if ! { pm_sample && [ "$PM_TMAX" -lt "$PM_TRIPC" ] && [ "$PM_TSKIN" -lt "$PM_TRIPS" ]; }; then
-            pm_loge "apply_abort: precheck temp/sensors tc=$PM_TMAX/$PM_TRIPC ts=$PM_TSKIN/$PM_TRIPS cpu=$PM_CPU_OK gpu=$PM_GPU_OK"
-            return 1
-        fi
-    fi
-    if ! pm_rom_supported; then
-        pm_atomic "$PM_ZONES" kernel || return 1
-    fi
-    if ! pm_reconcile; then
-        pm_loge "apply_abort: reconcile failed zones=$(pm_cat "$PM_ZONES")"
-        return 1
-    fi
-    pm_thresholds
-    if [ "$NOLIMIT" != "1" ]; then
-        if ! { pm_sample && [ "$PM_TMAX" -lt "$PM_TRIPC" ] && [ "$PM_TSKIN" -lt "$PM_TRIPS" ]; }; then
-            pm_loge "apply_abort: postcheck temp/sensors tc=$PM_TMAX/$PM_TRIPC ts=$PM_TSKIN/$PM_TRIPS cpu=$PM_CPU_OK gpu=$PM_GPU_OK"
-            return 1
-        fi
-    fi
+    pm_check_live precheck || return 1
+    if pm_fast_profile; then touch "$PM_DIR/.module_tweaks" || return 1; fi
     if ! pin_cpu; then
         pm_loge "apply_abort: pin_cpu failed"
         return 1
     fi
     pin_bus
-    if [ "$(pm_zones_kernel)" = no ]; then touch "$PM_DIR/.module_tweaks" || return 1; fi
-    pin_gpu
-    if [ "$(pm_zones_kernel)" = no ]; then
-        pm_wr /sys/module/perfmgr/parameters/perfmgr_enable 0
-        pm_core_ctl_unlock
-        pm_wr /sys/devices/system/cpu/cpu0/core_ctl/enable 0
-        pm_wr /sys/devices/system/cpu/cpu6/core_ctl/enable 0
-        pm_quiet_vendor_sched
-        pin_boost_daemons
+    pin_gpu || return 1
+    pm_check_live clocks || return 1
+    if pm_fast_profile; then
         tune_mem
         tune_sched
         tune_walt
+        pm_check_live scheduler || return 1
         tune_cpuidle
         tune_io
         tune_joyose || PM_FAILS=$((PM_FAILS+1))
@@ -677,6 +478,7 @@ pm_apply_all() {
         pm_setting system min_refresh_rate 144.0 >/dev/null 2>&1 || true
     fi
     rm -f "$PM_DIR/.refresh_cache"
+    pm_check_live final || return 1
     pm_logn "apply_done: failures=$PM_FAILS skipped=$PM_SKIPS nolimit=$NOLIMIT"
     pm_atomic "$PM_DIR/.failures" "$PM_FAILS"
 }

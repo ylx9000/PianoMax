@@ -10,6 +10,18 @@ pm_enter restore
 PM_FAILS=0
 pm_logn "restore_start: pending=$([ -f "$PM_DIR/.restore_pending" ] && echo 1 || echo 0) saved=$([ -d "$PM_SAVED" ] && echo 1 || echo 0)"
 
+restore_mode() {
+    _om=""
+    pm_get _om "$2" || return 1
+    case "$_om" in ''|*[!0-7]*|?????*) return 1 ;; esac
+    _live_mode=$(stat -c %a "$1" 2>/dev/null) || return 1
+    if [ "$_live_mode" != "$_om" ]; then
+        chmod "$_om" "$1" 2>/dev/null || return 1
+        [ "$(stat -c %a "$1" 2>/dev/null)" = "$_om" ] || return 1
+    fi
+    return 0
+}
+
 # Clear spoofing and revert vendor thermal tables first so stock limits settle before restoring caps.
 if ! pm_clear_spoof; then
     pm_loge "restore_failed: clear_spoof"
@@ -20,7 +32,22 @@ if ! pm_thermal_revert; then
     PM_FAILS=$((PM_FAILS+1))
 fi
 if [ -d "$PM_SAVED" ]; then
-    find "$PM_SAVED" -type f > "$PM_DIR/.restore_list" || PM_FAILS=$((PM_FAILS+1))
+    rm -f "$PM_SAVED/gpu_deferred"
+    # Restore the GPU pair in a legal order (lower level numbers mean higher clocks).
+    _gpu_first=max_pwrlevel
+    _gpu_last=min_pwrlevel
+    if pm_get _old_cap "$PM_SAVED$GPU/max_pwrlevel" && pm_num "$_old_cap" &&
+       pm_get _now_floor "$GPU/min_pwrlevel" && pm_num "$_now_floor" &&
+       [ "$_old_cap" -gt "$_now_floor" ]; then
+        _gpu_first=min_pwrlevel
+        _gpu_last=max_pwrlevel
+    fi
+    {
+        for _gpu_key in "$_gpu_first" "$_gpu_last"; do
+            [ ! -f "$PM_SAVED$GPU/$_gpu_key" ] || echo "$PM_SAVED$GPU/$_gpu_key"
+        done
+        find "$PM_SAVED" -type f ! -path "$PM_SAVED$GPU/max_pwrlevel" ! -path "$PM_SAVED$GPU/min_pwrlevel"
+    } > "$PM_DIR/.restore_list" || PM_FAILS=$((PM_FAILS+1))
     # Raise a clamped ceiling first when the saved boot floor exceeds it.
     for _pol in policy0 policy6; do
         _base="$CFG/$_pol"
@@ -62,25 +89,32 @@ if [ -d "$PM_SAVED" ]; then
                 fi ;;
         esac
         _mode_file="$PM_SAVED/modes$path"
-        _cur=$(pm_cat "$path")
-        if [ "$_cur" != "$val" ]; then
-            # Only pinned nodes had their permissions changed by PianoMax.
-            [ ! -s "$_mode_file" ] || chmod 644 "$path" 2>/dev/null || true
-            if ! { printf '%s\n' "$val" 2>/dev/null > "$path" && [ "$(pm_cat "$path")" = "$val" ]; }; then
+        _value_ok=1
+        if ! _cur=$(pm_cat "$path") || [ "$_cur" != "$val" ]; then
+            case "$path" in
+                /proc/sys/walt/sched_boost)
+                    # Legacy snapshot only. Replaying the aggregate may add
+                    # another vote. Keep recovery pending until a full reboot.
+                    pm_loge "restore_failed: $path want=$val cur=$_cur reboot_required"
+                    PM_FAILS=$((PM_FAILS+1))
+                    continue ;;
+                /proc/sys/*) ;; # No temporary chmod on legacy sysctls.
+                *) [ ! -s "$_mode_file" ] || chmod 644 "$path" 2>/dev/null || true ;;
+            esac
+            if ! { printf '%s\n' "$val" 2>/dev/null > "$path" &&
+                   _cur=$(pm_cat "$path") && [ "$_cur" = "$val" ]; }; then
                 pm_loge "restore_failed: $path want=$val cur=$(pm_cat "$path")"
                 PM_FAILS=$((PM_FAILS+1))
-                continue
+                _value_ok=0
             fi
         fi
-        if [ -s "$_mode_file" ]; then
-            if ! { pm_get _om "$_mode_file" && pm_num "$_om" && chmod "$_om" "$path" 2>/dev/null &&
-                   [ "$(stat -c %a "$path")" = "$_om" ] && rm -f "$_mode_file"; }; then
-                pm_loge "restore_failed: mode $path"
-                PM_FAILS=$((PM_FAILS+1))
-                continue
-            fi
+        if [ -f "$_mode_file" ] && ! restore_mode "$path" "$_mode_file"; then
+            pm_loge "restore_failed: mode $path want=$_om cur=$(stat -c %a "$path" 2>/dev/null)"
+            PM_FAILS=$((PM_FAILS+1))
+            continue
         fi
-        rm -f "$saved" || PM_FAILS=$((PM_FAILS+1))
+        [ "$_value_ok" = 1 ] || continue
+        rm -f "$_mode_file" "$saved" || PM_FAILS=$((PM_FAILS+1))
     done < "$PM_DIR/.restore_list"
     # Pass 2: restore scaling_max_freq last so max >= min always holds.
     for _cap in "$CFG/policy0/scaling_max_freq" "$CFG/policy6/scaling_max_freq"; do
@@ -97,6 +131,10 @@ if [ "$PM_FAILS" -ne 0 ]; then
     echo "err:restore_failed"
     exit 1
 fi
-rm -f "$PM_DIR/.restore_pending" "$PM_DIR/.module_tweaks"
+if ! rm -f "$PM_DIR/.restore_pending" "$PM_DIR/.module_tweaks"; then
+    pm_loge "restore_failed: cannot clear recovery markers"
+    echo "err:restore_failed"
+    exit 1
+fi
 pm_logn "restore_done: snapshots restored"
 echo "restore done"

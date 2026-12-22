@@ -71,18 +71,11 @@ bounds() {
 # Source status.sh directly in-process to skip an extra sh fork per poll.
 cmd_snapshot() { . "$MODDIR/status.sh"; }
 
+# Clearing a live trip or a cooldown is not an alternative apply path.
 cmd_clear_trip() {
-    pm_enter start
-    [ ! -e "$PM_DIR/.applying" ] && [ ! -f "$PM_DIR/.restore_pending" ] || { echo err:restore_failed; exit 2; }
-    [ ! -f "$PM_OFF" ] || { echo err:switched_off; exit 2; }
-    pm_config_valid || { echo err:config; exit 2; }
-    pm_build_zone_cache
-    pm_thresholds
-    pm_sample && [ "$PM_TMAX" -lt "$PM_TRIPC" ] && [ "$PM_TSKIN" -lt "$PM_TRIPS" ] &&
-        [ "$(getprop init.svc.mi_thermald)" = running ] || { echo err:cooling; exit 2; }
-    pm_guard_stop || { echo err:guard; exit 2; }
-    rm -f "$PM_STAGE" "$PM_DIR/.level" "$PM_DIR/.tripped" "$PM_OFF"
-    sh "$MODDIR/tune.sh" on
+    if [ -e "$PM_DIR/.tripped" ] || [ -e "$PM_STAGE" ]; then echo err:cooling; exit 2; fi
+    echo err:bad_value
+    exit 2
 }
 
 cmd_compact() {
@@ -143,36 +136,13 @@ cmd_set() {
     [ -n "$k" ] && [ -n "$v" ] || { echo "err:missing"; exit 2; }
     pm_enter set
     [ -f "$PM_OFF" ] && { echo "err:switched_off"; exit 2; }
-    if [ "$k" != "nolimit" ] || [ "$v" = "1" ] || [ "$v" = "on" ]; then
-        pm_config_valid && pm_guard_healthy || { echo err:guard; exit 2; }
-        pm_build_zone_cache
-        pm_thresholds
-        if [ "$NOLIMIT" != 1 ] && { [ "$k" != "zones" ] || [ "$v" != "off" ]; }; then
-            pm_sample && [ "$PM_TMAX" -lt "$PM_TRIPC" ] && [ "$PM_TSKIN" -lt "$PM_TRIPS" ] ||
-                { echo err:cooling; exit 2; }
-        fi
-    fi
-
+    case "$k" in nolimit|zones|spoof) echo err:protected; exit 2 ;; esac
+    pm_config_valid && pm_guard_healthy || { echo err:guard; exit 2; }
+    pm_build_zone_cache
+    pm_thresholds
+    pm_sample && pm_below_limits && [ "$(getprop init.svc.mi_thermald)" = running ] ||
+        { echo err:cooling; exit 2; }
     case "$k" in
-        nolimit)
-            . "$MODDIR/lib/apply.sh"
-            case "$v" in
-                1|on)
-                    [ "$(pm_preset_key)" = overdrive ] && pm_rom_supported || { echo err:unsupported_rom; exit 2; }
-                    pm_atomic "$PM_ZONES" module || { echo err:config; exit 3; }
-                    pm_atomic "$PM_NOLIMIT" 1 || { echo err:config; exit 3; }
-                    _res=$(sh "$MODDIR/tune.sh" apply)
-                    case "$_res" in
-                        ok:on) ;;
-                        warn:*) echo "$_res"; exit 0 ;;
-                        *) echo "$_res"; exit 3 ;;
-                    esac
-                    echo "ok:1"; exit 0 ;;
-                0|off)
-                    pm_atomic "$PM_NOLIMIT" 0 || { echo err:config; exit 3; }
-                    echo "ok:0"; exit 0 ;;
-                *) echo err:bad_value; exit 2 ;;
-            esac ;;
         cpuidle)
             . "$MODDIR/lib/apply.sh"
             case "$v" in
@@ -287,14 +257,14 @@ cmd_set() {
         trip|trip_skin)
             case "$v" in 0*) echo err:out_of_range; exit 2 ;; esac
             pm_num "$v" || { echo "err:not_a_number"; exit 2; }
-            cur=$(cat "$PM_TRIP" 2>/dev/null || echo "105000 60000")
+            cur=$(cat "$PM_TRIP" 2>/dev/null || echo "95000 55000")
             a=$(echo "$cur" | cut -d' ' -f1); b=$(echo "$cur" | cut -d' ' -f2)
-            pm_num "$a" || a=105000; pm_num "$b" || b=60000
+            pm_num "$a" || a=95000; pm_num "$b" || b=55000
             if [ "$k" = "trip" ]; then
-                [ "$v" -ge 85000 ] && [ "$v" -le 120000 ] || { echo "err:out_of_range"; exit 2; }
+                [ "$v" -ge 85000 ] && [ "$v" -le 95000 ] || { echo "err:out_of_range"; exit 2; }
                 a=$v
             else
-                [ "$v" -ge 45000 ] && [ "$v" -le 90000 ] || { echo "err:out_of_range"; exit 2; }
+                [ "$v" -ge 45000 ] && [ "$v" -le 55000 ] || { echo "err:out_of_range"; exit 2; }
                 b=$v
             fi
             pm_atomic "$PM_TRIP" "$a $b" || { echo err:config; exit 3; }; echo "ok:$a $b"; exit 0 ;;
@@ -313,43 +283,6 @@ cmd_set() {
             [ "$got" = "$v" ] || { echo "err:readback_$got"; exit 3; }
             echo "$v" > "$PM_DIR/.refresh_cache" 2>/dev/null
             echo "ok:$v"; exit 0 ;;
-        zones)
-            . "$MODDIR/lib/apply.sh"
-            . "$MODDIR/lib/thermal.sh"
-            case "$v" in
-                on)
-                    pm_rom_supported && [ "$(pm_preset_key)" != powersave ] ||
-                        { echo err:unsupported_rom; exit 2; }
-                    new=module ;;
-                off) new=kernel ;;
-                *) echo err:bad_value; exit 2 ;;
-            esac
-            pm_atomic "$PM_ZONES" "$new" && pm_reconcile || {
-                pm_atomic "$PM_ZONES" kernel
-                pm_atomic "$PM_DIR/.tripped" table_failed
-                sh "$PM_DIR/restore.sh" >/dev/null
-                echo err:table_failed; exit 3
-            }
-            echo "ok:$v"; exit 0 ;;
-        spoof)
-            . "$MODDIR/lib/apply.sh"
-            PM_SPOOF_STATE="$PM_DIR/.spoof"
-            _had_sp=0; _prev_sp=""
-            [ -f "$PM_DIR/.spoof" ] && { _had_sp=1; IFS= read -r _prev_sp 2>/dev/null < "$PM_DIR/.spoof"; }
-            case "$v" in
-                off)    rm -f "$PM_DIR/.spoof" ;;
-                lock)   echo "lock"   > "$PM_DIR/.spoof" ;;
-                normal) echo "normal" > "$PM_DIR/.spoof" ;;
-                max|on) echo "max"    > "$PM_DIR/.spoof" ;;
-                *)      echo "err:bad_value"; exit 2 ;;
-            esac
-            if ! apply_temp_spoof >/dev/null 2>&1; then
-                if [ "$_had_sp" = "1" ]; then echo "$_prev_sp" > "$PM_DIR/.spoof"; else rm -f "$PM_DIR/.spoof"; fi
-                apply_temp_spoof >/dev/null 2>&1 || pm_clear_spoof
-                echo "err:spoof_apply"; exit 2
-            fi
-            echo "ok:$v"
-            exit 0 ;;
     esac
 
     if [ "$k" = "gpu_lvl" ]; then
@@ -456,6 +389,10 @@ case "$1" in
         fi ;;
     diag)
         sh "$MODDIR/piano_diag.sh" ;;
+    mail_log)
+        . "$MODDIR/lib/export.sh"
+        . "$MODDIR/lib/mail.sh"
+        pm_mail_log ;;
     export_log)
         . "$MODDIR/lib/export.sh"
         pm_export_log_txt ;;

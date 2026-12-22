@@ -87,33 +87,12 @@ case "$1" in
         # Undo preset-specific pins and tweaks when moving down to a lower-control tier.
         _cur_k=$(pm_preset_key)
         pm_logn "switch: from=$_cur_k to=$k target=$c0/$c6 gpu=$gl zones=$zn"
-        if [ ! -f "$PM_OFF" ] && {
-            { [ "$zn" = kernel ] && { [ "$(pm_zones_kernel)" = no ] || [ -f "$PM_DIR/.module_tweaks" ]; }; } ||
-            { [ "$_cur_k" = overdrive ] && [ "$k" != overdrive ]; } ||
-            { [ "$_cur_k" = extreme ] && [ "$k" = performance ]; }
-        }; then
+        if [ ! -f "$PM_OFF" ] && [ "$_cur_k" != "$k" ] && [ -f "$PM_DIR/.module_tweaks" ]; then
             sh "$PM_DIR/restore.sh" >/dev/null || { echo err:restore_failed; exit 1; }
         fi
         pm_save_profile "$name" "$c0" "$c6" "$gl" "$ddr" "$llcc" "$tc" "$ts" "$zn" ||
             { echo err:config; exit 1; }
-        if [ "$k" = overdrive ]; then
-            pm_atomic "$PM_NOLIMIT" 1
-            pm_atomic "$PM_CPUIDLE" 1
-            pm_atomic "$PM_JOYOSE" 1
-            pm_atomic "$PM_MIN_TARGET" "$c0 $c6"
-            pm_atomic "$PM_GPU_MINP" 0
-        elif [ "$k" = extreme ]; then
-            rm -f "$PM_NOLIMIT" "$PM_CPUIDLE" "$PM_JOYOSE"
-            pm_atomic "$PM_MIN_TARGET" "2400000 2841600"
-            pm_atomic "$PM_GPU_MINP" 3
-        elif [ "$k" = performance ]; then
-            rm -f "$PM_NOLIMIT" "$PM_CPUIDLE" "$PM_JOYOSE"
-            pm_atomic "$PM_MIN_TARGET" "1555200 1958400"
-            pm_atomic "$PM_GPU_MINP" 6
-        else
-            rm -f "$PM_NOLIMIT" "$PM_CPUIDLE" "$PM_JOYOSE" "$PM_MIN_TARGET" "$PM_GPU_MINP"
-        fi
-        rm -f "$PM_DIR/.gov"
+        pm_set_floors "$k" "$c0" "$c6" || { touch "$PM_DIR/.config_pending"; echo err:config; exit 1; }
         if [ -f "$PM_OFF" ]; then echo "ok:$name (switched_off)"; exit 0; fi
         sh "$PM_DIR/tune.sh" apply ;;
 esac
