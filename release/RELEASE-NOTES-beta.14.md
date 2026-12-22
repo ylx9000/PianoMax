@@ -14,9 +14,9 @@
 
 点右上角的太阳或月亮，蓝色波纹入夜，金色波纹转亮。走到一半再点一下，波纹就从原处往回收。修复了连点时光圈还在、底色先退回去，以及图标被选中的问题。开启系统「减弱动态效果」时直接切换。
 
-[![日夜切换](https://raw.githubusercontent.com/ylx9000/PianoMax/v1.0.0-beta.14/docs/theme.gif)](https://github.com/ylx9000/PianoMax/releases/download/v1.0.0-beta.14/PianoMax-beta.14-theme.mp4)
+[![日夜切换](https://raw.githubusercontent.com/ylx9000/PianoMax/v1.0.0-beta.14/docs/theme.gif)](https://raw.githubusercontent.com/ylx9000/PianoMax/main/docs/PianoMax-beta.14-theme.mp4)
 
-[看完整演示 · 日夜切换与连续点按 · MP4](https://github.com/ylx9000/PianoMax/releases/download/v1.0.0-beta.14/PianoMax-beta.14-theme.mp4)　使用模拟数据逐帧渲染，视频帧率不代表实机表现。
+[看完整演示 · 日夜切换与连续点按 · MP4](https://raw.githubusercontent.com/ylx9000/PianoMax/main/docs/PianoMax-beta.14-theme.mp4)　使用模拟数据逐帧渲染，视频帧率不代表实机表现。
 
 ### 狂暴与温控
 

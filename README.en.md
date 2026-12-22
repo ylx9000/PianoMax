@@ -52,9 +52,9 @@ Open the **WebUI** to check status. The module card action button toggles the mo
 ## WebUI Preview
 
 <p align="center">
-  <a href="https://github.com/ylx9000/PianoMax/releases/download/v1.0.0-beta.14/PianoMax-beta.14-theme.mp4"><img src="docs/theme.gif" width="480" alt="Light and dark theme transitions"></a>
+  <a href="https://raw.githubusercontent.com/ylx9000/PianoMax/main/docs/PianoMax-beta.14-theme.mp4"><img src="docs/theme.gif" width="480" alt="Light and dark theme transitions"></a>
 </p>
-<p align="center"><a href="https://github.com/ylx9000/PianoMax/releases/download/v1.0.0-beta.14/PianoMax-beta.14-theme.mp4">Theme switching and repeated taps · MP4 · 7.9 s</a></p>
+<p align="center"><a href="https://raw.githubusercontent.com/ylx9000/PianoMax/main/docs/PianoMax-beta.14-theme.mp4">Theme switching and repeated taps · MP4 · 7.9 s</a></p>
 
 Open the WebUI from KernelSU. Five tabs cover performance, thermals, memory, scheduling and system settings. Glass effects have their own switch. Reduced motion skips the wave.
 

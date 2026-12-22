@@ -52,9 +52,9 @@ KernelSU 管理器 → 模块 → 从本地安装 → 选择下载到的 zip（�
 ## WebUI 界面预览
 
 <p align="center">
-  <a href="https://github.com/ylx9000/PianoMax/releases/download/v1.0.0-beta.14/PianoMax-beta.14-theme.mp4"><img src="docs/theme.gif" width="480" alt="日夜切换，入夜为蓝色波纹，转亮为金色波纹"></a>
+  <a href="https://raw.githubusercontent.com/ylx9000/PianoMax/main/docs/PianoMax-beta.14-theme.mp4"><img src="docs/theme.gif" width="480" alt="日夜切换，入夜为蓝色波纹，转亮为金色波纹"></a>
 </p>
-<p align="center"><a href="https://github.com/ylx9000/PianoMax/releases/download/v1.0.0-beta.14/PianoMax-beta.14-theme.mp4">日夜切换与连续点按 · MP4 · 7.9 秒</a></p>
+<p align="center"><a href="https://raw.githubusercontent.com/ylx9000/PianoMax/main/docs/PianoMax-beta.14-theme.mp4">日夜切换与连续点按 · MP4 · 7.9 秒</a></p>
 
 从 KernelSU 模块卡片打开 WebUI。**性能、温控、内存、调度、系统**五页签，系统页可独立关闭液态玻璃。开启系统「减弱动态效果」后，主题直接切换。
 
