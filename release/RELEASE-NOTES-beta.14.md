@@ -7,9 +7,10 @@
 
 ## 日夜切换演示
 
-<video src="https://raw.githubusercontent.com/ylx9000/PianoMax/main/docs/PianoMax-beta.14-theme.mp4" controls width="480"></video>
-
-[无法播放时直接查看 MP4（7.9 秒）](https://raw.githubusercontent.com/ylx9000/PianoMax/main/docs/PianoMax-beta.14-theme.mp4)
+<p align="center">
+  <a href="https://raw.githubusercontent.com/ylx9000/PianoMax/main/docs/PianoMax-beta.14-theme.mp4"><img src="https://raw.githubusercontent.com/ylx9000/PianoMax/main/docs/theme.gif" width="480" alt="日夜切换，入夜为蓝色波纹，转亮为金色波纹"></a>
+</p>
+<p align="center"><a href="https://raw.githubusercontent.com/ylx9000/PianoMax/main/docs/PianoMax-beta.14-theme.mp4">点击查看完整高清演示 · MP4（7.9 秒）</a></p>
 
 点击右上角切换深浅色，入夜为蓝色波纹，转亮为金色波纹。波纹扩散到一半（< 65%）再点一次会从当前半径反向收拢；接近铺满后（≥ 65%）再点则直接结算并从按钮重新向外推出新一轮波纹，避免尾段误回缩。开启系统「减弱动态效果」时直接切换。
 

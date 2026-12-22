@@ -46,7 +46,7 @@ Stock thermal and power controls reduce clocks, voltage, and current when the de
 
 **Recovery sequence**:
 
-1. **Boot-loop guard**: A built-in `.boot_probe` 40-second watchdog automatically marks the module off with `.restore_pending` so it restores cleanly on boot on the next `post-fs-data` run if the previous boot did not complete.
+1. **Boot-loop guard**: A built-in `.boot_probe` 40-second watchdog automatically marks the module off with `.restore_pending` on the next `post-fs-data` run if the previous boot did not complete, so it restores cleanly and stays off on boot.
 2. **Manager disable / uninstall**: If the system boots into KernelSU Manager, disable or uninstall PianoMax from the Modules tab and reboot.
 3. **Recovery / ADB disable**: If the device boot-loops or cannot reach the home screen, run the following in Recovery terminal or `adb shell`:
    ```sh

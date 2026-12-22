@@ -46,7 +46,7 @@ PianoMax 是运行在 KernelSU 之上的用户态频率与温控调度模块，�
 
 **应急自救顺序**：
 
-1. **开机防环启保护**：模块内置 `.boot_probe` 40 秒保护。若上次启用后未正常完成启动，下次 `post-fs-data` 会自动生成 `disable` 禁用自身。
+1. **开机防环启保护**：模块内置 `.boot_probe` 40 秒保护。若上次启用后未正常完成启动，下次 `post-fs-data` 会自动写入 `.restore_pending` 并置为关闭状态，待开机后安全还原并保持关闭。
 2. **管理器禁用 / 卸载**：若系统仍可进入 KernelSU 管理器，在模块页面直接禁用或卸载 PianoMax 并重启。
 3. **Recovery / ADB 手动禁用**：若设备反复重启或无法进入桌面，在 Recovery 终端或 `adb shell` 中执行：
    ```sh
