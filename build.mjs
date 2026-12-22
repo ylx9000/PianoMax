@@ -35,9 +35,9 @@ const manifest = JSON.parse(fs.readFileSync(path.join(root, "tools/package-files
         Number(ddr) > 4761000 || Number(llcc) < 350000 || Number(llcc) > 1211000)
       throw new Error("preset outside supported range: " + k);
     if (Number(c0) >= Number(c6)) throw new Error("presets.txt row " + k + ": cpu0 >= cpu6");
-    if (!(Number(tc) >= 85000 && Number(tc) <= 95000)) throw new Error("presets.txt row " + k + ": tripC out of range");
-    if (!(Number(ts) >= 45000 && Number(ts) <= 55000)) throw new Error("presets.txt row " + k + ": tripS out of range");
-    if (zones !== "kernel") throw new Error("presets.txt row " + k + ": zones must be kernel");
+    if (!(Number(tc) >= 85000 && Number(tc) <= 120000)) throw new Error("presets.txt row " + k + ": tripC out of range");
+    if (!(Number(ts) >= 45000 && Number(ts) <= 90000)) throw new Error("presets.txt row " + k + ": tripS out of range");
+    if (zones !== "kernel" && zones !== "module") throw new Error("presets.txt row " + k + ": zones must be kernel or module");
     if (!name) throw new Error("presets.txt row " + k + ": empty display name");
   }
   console.log("presets.txt: " + rows.length + " rows verified");

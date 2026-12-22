@@ -61,9 +61,9 @@ async function test(page) {
       check(document.querySelector('#profRow .on')?.dataset.k === 'balanced','selected preset')
       check(document.querySelector('#profNote').textContent.includes(tr('profile.warning').trim()), 'warning')
       check(new Set([...document.querySelectorAll('#profRow .n')].map(n=>n.textContent.trim())).size===5, 'labels')
-      check(!document.querySelector('[data-tier],#swNolimit'),'obsolete controls')
+      check(document.querySelectorAll('[data-tier]').length===4 && document.querySelector('#swNolimit') && document.querySelector('#swZones') && document.querySelector('#btnClearTrip'),'extreme controls')
       check(document.querySelector('#feedbackTitle').textContent===tr('feedback.title'),'feedback')
-      check(document.querySelector('[data-k=trip] input').max === '95','chip limit')
+      check(document.querySelector('[data-k=trip] input').max === '120' && document.querySelector('[data-k=trip_skin] input').max === '90','trip limits')
       for (const btn of document.querySelectorAll('nav button')) {
         btn.click()
         const section = document.querySelector('section:not([hidden])')
@@ -94,6 +94,28 @@ async function test(page) {
     const expected=count%2?(initial==='dark'?'light':'dark'):initial
     assert.deepEqual(await page.evaluate(()=>[document.documentElement.dataset.theme,localStorage.pianoMaxTheme,
       document.querySelectorAll('.pm-halo,.pm-wave-copy,.pm-halo-clip,.pm-wave,.pm-flow').length, String(getSelection())]),[expected,expected,0,''])
+  }
+  // Tapping again during the visually-finished tail (>=72%) must relaunch outward instead of pulling back.
+  {
+    const initial = await page.evaluate(()=>document.documentElement.dataset.theme)
+    await tap()
+    await page.waitForFunction(()=>{
+      const a = document.getAnimations().find(x=>x.animationName==='pmReveal' && x.currentTime!=null)
+      return a && a.currentTime >= a.effect.getTiming().duration * 0.68
+    }, null, {timeout:3000})
+    await page.evaluate(()=>{ window._firstWave = themeWave })
+    await tap()
+    await page.waitForTimeout(40)
+    const relaunched = await page.evaluate(()=>({
+      active: !!themeWave,
+      isNew: themeWave !== window._firstWave,
+      notReversed: !themeWave?.motion && themeWave?.to !== themeWave?.from,
+      to: themeWave?.to
+    }))
+    assert.deepEqual(relaunched, {active:true, isNew:true, notReversed:true, to:initial})
+    await page.waitForFunction(()=>!themeWave,null,{timeout:3500})
+    assert.deepEqual(await page.evaluate(()=>[document.documentElement.dataset.theme,localStorage.pianoMaxTheme,
+      document.querySelectorAll('.pm-halo,.pm-wave-copy,.pm-halo-clip,.pm-wave,.pm-flow').length]),[initial,initial,0])
   }
   assert.deepEqual(await page.evaluate(()=>writes), [])
   const keys = ['powersave','balanced','performance','extreme','overdrive']

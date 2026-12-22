@@ -27,46 +27,104 @@ while IFS= read -r group; do
     case "$group" in 0::/) ;; 0::*) echo $$ > /sys/fs/cgroup/cgroup.procs 2>/dev/null ;; esac
 done < "/proc/$$/cgroup"
 
-# Read back target drift without clearing thermal caps. Update an existing
-# performance floor only if the stock ceiling permits it. No repeated full apply.
-pm_sync_floor() {
-    pm_get _live "$1" && pm_num "$_live" && pm_num "$2" || return 0
-    [ "$_live" != "$2" ] || return 0
-    pm_get _cap "$3" && pm_num "$_cap" || return 0
-    if [ "$4" = gpu ]; then
-        [ "$_cap" -le "$2" ] || return 0
-        [ "$(pm_cat "$GPU/thermal_pwrlevel")" = 0 ] || return 0
-    else
-        [ "$_cap" -ge "$2" ] || return 0
+# Commit protection before writing the ceilings. A crash with a partial
+# checkpoint is handled as a full trip on restart.
+stage_to() {
+    case "$1" in 2) percent=84 ;; 1) percent=92 ;; 0) percent=100 ;; *) return 1 ;; esac
+    a=$(pm_step_down "$CFG/policy0" "$(pm_base0)" "$percent") || return 1
+    b=$(pm_step_down "$CFG/policy6" "$(pm_base6)" "$percent") || return 1
+    if [ "$1" -gt 0 ]; then
+        pm_atomic "$PM_STAGE" "$a $b" && pm_atomic "$PM_DIR/.level" "$1" || return 1
     fi
-    pm_wr_opt "$1" "$2"
-    pm_get _got "$1"
-    pm_logd "floor: $1 target=$2 readback=${_got:-unknown}"
+    [ "$(pm_zones_kernel)" = no ] && pm_cpu_limits_wr "$a" "$b"
+    # Lower scaling_min_freq first when backing off below a pinned floor so max >= min holds.
+    _cm0=$(pm_cat "$CFG/policy0/scaling_min_freq")
+    _cm6=$(pm_cat "$CFG/policy6/scaling_min_freq")
+    if pm_num "$_cm0" && [ "$_cm0" -gt "$a" ]; then pm_wr_opt "$CFG/policy0/scaling_min_freq" "$a"; fi
+    if pm_num "$_cm6" && [ "$_cm6" -gt "$b" ]; then pm_wr_opt "$CFG/policy6/scaling_min_freq" "$b"; fi
+    pm_write_cap "$CFG/policy0/scaling_max_freq" "$a" &&
+        pm_write_cap "$CFG/policy6/scaling_max_freq" "$b" || return 1
+    pm_get r0 "$CFG/policy0/scaling_max_freq" && pm_range "$r0" 1 "$a" &&
+        pm_get r6 "$CFG/policy6/scaling_max_freq" && pm_range "$r6" 1 "$b" || return 1
+    if [ "$1" -eq 0 ]; then
+        _m0=$(pm_min0); _m6=$(pm_min6)
+        if pm_num "$_m0"; then
+            [ "$_m0" -le "$a" ] || _m0=$a
+            pm_wr_opt "$CFG/policy0/scaling_min_freq" "$_m0"
+        fi
+        if pm_num "$_m6"; then
+            [ "$_m6" -le "$b" ] || _m6=$b
+            pm_wr_opt "$CFG/policy6/scaling_min_freq" "$_m6"
+        fi
+        rm -f "$PM_STAGE" "$PM_DIR/.level"
+    fi
+    STAGE=$1
+    LAST_CHANGE=$PM_NOW
+    COOL_SINCE=""
+    pm_logn "stage: level=$STAGE ceiling=$a/$b tc=$TC ts=$TS"
 }
-pm_sync_peak() {
-    pm_get _prof "$PM_PROFILE" && [ "$_prof" = 狂暴 ] || return 0
-    read -r _ma _mb < "$PM_MIN_TARGET" && read -r _ca _cb < "$PM_TARGET" &&
-        pm_range "$_ma" 556800 "$_ca" && pm_range "$_mb" 1017600 "$_cb" || return 0
-    # Do not reassert any domain while a GPU thermal limit is active.
-    if pm_get _tp "$GPU/thermal_pwrlevel" && [ "$_tp" != 0 ]; then return 0; fi
-    if [ -e "$PM_SAVED/gpu_deferred" ] && [ "$_tp" = 0 ]; then
-        pin_gpu || { trip apply_failed; return 1; }
+# Zero-fork policy check and single-pass repair across overdrive domains.
+# Re-reads every target under the writer lock before writing any node.
+pm_od_sync_node() {
+    pm_get _od_cur "$1" || return 0
+    [ "$_od_cur" != "$2" ] || return 0
+    OD_DIRTY=1
+    [ "$OD_WRITE" = 1 ] || return 0
+    case "$3" in
+        cap) pm_write_cap "$1" "$2" ;;
+        *) pm_wr_opt "$1" "$2" ;;
+    esac
+}
+pm_od_sync() {
+    OD_DIRTY=0
+    OD_WRITE=$1
+    pm_get _od_name "$PM_PROFILE" && [ "$_od_name" = 狂暴 ] || return 1
+    read -r _od_a _od_b < "$PM_TARGET" && pm_num "$_od_a" && pm_num "$_od_b" &&
+        read -r _od_ddr _od_llcc < "$PM_BUS" && pm_num "$_od_ddr" && pm_num "$_od_llcc" &&
+        pm_get _od_max "$PM_GPU" && pm_range "$_od_max" 0 12 || return 1
+    if ! read -r _od_min_a _od_min_b 2>/dev/null < "$PM_MIN_TARGET" ||
+       ! pm_num "$_od_min_a" || ! pm_num "$_od_min_b"; then
+        _od_min_a=$_od_a
+        _od_min_b=$_od_b
     fi
-    pm_sync_floor "$CFG/policy0/scaling_min_freq" "$_ma" "$CFG/policy0/scaling_max_freq"
-    pm_sync_floor "$CFG/policy6/scaling_min_freq" "$_mb" "$CFG/policy6/scaling_max_freq"
-    if pm_get _g "$PM_GPU_MINP" && pm_range "$_g" 0 13; then
-        pm_sync_floor "$GPU/min_pwrlevel" "$_g" "$GPU/max_pwrlevel" gpu
+    # Clamp user-adjusted floors to ceilings instead of self-tripping on slider edits.
+    [ "$_od_min_a" -le "$_od_a" ] || _od_min_a=$_od_a
+    [ "$_od_min_b" -le "$_od_b" ] || _od_min_b=$_od_b
+    if ! pm_get _od_min "$PM_GPU_MINP" || ! pm_range "$_od_min" 0 13; then
+        _od_min=$_od_max
     fi
-    if read -r _ddr _llcc < "$PM_BUS"; then
-        for _domain in DDR LLCC; do
-            _floor=$_ddr
-            [ "$_domain" = DDR ] || _floor=$_llcc
-            for _node in "$BUS/$_domain"/*memlat*/min_freq "$BUS/$_domain"/*bwmon*/min_freq; do
-                [ -f "$_node" ] || continue
-                pm_sync_floor "$_node" "$_floor" "${_node%/*}/max_freq"
-            done
-        done
+    [ "$_od_min" -ge "$_od_max" ] || _od_min=$_od_max
+    pm_get _od_gov "$PM_DIR/.gov" || _od_gov=performance
+    case "$_od_gov" in performance|schedutil|walt|powersave) ;; *) return 1 ;; esac
+    if [ "$OD_WRITE" = 1 ]; then
+        if pm_get _od_c0 "$CFG/policy0/scaling_max_freq" &&
+           pm_get _od_c6 "$CFG/policy6/scaling_max_freq" &&
+           { [ "$_od_c0" != "$_od_a" ] || [ "$_od_c6" != "$_od_b" ]; }; then
+            pm_cpu_limits_wr "$_od_a" "$_od_b"
+        fi
+        if pm_get _od_level "$GPU/thermal_pwrlevel" && [ "$_od_level" != 0 ]; then
+            pm_gpu_clear_latch
+        fi
+        if pm_get _od_sc "$TM/sconfig" && [ "$_od_sc" != -1 ]; then
+            pm_wr_opt "$TM/sconfig" -1
+        fi
     fi
+    pm_od_sync_node "$CFG/policy0/scaling_max_freq" "$_od_a" cap
+    pm_od_sync_node "$CFG/policy6/scaling_max_freq" "$_od_b" cap
+    pm_od_sync_node "$CFG/policy0/scaling_min_freq" "$_od_min_a"
+    pm_od_sync_node "$CFG/policy6/scaling_min_freq" "$_od_min_b"
+    pm_od_sync_node "$CFG/policy0/scaling_governor" "$_od_gov"
+    pm_od_sync_node "$CFG/policy6/scaling_governor" "$_od_gov"
+    if pm_get _od_g "$GPU/min_pwrlevel" && pm_num "$_od_g" && [ "$_od_g" -lt "$_od_max" ]; then
+        pm_od_sync_node "$GPU/min_pwrlevel" "$_od_min"
+    fi
+    pm_od_sync_node "$GPU/max_pwrlevel" "$_od_max"
+    pm_od_sync_node "$GPU/min_pwrlevel" "$_od_min"
+    for _od_v in prime prime-latfloor gold gold-compute; do
+        pm_od_sync_node "$BUS/DDR/soc:qcom,memlat:ddr:$_od_v/min_freq" "$_od_ddr"
+        pm_od_sync_node "$BUS/LLCC/soc:qcom,memlat:llcc:$_od_v/min_freq" "$_od_llcc"
+    done
+    return 0
 }
 
 trip() {
@@ -74,7 +132,7 @@ trip() {
     COOL_SINCE=""
     REASON=$1
     pm_atomic "$PM_DIR/.tripped" "$REASON" || touch "$PM_DIR/.tripped"
-    pm_logw "trip: reason=$REASON tc=$TC cpu_peak=$PM_CPU_PEAK gpu_peak=$PM_GPU_PEAK ddr_peak=$PM_DDR_PEAK ts=$TS tz=$PM_TMAX_ZONE"
+    pm_logw "trip: reason=$REASON tc=$TC cpu_peak=${PM_CPU_PEAK:-0} gpu_peak=${PM_GPU_PEAK:-0} ddr_peak=${PM_DDR_PEAK:-0} ts=$TS tz=${PM_TMAX_ZONE:-?}"
     sh "$PM_DIR/restore.sh" >/dev/null || touch "$PM_DIR/.restore_pending"
     rm -f "$PM_STAGE" "$PM_DIR/.level"
 }
@@ -84,11 +142,13 @@ COOL_SINCE=""
 REASON=""
 TICK=0
 PREV=0
+BAD_SAMP=0
 RESTORE_TRIES=0
 RESTORE_NEXT=30
 RESTORE_EXHAUSTED=0
 pm_build_zone_cache
 pm_now || exit 1
+LAST_CHANGE=$PM_NOW
 # Wait for the parent apply to finish before taking over.
 while ! pm_lock; do sleep 1; done
 if ! pm_guard_up; then
@@ -97,8 +157,11 @@ if ! pm_guard_up; then
 fi
 if [ -f "$PM_DIR/.tripped" ] || [ -f "$PM_DIR/.restore_pending" ]; then
     trip "$(pm_cat "$PM_DIR/.tripped")"
-elif [ -f "$PM_STAGE" ] || [ -f "$PM_DIR/.applying" ]; then
-    trip interrupted
+elif [ -f "$PM_STAGE" ]; then
+    case "$(pm_cat "$PM_DIR/.level")" in
+        1|2) STAGE=$(pm_cat "$PM_DIR/.level") ;;
+        *) trip interrupted ;;
+    esac
 elif ! pm_config_valid; then
     trip config
 fi
@@ -112,19 +175,44 @@ while pm_guard_up; do
     PREV=$PM_NOW
     [ $((TICK % 30)) -ne 1 ] || pm_build_zone_cache
     pm_thresholds
-    VALID=1
-    pm_sample || VALID=0
+    TRIPC=$PM_TRIPC
+    TRIPS=$PM_TRIPS
+    RAW_VALID=1
+    pm_sample || RAW_VALID=0
     TC=$PM_TMAX
     TS=$PM_TSKIN
+    TD=${PM_DDR_PEAK:-0}
     if [ "$(getprop init.svc.mi_thermald)" != running ]; then
-        VALID=0
+        RAW_VALID=0
         start mi_thermald 2>/dev/null
     fi
-    if [ -f "$PM_DIR/.config_pending" ] || ! pm_config_valid; then VALID=0; fi
-    if [ "$STAGE" != 3 ] && { [ -f "$PM_DIR/.tripped" ] || [ -f "$PM_DIR/.restore_pending" ]; }; then
-        STAGE=3; COOL_SINCE=""; REASON=$(pm_cat "$PM_DIR/.tripped")
+    if [ -f "$PM_DIR/.config_pending" ] || ! pm_config_valid; then
+        RAW_VALID=0
+        BAD_SAMP=5
+    elif [ "$RAW_VALID" = 1 ]; then
+        BAD_SAMP=0
+    else
+        BAD_SAMP=$((BAD_SAMP + 1))
+    fi
+    if [ "$NOLIMIT" = "1" ]; then
+        VALID=$RAW_VALID
+    elif [ "$BAD_SAMP" -ge 5 ]; then
+        VALID=0
+    else
+        VALID=1
+    fi
+    if { [ -f "$PM_DIR/.tripped" ] || [ -f "$PM_DIR/.restore_pending" ]; } && [ "$STAGE" -ne 3 ]; then
+        STAGE=3; COOL_SINCE=""; REASON=apply_failed
+    fi
+    if [ "$STAGE" -gt 0 ] && [ ! -f "$PM_STAGE" ] && [ ! -f "$PM_DIR/.level" ] &&
+       [ ! -f "$PM_DIR/.tripped" ] && [ ! -f "$PM_DIR/.restore_pending" ]; then
+        STAGE=0; COOL_SINCE=""; REASON=""
     fi
     pm_decide
+    if [ "$RAW_VALID" != 1 ] && [ "$VALID" = 1 ]; then
+        COOL_SINCE=""
+        [ "$DECISION" != recover ] || DECISION=hold
+    fi
     if [ "$STAGE" = 3 ] && [ -f "$PM_DIR/.restore_pending" ]; then
         COOL_SINCE=""
         if [ "$RESTORE_TRIES" -ge 3 ]; then
@@ -150,37 +238,172 @@ while pm_guard_up; do
         RESTORE_EXHAUSTED=0
     fi
 
-    if [ "$DECISION" = hold ] && [ "$STAGE" = 0 ] && [ "$VALID" = 1 ] &&
-       [ $((TICK % 3)) -eq 0 ] && pm_get _prof "$PM_PROFILE" && [ "$_prof" = 狂暴 ]; then
-        DECISION=sync
+    # Active repin: hold both directions (up and down) under module control.
+    if { [ "$RAW_VALID" = 1 ] || [ "$NOLIMIT" = 1 ]; } && [ "$DECISION" = hold ] && [ "$STAGE" -lt 3 ]; then
+        pm_get c0 "$CFG/policy0/scaling_max_freq"
+        pm_get c6 "$CFG/policy6/scaling_max_freq"
+        if [ "$STAGE" -gt 0 ]; then
+            if ! read -r a b < "$PM_STAGE"; then
+                DECISION=restore
+            elif ! pm_range "$c0" 1 "$a" || ! pm_range "$c6" 1 "$b"; then
+                DECISION=cap
+            fi
+        elif [ "$ZONES_KERNEL" = module ] && [ ! -s "$PM_DIR/.thermal_mode" ]; then
+            DECISION=restore
+        elif read -r a b < "$PM_TARGET" && pm_num "$c0" && pm_num "$c6"; then
+            if [ "$ZONES_KERNEL" = module ] && [ "$NOLIMIT" = 1 ]; then
+                if ! pm_od_sync 0; then
+                    DECISION=restore
+                elif [ "$OD_DIRTY" = 1 ]; then
+                    DECISION=sync_od
+                elif pm_get _gtp "$GPU/thermal_pwrlevel" && [ "$_gtp" != 0 ]; then
+                    DECISION=gpu_repin
+                elif pm_get _sc "$TM/sconfig" && [ "$_sc" != -1 ]; then
+                    DECISION=sconfig_repin
+                fi
+            elif [ "$ZONES_KERNEL" = module ]; then
+                if [ "$c0" != "$a" ] || [ "$c6" != "$b" ]; then
+                    DECISION=cap
+                elif [ "$(pm_preset_key)" = overdrive ]; then
+                    if ! read -r _m0 _m6 _rest 2>/dev/null < "$PM_MIN_TARGET" ||
+                       ! pm_num "$_m0" || ! pm_num "$_m6" || [ -n "$_rest" ]; then
+                        _m0=$(pm_min0); _m6=$(pm_min6)
+                    fi
+                    pm_get _cm0 "$CFG/policy0/scaling_min_freq"
+                    pm_get _cm6 "$CFG/policy6/scaling_min_freq"
+                    pm_get _g0 "$CFG/policy0/scaling_governor"
+                    pm_get _gwant "$PM_DIR/.gov"
+                    [ -n "$_gwant" ] || _gwant=performance
+                    if { pm_num "$_m0" && pm_num "$_cm0" && [ "$_cm0" -lt "$_m0" ]; } ||
+                       { pm_num "$_m6" && pm_num "$_cm6" && [ "$_cm6" -lt "$_m6" ]; } ||
+                       { [ -n "$_g0" ] && [ "$_g0" != "$_gwant" ]; }; then
+                        DECISION=cap
+                    fi
+                fi
+                if [ "$DECISION" = hold ] && [ -d "$GPU" ]; then
+                    pm_get _gtp "$GPU/thermal_pwrlevel"
+                    pm_get _gmax "$GPU/max_pwrlevel"
+                    pm_get _gwant_l "$PM_GPU" && pm_range "$_gwant_l" 0 12 || _gwant_l=$(pm_gpu_level)
+                    if { [ -n "$_gtp" ] && [ "$_gtp" != "0" ]; } ||
+                       { [ -n "$_gmax" ] && [ "$_gmax" != "$_gwant_l" ]; }; then
+                        DECISION=gpu_repin
+                    fi
+                fi
+                if [ "$DECISION" = hold ] && [ -e "$TM/sconfig" ]; then
+                    pm_get _sc "$TM/sconfig"
+                    [ -n "$_sc" ] && [ "$_sc" != "-1" ] && DECISION=sconfig_repin
+                fi
+            else
+                if [ -e "$PM_SAVED/gpu_deferred" ] && [ "$ZONES_KERNEL" = kernel ]; then
+                    if pm_lock; then
+                        if [ -e "$PM_SAVED/gpu_deferred" ] && [ "$(pm_zones_kernel)" = yes ] && pm_gpu_allowed "$(pm_gpu_level)"; then
+                            pin_gpu || true
+                        fi
+                        pm_unlock
+                    fi
+                fi
+                if [ "$c0" -gt "$a" ] || [ "$c6" -gt "$b" ]; then
+                    DECISION=cap
+                fi
+            fi
+        fi
     fi
+
     if [ "$DECISION" != hold ] && pm_lock; then
-        pm_guard_up || break
-        if [ -f "$PM_DIR/.restore_pending" ] && [ "$DECISION" != retry_restore ]; then DECISION=hold; fi
+        # A UI write may have completed between sampling and lock acquisition.
         case "$DECISION" in
-            sync)
-                if [ ! -f "$PM_DIR/.applying" ] && [ ! -f "$PM_DIR/.tripped" ] &&
-                   [ ! -f "$PM_DIR/.config_pending" ] && pm_check_live sync; then pm_sync_peak; fi ;;
+            cap|gpu_repin|sconfig_repin|recover|down)
+                if [ -f "$PM_DIR/.config_pending" ] || [ -f "$PM_DIR/.applying" ] ||
+                   [ "$(pm_cat "$PM_ZONES")" != "$ZONES_KERNEL" ] ||
+                   { [ "$STAGE" -lt 3 ] && [ -f "$PM_DIR/.tripped" ]; } ||
+                   { [ "$DECISION" = cap ] && [ "$STAGE" = 0 ] && [ "$(pm_cat "$PM_TARGET")" != "$a $b" ]; }; then
+                    DECISION=hold
+                fi ;;
+        esac
+        pm_guard_up || break
+        if [ -f "$PM_DIR/.restore_pending" ]; then
+            [ "$DECISION" = retry_restore ] || DECISION=hold
+        elif [ "$DECISION" = retry_restore ]; then
+            DECISION=hold
+        fi
+        case "$DECISION" in
+            sync_od)
+                if pm_nolimit_on && pm_config_valid && [ ! -f "$PM_DIR/.tripped" ] &&
+                   [ ! -f "$PM_STAGE" ] && [ ! -f "$PM_DIR/.config_pending" ] &&
+                   [ ! -f "$PM_DIR/.applying" ] && [ -s "$PM_DIR/.thermal_mode" ]; then
+                    pm_od_sync 1 && pm_logd "od_sync: policy drift repaired"
+                fi ;;
             retry_restore)
                 sh "$PM_DIR/restore.sh" >/dev/null || touch "$PM_DIR/.restore_pending" ;;
+            cap)
+                if [ "$ZONES_KERNEL" = module ]; then
+                    pm_cpu_limits_wr "$a" "$b"
+                    [ "$c0" != "$a" ] && pm_write_cap "$CFG/policy0/scaling_max_freq" "$a"
+                    [ "$c6" != "$b" ] && pm_write_cap "$CFG/policy6/scaling_max_freq" "$b"
+                    if [ "$STAGE" = 0 ] && { [ "$NOLIMIT" = "1" ] || [ "$(pm_preset_key)" = overdrive ]; }; then
+                        _m0=$(pm_min0); _m6=$(pm_min6)
+                        pm_num "$_m0" && [ -e "$CFG/policy0/scaling_min_freq" ] && pm_wr_opt "$CFG/policy0/scaling_min_freq" "$_m0"
+                        pm_num "$_m6" && [ -e "$CFG/policy6/scaling_min_freq" ] && pm_wr_opt "$CFG/policy6/scaling_min_freq" "$_m6"
+                        _gwant=$(pm_cat "$PM_DIR/.gov")
+                        [ -n "$_gwant" ] || _gwant=performance
+                        pm_wr_opt "$CFG/policy0/scaling_governor" "$_gwant"
+                        pm_wr_opt "$CFG/policy6/scaling_governor" "$_gwant"
+                    fi
+                else
+                    _cm0=$(pm_cat "$CFG/policy0/scaling_min_freq")
+                    _cm6=$(pm_cat "$CFG/policy6/scaling_min_freq")
+                    if [ "$c0" -gt "$a" ]; then
+                        if pm_num "$_cm0" && [ "$_cm0" -gt "$a" ]; then pm_wr_opt "$CFG/policy0/scaling_min_freq" "$a"; fi
+                        pm_write_cap "$CFG/policy0/scaling_max_freq" "$a" || trip cap_failed
+                    fi
+                    if [ "$c6" -gt "$b" ]; then
+                        if pm_num "$_cm6" && [ "$_cm6" -gt "$b" ]; then pm_wr_opt "$CFG/policy6/scaling_min_freq" "$b"; fi
+                        pm_write_cap "$CFG/policy6/scaling_max_freq" "$b" || trip cap_failed
+                    fi
+                fi
+                pm_logd "cpu_repin: mode=$ZONES_KERNEL max=${c0}/${c6}->${a}/${b} stage=$STAGE" ;;
+            gpu_repin)
+                pm_gpu_clear_latch
+                _gwant_l=$(pm_gpu_level)
+                _gwant_m=$(pm_gpu_minp)
+                [ "$_gwant_m" -ge "$_gwant_l" ] || _gwant_m=$_gwant_l
+                [ -e "$GPU/max_pwrlevel" ] && echo "$_gwant_l" > "$GPU/max_pwrlevel" 2>/dev/null
+                [ -e "$GPU/min_pwrlevel" ] && echo "$_gwant_m" > "$GPU/min_pwrlevel" 2>/dev/null
+                pm_logd "gpu_repin: tp=$(pm_cat $GPU/thermal_pwrlevel) max=$_gwant_l min=$_gwant_m" ;;
+            sconfig_repin)
+                pm_wr_opt "$TM/sconfig" -1
+                pm_logd "sconfig_repin: forced -1" ;;
+            down) stage_to $((STAGE+1)) || trip write_failed ;;
             restore)
                 if [ "$VALID" != 1 ]; then trip sensors
-                else trip "$(pm_heat_reason)"; fi ;;
+                elif [ "$TD" -ge "$PM_TRIPDDR" ]; then trip ddr
+                elif [ "$TS" -ge "$TRIPS" ]; then trip skin
+                elif [ "$TC" -ge "$TRIPC" ]; then trip silicon
+                else trip unconfirmed; fi ;;
             recover)
-                if ! pm_check_live recovery || ! pm_cooled; then
+                if [ "$(getprop init.svc.mi_thermald)" != running ] || ! pm_config_valid || ! pm_sample || [ "$PM_TMAX" -gt $((TRIPC-_dc)) ] || [ "$PM_TSKIN" -gt $((TRIPS-_ds)) ] || [ "${PM_DDR_PEAK:-0}" -gt $((PM_TRIPDDR-_dc)) ]; then
                     COOL_SINCE=""
-                elif touch "$PM_DIR/.applying" && pm_apply_all &&
-                     rm -f "$PM_DIR/.applying" "$PM_DIR/.tripped"; then
-                    STAGE=0; COOL_SINCE=""; REASON=""
-                    pm_logn "rearm: valid cooldown"
+                elif [ "$STAGE" = 3 ]; then
+                    if touch "$PM_DIR/.applying" && pm_apply_all && rm -f "$PM_DIR/.applying"; then
+                        rm -f "$PM_DIR/.tripped"
+                        STAGE=0
+                        LAST_CHANGE=$PM_NOW
+                        pm_logn "rearm: valid cooldown"
+                    else
+                        rm -f "$PM_DIR/.applying"
+                        trip apply_failed
+                    fi
                 else
-                    trip "${PM_REJECT:-apply_failed}"
-                    rm -f "$PM_DIR/.applying"
+                    stage_to $((STAGE-1)) || trip write_failed
                 fi ;;
         esac
         pm_unlock
     fi
-    if [ "$STAGE" = 3 ]; then state="tripped $REASON"; else state=on; fi
+    case "$STAGE" in
+        3) state="tripped $REASON" ;;
+        0) [ "$NOLIMIT" = "1" ] && state=nolimit || state=on ;;
+        *) state="backoff $STAGE" ;;
+    esac
     pm_atomic "$PM_STATE" "$state|$TC|$TS|$VALID|$PM_NOW"
     echo "$PM_NOW" > "$PM_DIR/.heartbeat"
     if [ $((TICK % 30)) -eq 0 ]; then
@@ -188,7 +411,7 @@ while pm_guard_up; do
         _ac6=$(pm_cat "$CFG/policy6/scaling_max_freq")
         _ag=$(pm_cat "$GPU/clock_mhz")
         _atp=$(pm_cat "$GPU/thermal_pwrlevel")
-        pm_logd "alive stage=$STAGE nolimit=$NOLIMIT tc=$TC cpu_peak=$PM_CPU_PEAK gpu_peak=$PM_GPU_PEAK ddr_peak=$PM_DDR_PEAK ts=$TS tz=${PM_TMAX_ZONE:-?} valid=$VALID real=$PM_REAL max=${_ac0:-?}/${_ac6:-?} gpu=${_ag:-?}M/tp=${_atp:-?}"
+        pm_logd "alive stage=$STAGE nolimit=$NOLIMIT tc=$TC cpu_peak=${PM_CPU_PEAK:-0} gpu_peak=${PM_GPU_PEAK:-0} ddr_peak=${PM_DDR_PEAK:-0} ts=$TS tz=${PM_TMAX_ZONE:-?} valid=$VALID real=$PM_REAL max=${_ac0:-?}/${_ac6:-?} gpu=${_ag:-?}M/tp=${_atp:-?}"
         pm_log_trim
     fi
     sleep 1

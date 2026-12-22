@@ -82,13 +82,13 @@ pm_range() {
 pm_valid_trips() {
     # The shell interprets a leading zero as octal in arithmetic contexts.
     case "$1:$2" in 0*|*:0*) return 1 ;; esac
-    pm_range "$1" 85000 95000 && pm_range "$2" 45000 55000
+    pm_range "$1" 85000 120000 && pm_range "$2" 45000 90000
 }
 pm_config_valid() {
     pm_get _name "$PM_PROFILE" || return 1
     case "$_name" in 省电|均衡|性能|极限|狂暴) ;; *) return 1 ;; esac
     pm_get _kind "$PM_ZONES" || return 1
-    case "$_kind" in kernel) ;; *) return 1 ;; esac
+    case "$_kind" in module|kernel) ;; *) return 1 ;; esac
     read -r _a _b _extra < "$PM_TARGET" && [ -z "$_extra" ] &&
         pm_range "$_a" 556800 3532800 && pm_range "$_b" 1017600 4320000 || return 1
     read -r _a _b _extra < "$PM_TRIP" && [ -z "$_extra" ] &&
@@ -133,48 +133,114 @@ pm_zone_is_skin() {
     esac
     return 1
 }
-# Use names rather than assuming stable thermal_zone numbers across firmware.
+pm_zone_spoofable() {
+    case "$PM_SKIN_ZONES" in *" $1 "*) return 1 ;; esac
+    pm_zone_is_skin "$2" && return 1
+    if pm_zone_is_cpu "$2" || pm_zone_is_gpu "$2"; then return 0; fi
+    case "$2" in
+        ddr|camera-[01]|video|socd|cdsp|adsp|nsphvx-*|nsphmx-*) return 0 ;;
+    esac
+    return 1
+}
+
+# Rebuild in memory using real SM8750P (sunp) sensor names with numeric fallback.
 pm_build_zone_cache() {
-    PM_SILICON_ZONES=" "; PM_ALL_CPU=" "; PM_ALL_GPU=" "; PM_DDR_ZONES=" "; PM_SKIN_READ=" "
+    PM_SILICON_ZONES=" "; PM_SILICON_NAMED=" "; PM_SILICON_FALLBACK=" "
+    PM_ALL_CPU=" "; PM_ALL_GPU=" "; PM_DDR_ZONES=" "
+    PM_COMPUTE_ZONES=" "; PM_SPOOF_CORE=" "
+    PM_SPOOFABLE=" "; PM_PRIMARY_CPU=" "; PM_PRIMARY_GPU=" "; PM_PRIMARY=" "
+    PM_SKIN_NAMED=" "; PM_SKIN_FALLBACK=" "; PM_SKIN_READ=" "
+    _pc0=0; _pc1=0; _pcs=0; _pco=0; _pgpu=0
     for _zd in /sys/class/thermal/thermal_zone*; do
         [ -d "$_zd" ] || continue
         _idn=${_zd##*zone}
         pm_num "$_idn" && pm_get _typ "$_zd/type" || continue
-        if pm_zone_is_cpu "$_typ"; then
-            PM_ALL_CPU="$PM_ALL_CPU$_idn "
-        elif pm_zone_is_gpu "$_typ"; then
-            PM_ALL_GPU="$PM_ALL_GPU$_idn "
-        elif [ "$_typ" = ddr ]; then
-            PM_DDR_ZONES="$PM_DDR_ZONES$_idn "
-        elif pm_zone_is_skin "$_typ"; then
-            PM_SKIN_READ="$PM_SKIN_READ$_idn "
-        fi
-    done
-    PM_SILICON_ZONES="$PM_ALL_CPU$PM_ALL_GPU"
-}
-pm_zone_cache_ok() { [ "$PM_ALL_CPU" != " " ] && [ "$PM_ALL_GPU" != " " ]; }
-
-pm_sample() {
-    PM_CPU_PEAK=0; PM_GPU_PEAK=0; PM_DDR_PEAK=0
-    PM_TMAX=0; PM_TMAX_ZONE=""; PM_TSKIN=0; PM_SKIN_SOURCE=none; PM_REAL=0; PM_CPU_OK=0; PM_GPU_OK=0
-    _bad_zone=0
-    for _z in $PM_SILICON_ZONES $PM_DDR_ZONES; do
-        if [ -e "$PM_SAVED/emulated/$_z" ] ||
-           ! pm_get _temp "/sys/class/thermal/thermal_zone$_z/temp" ||
-           ! pm_range "$_temp" 1000 200000; then
-            _bad_zone=1
+        if pm_zone_is_skin "$_typ"; then
+            PM_SKIN_NAMED="$PM_SKIN_NAMED$_idn "
             continue
         fi
-        case "$PM_DDR_ZONES" in *" $_z "*)
-            [ "$_temp" -le "$PM_DDR_PEAK" ] || PM_DDR_PEAK=$_temp
-            continue ;;
-        esac
-        if [ "$_temp" -gt "$PM_TMAX" ]; then PM_TMAX=$_temp; PM_TMAX_ZONE=$_z; fi
+        case "$_typ" in ddr|ddr-*) PM_DDR_ZONES="$PM_DDR_ZONES$_idn " ;; esac
+        if pm_zone_spoofable "$_idn" "$_typ"; then
+            PM_COMPUTE_ZONES="$PM_COMPUTE_ZONES$_idn "
+            if pm_zone_is_cpu "$_typ"; then
+                PM_ALL_CPU="$PM_ALL_CPU$_idn "
+                _pick=0
+                case "$_typ" in
+                    cpu-0-*) [ "$_pc0" -lt 1 ] && { _pick=1; _pc0=$((_pc0 + 1)); } ;;
+                    cpu-1-*) [ "$_pc1" -lt 2 ] && { _pick=1; _pc1=$((_pc1 + 1)); } ;;
+                    cpuss-*) [ "$_pcs" -lt 1 ] && { _pick=1; _pcs=$((_pcs + 1)); } ;;
+                    *)       [ "$_pco" -lt 2 ] && { _pick=1; _pco=$((_pco + 1)); } ;;
+                esac
+                if [ "$_pick" = 1 ]; then
+                    PM_PRIMARY_CPU="$PM_PRIMARY_CPU$_idn "
+                else
+                    PM_SPOOF_CORE="$PM_SPOOF_CORE$_idn "
+                    PM_SPOOFABLE="$PM_SPOOFABLE$_idn "
+                fi
+                PM_SILICON_NAMED="$PM_SILICON_NAMED$_idn "
+            elif pm_zone_is_gpu "$_typ"; then
+                PM_ALL_GPU="$PM_ALL_GPU$_idn "
+                if [ "$_pgpu" -lt 2 ]; then
+                    PM_PRIMARY_GPU="$PM_PRIMARY_GPU$_idn "
+                    _pgpu=$((_pgpu + 1))
+                else
+                    PM_SPOOF_CORE="$PM_SPOOF_CORE$_idn "
+                    PM_SPOOFABLE="$PM_SPOOFABLE$_idn "
+                fi
+                PM_SILICON_NAMED="$PM_SILICON_NAMED$_idn "
+            else
+                PM_SPOOFABLE="$PM_SPOOFABLE$_idn "
+            fi
+        else
+            case "$PM_SKIN_ZONES" in
+                *" $_idn "*)
+                    case "$_typ" in
+                        ""|*ambient*|*batt*|*charg*|*usb*|*bcl*|*ibat*|*vbat*|*wireless*|*unknown*|cpu*|gpu*|pm8550*|pmih010x*|pm8010*|pmd802x*|pmr735d*) ;;
+                        *) PM_SKIN_FALLBACK="$PM_SKIN_FALLBACK$_idn "; continue ;;
+                    esac ;;
+            esac
+            case "$_typ" in
+                ""|*batt*|*charger*|*usb*|*bcl*|*ibat*|*vbat*|*wireless*|*unknown*|pm8550*|pmih010x*|pm8010*|pmd802x*|pmr735d*) continue ;;
+                *) case "$PM_CPU_ZONES$PM_GPU_ZONES" in
+                    *" $_idn "*) PM_SILICON_FALLBACK="$PM_SILICON_FALLBACK$_idn " ;;
+                    *) continue ;;
+                esac ;;
+            esac
+        fi
+    done
+    PM_PRIMARY="$PM_PRIMARY_CPU$PM_PRIMARY_GPU"
+    if [ "$PM_SILICON_NAMED" != " " ]; then
+        PM_SILICON_ZONES=$PM_SILICON_NAMED
+    else
+        PM_SILICON_ZONES=$PM_SILICON_FALLBACK
+    fi
+    if [ "$PM_SKIN_NAMED" != " " ]; then
+        PM_SKIN_READ=$PM_SKIN_NAMED
+    else
+        PM_SKIN_READ=$PM_SKIN_FALLBACK
+    fi
+}
+pm_zone_cache_ok() { [ -n "$PM_SILICON_ZONES" ]; }
+
+pm_sample() {
+    PM_CPU_PEAK=0; PM_GPU_PEAK=0
+    PM_TMAX=0; PM_TMAX_ZONE=""; PM_TSKIN=0; PM_SKIN_SOURCE=none; PM_REAL=0; PM_CPU_OK=0; PM_GPU_OK=0; PM_DDR_PEAK=0; PM_DDR_OK=0
+    _cpu_set=${PM_ALL_CPU:-$PM_PRIMARY_CPU}
+    [ "$_cpu_set" = " " ] && _cpu_set=$PM_PRIMARY_CPU
+    _gpu_set=${PM_ALL_GPU:-$PM_PRIMARY_GPU}
+    [ "$_gpu_set" = " " ] && _gpu_set=$PM_PRIMARY_GPU
+    for _z in $PM_SILICON_ZONES; do
+        [ ! -e "$PM_SAVED/emulated/$_z" ] || continue
+        pm_get _temp "/sys/class/thermal/thermal_zone$_z/temp" && pm_range "$_temp" 1000 200000 || continue
+        if [ "$_temp" -gt "$PM_TMAX" ]; then
+            PM_TMAX=$_temp
+            PM_TMAX_ZONE=$_z
+        fi
         PM_REAL=$((PM_REAL+1))
-        case "$PM_ALL_CPU" in
-            *" $_z "*) PM_CPU_OK=1; [ "$_temp" -le "$PM_CPU_PEAK" ] || PM_CPU_PEAK=$_temp ;;
-            *) PM_GPU_OK=1; [ "$_temp" -le "$PM_GPU_PEAK" ] || PM_GPU_PEAK=$_temp ;;
-        esac
+        case "$_cpu_set" in *" $_z "*) [ "$_temp" -le "$PM_CPU_PEAK" ] || PM_CPU_PEAK=$_temp ;; esac
+        case "$_gpu_set" in *" $_z "*) [ "$_temp" -le "$PM_GPU_PEAK" ] || PM_GPU_PEAK=$_temp ;; esac
+        case "$PM_PRIMARY_CPU" in *" $_z "*) PM_CPU_OK=1 ;; esac
+        case "$PM_PRIMARY_GPU" in *" $_z "*) PM_GPU_OK=1 ;; esac
     done
     for _z in $PM_SKIN_READ; do
         pm_get _temp "/sys/class/thermal/thermal_zone$_z/temp" && pm_range "$_temp" 1000 200000 || continue
@@ -189,52 +255,65 @@ pm_sample() {
             PM_SKIN_SOURCE=board
         fi
     fi
-    [ "$_bad_zone" = 0 ] && [ "$PM_CPU_OK" = 1 ] && [ "$PM_GPU_OK" = 1 ] &&
-        [ "$PM_TSKIN" -gt 0 ] && [ "$PM_DDR_PEAK" -gt 0 ]
+    for _z in $PM_DDR_ZONES; do
+        pm_get _t "/sys/class/thermal/thermal_zone$_z/temp" && pm_num "$_t" || continue
+        [ "$_t" -gt 1000 ] && [ "$_t" -lt 150000 ] || continue
+        PM_DDR_OK=1
+        [ "$_t" -gt "$PM_DDR_PEAK" ] && PM_DDR_PEAK=$_t
+    done
+    [ "$PM_CPU_OK" = 1 ] && [ "$PM_GPU_OK" = 1 ] && [ "$PM_TSKIN" -gt 0 ] && { [ -z "${PM_DDR_ZONES# }" ] || [ "$PM_DDR_OK" = 1 ]; }
 }
-# Legacy callers may query the old toggle but it can never bypass a check.
-pm_nolimit_on() { return 1; }
+pm_nolimit_on() {
+    [ -f "$PM_DIR/.nolimit" ] || return 1
+    _nl_v=""
+    IFS= read -r _nl_v 2>/dev/null < "$PM_DIR/.nolimit" || _nl_v=""
+    [ "$_nl_v" = "1" ] && pm_get _nl_name "$PM_PROFILE" && [ "$_nl_name" = 狂暴 ] && [ "$(pm_zones_kernel)" = no ]
+}
+PM_TRIPDDR=90000
 pm_thresholds() {
     pm_trip_pair_vars
     PM_TRIPS_RAW=$PM_TRIPS
-    PM_TRIPDDR=90000
-    ZONES_KERNEL=kernel
+    pm_get SPOOF_MODE "$PM_DIR/.spoof"
+    pm_get ZONES_KERNEL "$PM_ZONES"
     NOLIMIT=0
-}
-
-pm_below_limits() {
-    [ "$PM_TMAX" -lt "$PM_TRIPC" ] && [ "$PM_DDR_PEAK" -lt "$PM_TRIPDDR" ] &&
-        [ "$PM_TSKIN" -lt "$PM_TRIPS" ]
-}
-pm_heat_reason() {
-    if [ "$PM_DDR_PEAK" -ge "$PM_TRIPDDR" ]; then echo ddr
-    elif [ "$PM_GPU_PEAK" -ge "$PM_TRIPC" ]; then echo gpu
-    elif [ "$PM_TSKIN" -ge "$PM_TRIPS" ]; then echo skin
-    else echo silicon; fi
-}
-pm_cooled() {
-    [ "$PM_TMAX" -le $((PM_TRIPC-5000)) ] && [ "$PM_DDR_PEAK" -le $((PM_TRIPDDR-5000)) ] &&
-        [ "$PM_TSKIN" -le $((PM_TRIPS-3000)) ]
+    pm_nolimit_on && NOLIMIT=1
 }
 pm_now() {
     read -r _time _rest < /proc/uptime || return 1
     PM_NOW=${_time%%.*}
     pm_num "$PM_NOW"
 }
-# Release every performance floor together. Re-arm only after 15 continuous cool seconds.
+# Decision step: NOLIMIT=1 holds full clocks without backing off or tripping.
 pm_decide() {
     DECISION=hold
-    if [ "$STAGE" = 3 ]; then
-        case "$REASON" in silicon|gpu|ddr|skin|sensors) ;; *) COOL_SINCE=""; return 0 ;; esac
-        if [ "$VALID" = 1 ] && pm_cooled; then
-            [ -n "$COOL_SINCE" ] || COOL_SINCE=$PM_NOW
-            if [ $((PM_NOW-COOL_SINCE)) -ge 15 ]; then DECISION=recover; fi
-        else
-            COOL_SINCE=""
-        fi
-    elif [ "$VALID" != 1 ] || ! pm_below_limits; then
-        DECISION=restore
+    if [ "${NOLIMIT:-0}" = "1" ]; then
         COOL_SINCE=""
+        return 0
+    fi
+    if [ "$STAGE" = 3 ]; then
+        case "$REASON" in silicon|skin|ddr|sensors) ;; *) COOL_SINCE=""; return 0 ;; esac
+    fi
+    if [ "$VALID" != 1 ] || [ "$TC" -ge "$TRIPC" ] || [ "$TS" -ge "$TRIPS" ] || [ "${TD:-0}" -ge "${PM_TRIPDDR:-90000}" ]; then
+        COOL_SINCE=""
+        [ "$STAGE" -lt 3 ] || return 0
+        if [ "$VALID" != 1 ] || [ "${TD:-0}" -ge "${PM_TRIPDDR:-90000}" ] || [ "$STAGE" -ge 2 ] ||
+            [ "$TC" -ge $((TRIPC+10000)) ] || [ "$TS" -ge $((TRIPS+10000)) ]; then
+            DECISION=restore
+        elif [ "$STAGE" = 0 ] || [ $((PM_NOW-LAST_CHANGE)) -ge 20 ]; then
+            DECISION=down
+        fi
+    elif [ "$STAGE" -gt 0 ]; then
+        _dc=3000; _ds=2000
+        if [ "$STAGE" = 3 ]; then _dc=6000; _ds=3000; fi
+        if [ "$TC" -gt $((TRIPC-_dc)) ] || [ "$TS" -gt $((TRIPS-_ds)) ] || [ "${TD:-0}" -gt $((PM_TRIPDDR-_dc)) ]; then
+            COOL_SINCE=""
+        else
+            [ -n "$COOL_SINCE" ] || COOL_SINCE=$PM_NOW
+            if [ $((PM_NOW-COOL_SINCE)) -ge 15 ]; then
+                DECISION=recover
+                COOL_SINCE=""
+            fi
+        fi
     fi
     return 0
 }

@@ -20,8 +20,8 @@
 
 </div>
 
-- **Power Saver / Balanced / Performance / Extreme / Overdrive**. Fresh installs start on **Balanced**. Overdrive requests matching CPU floors and ceilings of `3.53 / 4.32 GHz`, GPU level 0 (`1100 MHz`), DDR `4761 MHz` and LLCC `1211 MHz`, with no timer.
-- **Stock thermal control stays active on all five presets.** The guard releases performance requests at a trip point and resumes the selected preset after a sustained cooldown.
+- **Power Saver / Balanced / Performance / Extreme / Overdrive**. Fresh installs start on **Balanced**. Overdrive enables **`nolimit=1`** by default, locking CPU at `3.53 / 4.32 GHz`, GPU at level 0 (`1100 MHz`), DDR at `4761 MHz` and LLCC at `1211 MHz` with no timer.
+- **Dual-track thermal control & 4-tier 25 °C spoofing.** Power Saver and Balanced stay on stock kernel thermals (with GPU thermal deferral and auto-recovery). Performance, Extreme and Overdrive deploy 28 scene thermal tables (`chattr +i`), active dual-channel repinning and GPU latch clearing. Standard modes keep silicon, skin and 90 °C DDR protection; an opt-in 4-tier 25 °C temperature spoof is available in the Thermal tab.
 - **PrismGlass WebUI**. Tap the theme button again while the wave is moving to send it back. The System tab includes log filters, a 10-section TXT export and email feedback.
 
 > [!WARNING]
@@ -104,17 +104,17 @@ CPU, DDR and LLCC values are in kHz. GPU limits are level numbers. Lower levels 
 | 极限 (extreme) | 3532800 | 4320000 | 2400000 / 2841600 | 0 (1100 MHz) / 3 | 4761000 | 1211000 |
 | 狂暴 (overdrive) | 3532800 | 4320000 | 3532800 / 4320000 | 0 (1100 MHz) / 0 | 4761000 | 1211000 |
 
-**Extreme or Overdrive?** Both request the same ceilings. Extreme leaves room for dynamic scaling. Overdrive raises the floors to match the peaks. The guard restores a floor only when the current ceiling permits it and pauses these writes during a GPU thermal limit.
+**Extreme or Overdrive?** Both share the same ceilings and deploy 28 scene thermal tables. Extreme leaves room for dynamic scaling and keeps silicon/skin/DDR tripwires active. Overdrive locks all floors to peak clocks and enables `nolimit=1` by default (bypassing backoff/tripwires while actively clearing GPU latches; toggleable in the Thermal tab). Power Saver and Balanced stay on stock kernel thermals and defer GPU writes during active thermal limits.
 
 ## Thermal Protection
 
 | Sensor | Default trip | Default recovery |
 | --- | --- | --- |
-| CPU or GPU | Either reaches 95 °C | Both at or below 90 °C |
-| DDR | 90 °C | At or below 85 °C |
-| Auxiliary sensors | 55 °C | At or below 52 °C |
+| Silicon (CPU / GPU) | Preset default (98–120 °C; tunable 85–120 °C) | 3 °C below trip (backoff) / 6 °C (restore) |
+| DDR | 90 °C (fixed) | At or below 84 °C |
+| Skin / Auxiliary | Preset default (58–90 °C; tunable 45–90 °C) | 2 °C below trip (backoff) / 3 °C (restore) |
 
-Chip and auxiliary thresholds can be set to 85–95 °C and 45–55 °C. Recovery margins are 5 °C and 3 °C respectively. DDR stays at 90 °C. All readings must stay within recovery limits for 15 continuous seconds. These are PianoMax thresholds. Firmware may intervene earlier. Auxiliary sensors do not directly measure case temperature.
+In standard modes (`nolimit=0`), silicon/skin trips apply graded backoff (92% → 84% → restore) and DDR trips release floors immediately; all readings must stay within recovery limits for 15 continuous seconds (or use one-tap cooldown unlock). **Overdrive enables `nolimit=1` by default, bypassing software tripwires.** Hardware safety zones (battery, charger, BCL, PMIC) are never modified.
 
 ## FAQ
 
@@ -144,7 +144,7 @@ su -c "sh /data/adb/modules/pianomax/tune.sh status"
 su -c "sh /data/adb/modules/pianomax/tune.sh restore"
 ```
 
-`module/presets.txt` defines the five presets. `lib/apply.sh`, `guard.sh` and `restore.sh` handle application, monitoring and restoration. The four files in `module/thermal/` identify legacy tables during recovery only.
+`module/presets.txt` defines the five presets. `lib/apply.sh`, `lib/thermal.sh`, `guard.sh` and `restore.sh` handle application, 28-scene thermal tables (`manifest.v2`), monitoring/repinning and restoration.
 
 Build with Node.js 24 and `node build.mjs`. Run `node tools/ci-check.mjs`, `python3 tests/runtime.py`, `node tests/web.cjs` and `node tests/gestures.cjs`. The last two require Playwright and Chromium.
 

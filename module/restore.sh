@@ -33,6 +33,10 @@ if ! pm_thermal_revert; then
 fi
 if [ -d "$PM_SAVED" ]; then
     rm -f "$PM_SAVED/gpu_deferred"
+    if ! pm_walt_boost_off; then
+        pm_loge "restore_failed: /proc/sys/walt/sched_boost vote release"
+        PM_FAILS=$((PM_FAILS+1))
+    fi
     # Restore the GPU pair in a legal order (lower level numbers mean higher clocks).
     _gpu_first=max_pwrlevel
     _gpu_last=min_pwrlevel
@@ -46,7 +50,12 @@ if [ -d "$PM_SAVED" ]; then
         for _gpu_key in "$_gpu_first" "$_gpu_last"; do
             [ ! -f "$PM_SAVED$GPU/$_gpu_key" ] || echo "$PM_SAVED$GPU/$_gpu_key"
         done
-        find "$PM_SAVED" -type f ! -path "$PM_SAVED$GPU/max_pwrlevel" ! -path "$PM_SAVED$GPU/min_pwrlevel"
+        # Restore WALT upmigrate before downmigrate so raising thresholds never violates down <= up.
+        _WALT=/proc/sys/walt
+        for _wm in "$_WALT/sched_upmigrate" "$_WALT/sched_downmigrate" "$_WALT/sched_group_upmigrate" "$_WALT/sched_group_downmigrate"; do
+            [ ! -f "$PM_SAVED$_wm" ] || echo "$PM_SAVED$_wm"
+        done
+        find "$PM_SAVED" -type f             ! -path "$PM_SAVED$GPU/max_pwrlevel" ! -path "$PM_SAVED$GPU/min_pwrlevel"             ! -path "$PM_SAVED$_WALT/sched_upmigrate" ! -path "$PM_SAVED$_WALT/sched_downmigrate"             ! -path "$PM_SAVED$_WALT/sched_group_upmigrate" ! -path "$PM_SAVED$_WALT/sched_group_downmigrate"
     } > "$PM_DIR/.restore_list" || PM_FAILS=$((PM_FAILS+1))
     # Raise a clamped ceiling first when the saved boot floor exceeds it.
     for _pol in policy0 policy6; do
