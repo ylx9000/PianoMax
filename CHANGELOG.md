@@ -4,40 +4,46 @@
 
 ## v1.0.0-rc.1 - 2026-12-27
 
-版本码 `17`（衔接 `v1.0.0-beta.14` 的 `16`）。本版新增 Go 本地常驻守护 `pm-fast` 与伴生桌面应用 `com.pianomax.app`，保留狂暴档**默认全锁满血（`cooler_lock=1`、`nolimit=1`）**并新增切回动态满血的开关；统一三档高控热表并动态发现本机场景表，完善卸载校验、回读保护与测试覆盖。`module.prop`、`update.json`、`manager.apk` 与 `pm-fast` 版本号统一为 `v1.0.0-rc.1` / `17`。
+版本码 `17`（衔接 `v1.0.0-beta.14` 的 `16`）。本版新增 Go 本地常驻守护 `pm-fast`、伴生桌面应用 `com.pianomax.app` 与异步后台同步机制，保留狂暴档**默认全锁满血（`cooler_lock=1`、`nolimit=1`）**并新增切回动态满血的开关；统一三档高控热表并动态发现全部场景表，扩充四磁贴遥测与诊断预警条，完善 `oom_spike` 保护、卸载完整性校验、触控提频回读容忍与测试覆盖。`module.prop`、`update.json`、`manager.apk` 与 `pm-fast` 版本号统一为 `v1.0.0-rc.1` / `17`。
 
 ### 新增
 
-- **Go 本地常驻守护 `pm-fast`（`go-src/`）**：替代高频 `ksud` 派生，同温控组切档与状态读取为毫秒级；仅监听 `127.0.0.1` 随机端口，采用 `daemon.lock` 单实例锁、64 字符（256-bit）随机 hex Token（`/api/*` 仅认 `X-PM-Token` 请求头）、`HttpOnly; SameSite=Strict` Cookie、`Host`（含 `/health`）与 `Origin` 校验，以及 `/?t=` 登录态 `302` 重定向剥离。构建与 CI 现场交叉编译，仓库不再追踪二进制产物。
-- **伴生桌面应用 `com.pianomax.app`（`apk-src/`）**：轻量原生 WebView 外壳（仅申请 `INTERNET` 权限，`network_security_config.xml` 仅放行 `127.0.0.1`/`localhost` 明文通信，`allowBackup="false"`），支持 Edge-to-Edge 全屏、系统栏深浅联动、白底黑玫瑰自适应图标、剪贴板桥接与生命周期恢复；新增跨平台构建与校验脚本 `tools/build-apk.mjs`。
-- **狂暴动态模式切换开关**：狂暴档继续默认开启全锁满血（`cooler_lock=1`、`nolimit=1`：CPU `3.53/4.32 GHz` `performance`、GPU `1100 MHz` `0/0`、DDR `4761` / LLCC `1211` 全锁、禁深睡与 IFPC、停 `poweropt-service`）；关闭「背夹全锁模式」开关后切至动态满血（`walt` + 底频 `1152/1401` + GPU `0/12` + 开 IFPC），并写入 `.cooler_optout` 跨切档与升级保留。切换前后执行节点预检与回读校验，失败自动尝试还原并关闭模块。
-- **遥测与国际化扩展**：新增 PMIC、电池电压/电流/净功率、GPU 负载与 SOCD 遥测；5 套语言包扩展至 **428 键**。
+- **Go 本地常驻守护 `pm-fast`（`go-src/`）**：替代高频 `ksud` 派生，同温控组切档与状态读取为毫秒级；仅监听 `127.0.0.1` 随机端口，采用 `daemon.lock` 单实例锁、64 字符（256-bit）随机 hex Token（`/api/*` 仅认 `X-PM-Token` 请求头）、`HttpOnly; SameSite=Strict` Cookie、`/?t=` `302` 重定向剥离 Token、`Host`（含 `/health`）与 `Origin` 校验（非法返回 `403`）。提供 HTTP 路由（`/`、`/health`、`/internal/insets.css`、`/api/status`、`/api/presets`、`/api/log`、`/api/profile`、`/api/exec`）与 CLI 子命令（`version`、`status`、`profile`、`restore`、`daemon`、`sync-auth`、`stop-daemon`、`bg-sync`），软链至 `/data/adb/{ksu,ap}/bin/pm-fast`。构建与 CI 现场交叉编译，仓库不再追踪二进制产物。
+- **伴生桌面应用 `com.pianomax.app`（`apk-src/`）**：轻量原生 WebView 外壳（仅申请 `INTERNET` 权限，`network_security_config.xml` 仅放行 `127.0.0.1`/`localhost` 明文通信，`allowBackup="false"`，禁用文件/内容访问与混合内容），支持真 Edge-to-Edge 全屏（`--pm-inset-*`）、系统栏深浅联动、白底黑玫瑰自适应图标、剪贴板/下载目录/外链 JS 桥接、冷启 12 次重试（800 ms）与双语错误页；新增跨平台构建与校验脚本 `tools/build-apk.mjs`（支持 `--verify-only` 与自定义签名变量）。
+- **异步后台同步与作业队列（`go-src/bg.go`、`module/lib/ui-job.sh`）**：高耗时热表重载、`mi_thermald` 确认与 `poweropt`/`joyose` 控制转入代际号（`switchGen`）保护的 `bg-sync` 后台任务并写入 `.bgsync_state`，防连点切档竞态；KernelSU WebUI 通过 `/dev/.pianomax-ui/job.XXXXXXXX` 私有作业目录异步执行命令。
+- **狂暴动态模式切换开关**：狂暴档继续默认开启全锁满血（`cooler_lock=1`、`nolimit=1`：CPU `3.53/4.32 GHz` `performance`、GPU `1100 MHz` `0/0`、DDR `4761` / LLCC `1211` 全锁、禁深睡与 IFPC、停 `poweropt-service`）；关闭「背夹全锁模式」开关后切至动态满血（`walt` + 底频 `1152/1401` + GPU `0/12` + 开 IFPC），写入 `.cooler_optout` 跨切档与升级保留。切换前后执行节点预检与回读校验，UI 增加 150 ms 连点防抖，异常失败自动尝试还原并关闭模块。
+- **遥测看板、预警条与词典扩展**：WebUI 顶部重构为四磁贴（`CPU GHz`、`GPU 830` 实时负载 `%`、`电池净功率`、`热态雷达`）；新增 PMIC（`pm8550_tz`/`pmih010x_tz`）、电池电压/电流/净功率、GPU 负载与 SOCD 遥测；新增实时诊断预警条（`vbat_sag` `<3600 mV`、`low_bat_chg` `<20%`、`socd_high` `>=85`、`thermal_wall` `>=98 °C`、外部冲突点名与后台同步进度）及背夹全锁 5 态徽章；5 套语言包扩展至 **428 键**（较 `beta.14` 新增 64 键）。
+- **封装锁、批量权限锁与保护机制**：新增 `pm_od_seal_thermal` / `pm_od_unseal_all`（`nolimit=1` 下备份权限并对 `cpu_limits`、`thermal_pwrlevel`、`sconfig`、`temp_state`、`market_download_limit` 施 `0444` 只读封装）、`pm_policy_batch_begin/end` 批量权限锁、`pm_skip_cache` 不存在节点缓存、`pm_downgrade_tier` 高控组内增量降档释放，以及守护进程 `oom_spike` 保护（10 秒内 `/proc/vmstat` `oom_kill` 增量 `>= 5` 时在非 `nolimit` 模式下触发安全还原）。
 
 ### 变更
 
-- **统一高控热表与动态场景发现**：性能 / 极限 / 狂暴共享 `thermal/overdrive/thermal-normal.conf`（组内互切免重启 `mi_thermald`），运行期动态发现并覆盖全部场景表（`piano` HyperOS 3 上实测 47 张，含 `thermal-boost.conf`）。
+- **统一高控热表与动态场景发现**：性能 / 极限 / 狂暴通过 `pm_thermal_table_key` 共享 `thermal/overdrive/thermal-normal.conf`（组内互切免重启 `mi_thermald`）；`pm_resolve_scenes` 运行期动态发现并覆盖全部场景表（`piano` HyperOS 3 上实测 47 张，含 `thermal-boost.conf`，记录 `scenes.list`）；热表部署与还原拆为 `*_start`/`*_finish` 与节点写入并行重叠重载等待。
 - **预设参数与总线上限（对比 `v1.0.0-beta.14`）**：
   - 省电：`1785600 / 2246400`、GPU `9/12`、DDR `1555000`、LLCC `600000`（原 `1555200 / 1958400`、GPU `10`、DDR `1353000`、LLCC `533000`）。
   - 均衡：`2918400 / 3801600`、GPU `4/12`（原 `2400000 / 2841600`、GPU `6`）。
   - 性能：`3321600 / 4089600`、GPU `1/12`、DDR `3686000 / 1555000`、LLCC `1066000 / 600000`、绊线 `110 / 72 °C`（原 `3321600 / 3993600`、GPU `2`、DDR `4224000`、绊线 `112 / 74 °C`）。
   - 极限：`3532800 / 4320000`、`walt` 动态底频 `1152000 / 1401600`、GPU `0/12`、绊线 `114 / 78 °C`（原 `performance` 底频 `2400000 / 2841600`、GPU `0/3`、绊线 `116 / 82 °C`）。
-  - 五档 DDR / LLCC 上限同步落到各 `memlat` / `bwmon` 调频节点 `max_freq`，动态模式下 `boost_freq` 跟随底频。
-- **温度伪装精细化**：`max` 模式（仅狂暴且 `nolimit=1`）纳入 10 个外设计算温区（实测 `32/32`）；严格排除 `socd` 与 `ddr`；关闭 `nolimit` 自动收缩至 `22/22`，高温门禁放行 `spoof off`。
-- **动作按钮与升级流程**：模块卡片 Action 优先拉起伴生应用（手动卸载过时自动流式重装），重装或启动失败时保持总开关原状；覆盖升级在安装期自动停止旧守护并还原旧态，保持原开启态与显式偏好（`.nolimit_optout`、`.cooler_optout`、温控归属）。检测到版本码高于 `17` 的实验版伴生应用时中止安装。
+  - 五档 DDR / LLCC 上限同步写入各 `memlat` / `bwmon` 调频节点 `max_freq`；动态模式下 `boost_freq` 跟随底频。
+- **WALT、厂商抑制与内存调优**：WALT 默认上迁阈值调整为 `45`（性能）/ `35`（极限）/ `25`（狂暴），并分档写入 `input_boost_freq`/`input_boost_ms`、`sched_ed_boost`、`sched_pipeline_busy_boost_pct` 与 `cluster{0,1}/smart_freq/ipc_freq_levels`；厂商干预抑制扩展 `mist`（`mist_memlat_vote_enable=0`）、`metis`、`migt`、`powersave_mode` 与 `qcom_lpm/parameters/sleep_disabled`；`tune_mem` 在 Kernel 6.6 上停改 MGLRU 与 `compaction_proactiveness`，`min_free_kbytes` 下限调为 `32768`。
+- **温度伪装与 10 节体检扩展**：`max` 模式（仅狂暴且 `nolimit=1`）纳入 10 个外设计算温区（实测 `32/32`），严格排除 `socd` 与 `ddr`；关闭 `nolimit` 自动收缩至 `22/22`，高温门禁放行 `spoof off`。`piano_diag.sh` 增补 `thermal_message`、`msm_performance` 内核/模块双路径 `cpu_max_freq`、`qcom_lpm`、HAL 服务状态（`perf2-hal-1-0`/`miperf2-hal`/`poweropt-service`）、活跃 `pause-cpu*` 冷却设备与孤儿伪装温区核对。
+- **守护调度、动作按钮与升级流程**：`guard.sh` 启动执行 `renice -n 10` 并移入 `/dev/cpuset/background/cgroup.procs`；模块卡片 Action 优先拉起伴生应用（手动卸载过时流式重装），重装或启动失败时保持总开关原状；`service.sh` / `boot-completed.sh` / `action.sh` 改用 `pm install -S` 标准输入流式安装并加互斥锁，尊重用户手动卸载；覆盖升级自动停止旧守护并还原旧态，保持原开启态与显式偏好（`.nolimit_optout`、`.cooler_optout`、温控归属）。检测到版本码高于 `17` 的实验版伴生应用时中止安装。
 - **风险提示校正**：如实标明 `nolimit=1` 关闭全部软件分级降档及芯片 / 机身 / DDR / 传感器 / OOM 自动还原（仅剩芯片硬件级过热断电保护）。
 
 ### 修复
 
+- **疯点背夹全锁误关总开关**：`module/webroot/control.sh` 中 `pm_cooler_readback 0` 容忍 WALT `input_boost` 与 Perf HAL 瞬时触控提频导致的 `scaling_min_freq` 与 GPU `min_pwrlevel` 抬高（保留 `gov != performance`、`ddr=2092000`、`llcc=806000`、`ifpc=1`、`sleep=0|N` 与 `poweropt` 还原等严格校验），消除快速切换时误触发 `pm_cooler_abort` → `tune.sh off` 及后续伪装返回 `err:switched_off` 的问题。
+- **WALT 迁移还原与 `msm_performance` 回读**：`go-src/profile.go` 与 `module/restore.sh` 在还原 `sched_upmigrate` / `sched_group_upmigrate` 前先压低高于目标值的 `downmigrate`（避免内核拒绝 `-EINVAL`），并容忍 `perf2-hal` 瞬时覆盖 `msm_performance/parameters/cpu_{min,max}_freq` 与 `scaling_min_freq`。
 - **卸载完整性与重装防锁死**：卸载前复用热表 `manifest.v2` 归属与完整性校验，冲突或损坏时保留原文件与备份；系统就绪路径与延迟路径均在 `settings` 回读确认后删除快照，失败或超时清理 `uninstall_pending` 并写入 `uninstall_incomplete`，避免永久阻断后续重装。
 - **降档状态机与冷却偏好**：修复 `go-src/profile.go` 退回系统温控时漏删 `.level` 导致 `guard.sh` 误触发 `trip unconfirmed` 的缺陷；修复重复选择狂暴档重置手动关闭 `nolimit` 偏好的问题；狂暴档加入与其余高控档一致的冷却预检。
-- **App 还原链路与流式安装**：修复 `pm-fast daemon` 拦截 `restore` 后未停守护、未置 `.pianomax_off` 且返回 `"restore done"` 报错的问题（现返回 `ok:off`）；`service.sh` / `boot-completed.sh` / `action.sh` 改用 `pm install -S` 标准输入流式安装并加互斥锁，尊重用户手动卸载行为。
-- **App 冷启动防卡死与守护加固**：修复 `MainActivity.onPageFinished` 覆盖错误页导致卡死在 `ERR_CONNECTION_REFUSED` 的问题；加固端口校验、僵尸进程回收、`daemon.lock` 单实例锁、`default_pwrlevel` / `devfreq/min_freq` 范围、dash 下诊断导出兼容性与短暂锁竞争重试。
+- **守护退出、传感器与 GPU 复写**：`guard.sh` 新增内核模式高温 `kernel_hold`（不向上放开上限）、`sys.shutdown.requested` 关机检测优雅退出、写锁内瞬时传感器复检、GPU `min_pwrlevel`/`max_pwrlevel` 合法序复写，以及 `od_sync` 非全锁态触控提频容忍与 60 秒告警节流。
+- **App 还原链路、冷启动与测试隔离**：修复 `pm-fast daemon` 拦截 `restore` 后未停守护、未置 `.pianomax_off` 且返回 `"restore done"` 报错的问题（现返回 `ok:off`）；修复 `MainActivity.onPageFinished` 覆盖错误页导致卡死在 `ERR_CONNECTION_REFUSED` 的问题；加固端口校验、僵尸进程回收、`daemon.lock`、`default_pwrlevel` / `devfreq/min_freq` 范围、dash 诊断导出兼容与短暂锁竞争重试；`go-src/sysfs.go` 将 `TBack` 改为变量并在 `pm_fast_test.go` 隔离目录，避免实机跑单测误删温控备份。
 
 ### 测试
 
 - `go-src/go.mod` 兼容范围放宽至 `go 1.22`；Go 单元测试（15 项）与 `go vet`（`linux/arm64`）通过。
-- `tests/runtime.py` 扩展至 **66 项**隔离后端集成测试（覆盖狂暴默认全锁、动态切换与异常回退、触控提频容忍、WALT 迁移还原顺序、卸载完整性、延迟收尾超时、升级保护与总线上下限）。
+- `tests/runtime.py` 扩展至 **66 项**隔离后端集成测试（覆盖狂暴默认全锁、动态切换与异常回退、触控提频容忍、WALT 迁移还原顺序、卸载完整性、延迟收尾超时、升级保护与总线上下限）；移除旧桌面 Chromium 测试 `tests/web.cjs` 与 `tests/gestures.cjs`。
 - `node tools/ci-check.mjs`（21 个脚本 `sh -n`、全仓 LF、5 套语言包 × 428 键、ARM64 ELF、`manager.apk` `aapt2` 版本核验、ZIP 40 条目 CRC 与 `unzip -t`）及 `node tools/build-apk.mjs --verify-only` 通过。
+- `.github/workflows/ci.yml` 与 `.github/workflows/release.yml` 中 `actions/setup-go` 升级至 `@v7`（Node 24）并关闭无 `go.sum` 的 `cache`。
 
 ## v1.0.0-beta.14 - 2026-12-22
 
