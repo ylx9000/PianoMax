@@ -39,11 +39,11 @@ rm -f "$PM_DIR/.refresh_cache" "$PM_DIR/.heartbeat" "$PM_DIR/.ladder-policy0" "$
 
 tp=$(pm_cat "$GPU/thermal_pwrlevel")
 if [ "$tp" != "0" ]; then
-    echo 0 > "$GPU/thermal_pwrlevel" 2>/dev/null
+    echo 0 2>/dev/null > "$GPU/thermal_pwrlevel"
     tp=$(pm_cat "$GPU/thermal_pwrlevel")
 fi
 if [ "$tp" = "0" ]; then
-    echo 0 > "$GPU/max_pwrlevel" 2>/dev/null
+    pm_write_node "$GPU/max_pwrlevel" 0 || { pm_logw "gpu_ladder: rejected"; exit 0; }
     pm_logn "gpu_ladder: cold boot opened (tp=0)"
 else
     pm_logd "gpu_prewarm: tp=$tp"

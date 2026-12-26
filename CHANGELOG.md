@@ -2,6 +2,43 @@
 
 本文件记录 PianoMax 每个公开版本的关键改动。版本号遵循语义化约定。
 
+## v1.0.0-rc.1 - 2026-12-27
+
+版本码 `17`（衔接 `v1.0.0-beta.14` 的 `16`）。本版新增 Go 本地常驻守护 `pm-fast` 与伴生桌面应用 `com.pianomax.app`，保留狂暴档**默认全锁满血（`cooler_lock=1`、`nolimit=1`）**并新增切回动态满血的开关；统一三档高控热表并动态发现本机场景表，完善卸载校验、回读保护与测试覆盖。`module.prop`、`update.json`、`manager.apk` 与 `pm-fast` 版本号统一为 `v1.0.0-rc.1` / `17`。
+
+### 新增
+
+- **Go 本地常驻守护 `pm-fast`（`go-src/`）**：替代高频 `ksud` 派生，同温控组切档与状态读取为毫秒级；仅监听 `127.0.0.1` 随机端口，采用 `daemon.lock` 单实例锁、64 字符（256-bit）随机 hex Token（`/api/*` 仅认 `X-PM-Token` 请求头）、`HttpOnly; SameSite=Strict` Cookie、`Host`（含 `/health`）与 `Origin` 校验，以及 `/?t=` 登录态 `302` 重定向剥离。构建与 CI 现场交叉编译，仓库不再追踪二进制产物。
+- **伴生桌面应用 `com.pianomax.app`（`apk-src/`）**：轻量原生 WebView 外壳（仅申请 `INTERNET` 权限，`network_security_config.xml` 仅放行 `127.0.0.1`/`localhost` 明文通信，`allowBackup="false"`），支持 Edge-to-Edge 全屏、系统栏深浅联动、白底黑玫瑰自适应图标、剪贴板桥接与生命周期恢复；新增跨平台构建与校验脚本 `tools/build-apk.mjs`。
+- **狂暴动态模式切换开关**：狂暴档继续默认开启全锁满血（`cooler_lock=1`、`nolimit=1`：CPU `3.53/4.32 GHz` `performance`、GPU `1100 MHz` `0/0`、DDR `4761` / LLCC `1211` 全锁、禁深睡与 IFPC、停 `poweropt-service`）；关闭「背夹全锁模式」开关后切至动态满血（`walt` + 底频 `1152/1401` + GPU `0/12` + 开 IFPC），并写入 `.cooler_optout` 跨切档与升级保留。切换前后执行节点预检与回读校验，失败自动尝试还原并关闭模块。
+- **遥测与国际化扩展**：新增 PMIC、电池电压/电流/净功率、GPU 负载与 SOCD 遥测；5 套语言包扩展至 **428 键**。
+
+### 变更
+
+- **统一高控热表与动态场景发现**：性能 / 极限 / 狂暴共享 `thermal/overdrive/thermal-normal.conf`（组内互切免重启 `mi_thermald`），运行期动态发现并覆盖全部场景表（`piano` HyperOS 3 上实测 47 张，含 `thermal-boost.conf`）。
+- **预设参数与总线上限（对比 `v1.0.0-beta.14`）**：
+  - 省电：`1785600 / 2246400`、GPU `9/12`、DDR `1555000`、LLCC `600000`（原 `1555200 / 1958400`、GPU `10`、DDR `1353000`、LLCC `533000`）。
+  - 均衡：`2918400 / 3801600`、GPU `4/12`（原 `2400000 / 2841600`、GPU `6`）。
+  - 性能：`3321600 / 4089600`、GPU `1/12`、DDR `3686000 / 1555000`、LLCC `1066000 / 600000`、绊线 `110 / 72 °C`（原 `3321600 / 3993600`、GPU `2`、DDR `4224000`、绊线 `112 / 74 °C`）。
+  - 极限：`3532800 / 4320000`、`walt` 动态底频 `1152000 / 1401600`、GPU `0/12`、绊线 `114 / 78 °C`（原 `performance` 底频 `2400000 / 2841600`、GPU `0/3`、绊线 `116 / 82 °C`）。
+  - 五档 DDR / LLCC 上限同步落到各 `memlat` / `bwmon` 调频节点 `max_freq`，动态模式下 `boost_freq` 跟随底频。
+- **温度伪装精细化**：`max` 模式（仅狂暴且 `nolimit=1`）纳入 10 个外设计算温区（实测 `32/32`）；严格排除 `socd` 与 `ddr`；关闭 `nolimit` 自动收缩至 `22/22`，高温门禁放行 `spoof off`。
+- **动作按钮与升级流程**：模块卡片 Action 优先拉起伴生应用（手动卸载过时自动流式重装），重装或启动失败时保持总开关原状；覆盖升级在安装期自动停止旧守护并还原旧态，保持原开启态与显式偏好（`.nolimit_optout`、`.cooler_optout`、温控归属）。检测到版本码高于 `17` 的实验版伴生应用时中止安装。
+- **风险提示校正**：如实标明 `nolimit=1` 关闭全部软件分级降档及芯片 / 机身 / DDR / 传感器 / OOM 自动还原（仅剩芯片硬件级过热断电保护）。
+
+### 修复
+
+- **卸载完整性与重装防锁死**：卸载前复用热表 `manifest.v2` 归属与完整性校验，冲突或损坏时保留原文件与备份；系统就绪路径与延迟路径均在 `settings` 回读确认后删除快照，失败或超时清理 `uninstall_pending` 并写入 `uninstall_incomplete`，避免永久阻断后续重装。
+- **降档状态机与冷却偏好**：修复 `go-src/profile.go` 退回系统温控时漏删 `.level` 导致 `guard.sh` 误触发 `trip unconfirmed` 的缺陷；修复重复选择狂暴档重置手动关闭 `nolimit` 偏好的问题；狂暴档加入与其余高控档一致的冷却预检。
+- **App 还原链路与流式安装**：修复 `pm-fast daemon` 拦截 `restore` 后未停守护、未置 `.pianomax_off` 且返回 `"restore done"` 报错的问题（现返回 `ok:off`）；`service.sh` / `boot-completed.sh` / `action.sh` 改用 `pm install -S` 标准输入流式安装并加互斥锁，尊重用户手动卸载行为。
+- **App 冷启动防卡死与守护加固**：修复 `MainActivity.onPageFinished` 覆盖错误页导致卡死在 `ERR_CONNECTION_REFUSED` 的问题；加固端口校验、僵尸进程回收、`daemon.lock` 单实例锁、`default_pwrlevel` / `devfreq/min_freq` 范围、dash 下诊断导出兼容性与短暂锁竞争重试。
+
+### 测试
+
+- `go-src/go.mod` 兼容范围放宽至 `go 1.22`；Go 单元测试（15 项）与 `go vet`（`linux/arm64`）通过。
+- `tests/runtime.py` 扩展至 **66 项**隔离后端集成测试（覆盖狂暴默认全锁、动态切换与异常回退、触控提频容忍、WALT 迁移还原顺序、卸载完整性、延迟收尾超时、升级保护与总线上下限）。
+- `node tools/ci-check.mjs`（21 个脚本 `sh -n`、全仓 LF、5 套语言包 × 428 键、ARM64 ELF、`manager.apk` `aapt2` 版本核验、ZIP 40 条目 CRC 与 `unzip -t`）及 `node tools/build-apk.mjs --verify-only` 通过。
+
 ## v1.0.0-beta.14 - 2026-12-22
 
 版本码 `16`（高于 `beta.13` 的 `14`）。本版融合完整极限性能引擎与 Beta 14 全部体验及稳定性修复：保留**省电 / 均衡原厂内核温控**与**性能 / 极限 / 狂暴 28 场景热表接管 + 无降档硬锁（`nolimit=1`）+ 四档 25 °C 温度伪装**，同时新增日夜切换波纹动画、DDR 独立温度监测与 90 °C 保险丝、一键邮件反馈，并将语言精简至 5 套。**覆盖升级保留有效档位与显式配置，首启还原后保持关闭。** 成品包**待刷入实机验证（2026-12-22）**。详见[升级说明与动画演示](https://github.com/ylx9000/PianoMax/releases/tag/v1.0.0-beta.14)。

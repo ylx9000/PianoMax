@@ -39,7 +39,12 @@ case "$1" in
         [ "$(getprop ro.product.device)" = piano ] || { echo err:unsupported_device; exit 2; }
         pm_enter restore
         touch "$PM_DIR/.restore_pending" && touch "$PM_OFF" || exit 1
-        rm -f "$PM_DIR/.boot_probe"
+        rm -f "$PM_DIR/.boot_probe" "$PM_DIR/.bgsync_state"
+        if [ -f "$PM_DIR/.switch_gen" ]; then
+            _sg=$(cat "$PM_DIR/.switch_gen" 2>/dev/null)
+            case "$_sg" in ''|*[!0-9]*) _sg=0 ;; esac
+            pm_atomic "$PM_DIR/.switch_gen" "$((_sg + 1))" || true
+        fi
         pm_guard_stop || { echo err:guard; exit 1; }
         if ! sh "$PM_DIR/restore.sh" >/dev/null; then
             pm_loge "off_fail: restore_failed"

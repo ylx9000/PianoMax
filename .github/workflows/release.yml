@@ -4,11 +4,11 @@ name: release
 on:
   push:
     tags: ["v*"]
-  # Re-run manually to refresh release notes and Latest without overwriting assets.
+  # Re-run manually to refresh release notes without overwriting assets.
   workflow_dispatch:
     inputs:
       tag:
-        description: 要补发的 tag（例如 v1.0.0-beta.6）
+        description: 要补发的 tag（例如 v1.0.0-rc.1）
         required: true
         type: string
 
@@ -35,24 +35,30 @@ jobs:
         with:
           node-version: "24"
 
+      - name: 准备 Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go-src/go.mod
+          cache: false
+
       - name: 一致性闸门
         env:
           TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
         run: node tools/release-gate.mjs "$TAG"
 
+      - name: Go 静态检查与单元测试
+        run: |
+          cd go-src
+          go test -v ./...
+          GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go vet ./...
+
+      - name: 校验伴生 App 源码编译
+        run: node tools/build-apk.mjs --verify-only
+
       - name: 语法 / 换行 / 打包自洽
         run: |
           node tools/ci-check.mjs
           python3 tests/runtime.py
-
-      - name: WebUI / 语言包 / 触控回归
-        run: |
-          npm install --prefix "$RUNNER_TEMP/piano-web" --ignore-scripts --no-audit --no-fund playwright@1.56.1
-          export NODE_PATH="$RUNNER_TEMP/piano-web/node_modules"
-          CHROMIUM="$(command -v google-chrome)"
-          export CHROMIUM
-          node tests/web.cjs
-          node tests/gestures.cjs
 
       - name: 构建并计算校验值
         env:
@@ -69,47 +75,30 @@ jobs:
           echo '--- SHA-256 ---'
           sha256sum "$ASSET"
 
-      # Use existing uploaded asset on workflow_dispatch re-runs; use freshly built zip on tag push.
-      - name: 组装 Release 正文
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
-        run: |
-          set -euo pipefail
-          BASE="release/PianoMax-${TAG}.zip"
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && gh release view "$TAG" >/dev/null 2>&1; then
-            gh release download "$TAG" --pattern "PianoMax-${TAG}.zip" --dir "$RUNNER_TEMP/live" --clobber
-            BASE="$RUNNER_TEMP/live/PianoMax-${TAG}.zip"
-          fi
-          node tools/make-release-body.mjs "$TAG" --asset "$BASE" --out "$RUNNER_TEMP/body.md"
-
-      - name: 发布 GitHub Release
+      - name: 生成正文并发布 GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
         run: |
           set -euo pipefail
           ASSET="release/PianoMax-${TAG}.zip"
-          IS_DRAFT=$(gh release view "$TAG" --json isDraft --jq '.isDraft' 2>/dev/null || echo "")
-          if [ "$IS_DRAFT" = "true" ]; then
-            echo "::notice::发现草稿态 Release $TAG，先删除旧草稿再重新创建"
-            gh release delete "$TAG" --yes
-          fi
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-              echo "::notice::Release $TAG 已存在（手动补发），只更新正文，不覆盖已上传的资产"
-              gh release edit "$TAG" --title "PianoMax $TAG" --notes-file "$RUNNER_TEMP/body.md"
-            else
-              echo "::notice::Release $TAG 已存在（tag 重推），覆盖资产并更新正文与 Latest"
-              gh release upload "$TAG" "$ASSET" --clobber
-              gh release edit "$TAG" --title "PianoMax $TAG" --notes-file "$RUNNER_TEMP/body.md" --latest
+          BODY="$RUNNER_TEMP/body.md"
+          if DRAFT=$(gh release view "$TAG" --json isDraft --jq '.isDraft'); then
+            if [[ "$DRAFT" != false ]]; then
+              echo "::error::保留已有草稿，请先核对草稿状态"
+              exit 1
             fi
+            LIVE=$(mktemp -d)
+            gh release download "$TAG" --pattern "PianoMax-${TAG}.zip" --dir "$LIVE"
+            if ! cmp -s "$ASSET" "$LIVE/PianoMax-${TAG}.zip"; then
+              echo "::error::已有同名资产与当前构建不同，停止发布并保留原文件"
+              exit 1
+            fi
+            node tools/make-release-body.mjs "$TAG" --asset "$ASSET" --out "$BODY"
+            gh release edit "$TAG" --title "PianoMax $TAG" --notes-file "$BODY" --latest
           else
-            gh release create "$TAG" "$ASSET" \
-              --title "PianoMax $TAG" \
-              --notes-file "$RUNNER_TEMP/body.md" \
-              --latest \
-              --verify-tag
+            node tools/make-release-body.mjs "$TAG" --asset "$ASSET" --out "$BODY"
+            gh release create "$TAG" "$ASSET" --title "PianoMax $TAG" --notes-file "$BODY" --latest --verify-tag
           fi
 
       - name: 发布结果

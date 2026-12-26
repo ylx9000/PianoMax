@@ -68,8 +68,14 @@ bounds() {
     esac
 }
 
-# Source status.sh directly in-process to skip an extra sh fork per poll.
-cmd_snapshot() { . "$MODDIR/status.sh"; }
+# Use pm-fast binary directly when available; fall back to status.sh.
+cmd_snapshot() {
+    if [ -x "$MODDIR/bin/pm-fast" ]; then
+        "$MODDIR/bin/pm-fast" status "${1:-full}"
+    else
+        . "$MODDIR/status.sh"
+    fi
+}
 
 cmd_clear_trip() {
     pm_enter start
@@ -78,8 +84,7 @@ cmd_clear_trip() {
     pm_config_valid || { echo err:config; exit 2; }
     pm_build_zone_cache
     pm_thresholds
-    pm_sample && [ "$PM_TMAX" -lt "$PM_TRIPC" ] && [ "$PM_TSKIN" -lt "$PM_TRIPS" ] &&
-        [ "${PM_DDR_PEAK:-0}" -lt "${PM_TRIPDDR:-90000}" ] &&
+    pm_thermal_ready &&
         [ "$(getprop init.svc.mi_thermald)" = running ] || { echo err:cooling; exit 2; }
     pm_guard_stop || { echo err:guard; exit 2; }
     rm -f "$PM_STAGE" "$PM_DIR/.level" "$PM_DIR/.tripped" "$PM_OFF"
@@ -139,6 +144,109 @@ cmd_compact() {
     echo "ok:$_freed"
 }
 
+# A requested lock is not an applied lock. Check live nodes after the batch.
+pm_cooler_readback() {
+    _cl_diff=""
+    _cl_g0=""; _cl_g6=""; _cl_m0=""; _cl_m6=""; _cl_f=""; _cl_if=""; _cl_sl=""
+    pm_get _cl_g0 "$CFG/policy0/scaling_governor" || _cl_diff="${_cl_diff}gov0:unreadable,"
+    pm_get _cl_g6 "$CFG/policy6/scaling_governor" || _cl_diff="${_cl_diff}gov6:unreadable,"
+    pm_get _cl_m0 "$CFG/policy0/scaling_min_freq" || _cl_diff="${_cl_diff}min0:unreadable,"
+    pm_get _cl_m6 "$CFG/policy6/scaling_min_freq" || _cl_diff="${_cl_diff}min6:unreadable,"
+    pm_get _cl_f "$GPU/min_pwrlevel" || _cl_diff="${_cl_diff}gpu_minp:unreadable,"
+    pm_get _cl_if "$GPU/ifpc" || _cl_diff="${_cl_diff}ifpc:unreadable,"
+    pm_get _cl_sl /sys/devices/system/cpu/qcom_lpm/parameters/sleep_disabled || _cl_diff="${_cl_diff}sleep:unreadable,"
+    if [ "$1" = 1 ]; then
+        _cl_x0=""; _cl_x6=""; _cl_gx=""; _cl_d=""; _cl_l=""
+        pm_get _cl_x0 "$CFG/policy0/scaling_max_freq" || _cl_diff="${_cl_diff}max0:unreadable,"
+        pm_get _cl_x6 "$CFG/policy6/scaling_max_freq" || _cl_diff="${_cl_diff}max6:unreadable,"
+        pm_get _cl_gx "$GPU/max_pwrlevel" || _cl_diff="${_cl_diff}gpu_maxp:unreadable,"
+        [ "$_cl_gx" = 0 ] || _cl_diff="${_cl_diff}gpu_maxp=$_cl_gx!=0,"
+        [ "$_cl_x0/$_cl_x6" = "$PM_CTX_A/$PM_CTX_B" ] || _cl_diff="${_cl_diff}max=$_cl_x0/$_cl_x6!=$PM_CTX_A/$PM_CTX_B,"
+        [ "$_cl_g0/$_cl_g6" = performance/performance ] || _cl_diff="${_cl_diff}gov=$_cl_g0/$_cl_g6,"
+        [ "$_cl_m0/$_cl_m6" = "$PM_CTX_A/$PM_CTX_B" ] || _cl_diff="${_cl_diff}min=$_cl_m0/$_cl_m6!=$PM_CTX_A/$PM_CTX_B,"
+        [ "$_cl_f/$_cl_if" = 0/0 ] || _cl_diff="${_cl_diff}gpu=$_cl_f/$_cl_if!=0/0,"
+        { [ "$_cl_sl" = 1 ] || [ "$_cl_sl" = Y ]; } || _cl_diff="${_cl_diff}sleep=$_cl_sl,"
+        pm_get _cl_d "$BUS/DDR/soc:qcom,memlat:ddr:prime/min_freq" || _cl_diff="${_cl_diff}ddr:unreadable,"
+        pm_get _cl_l "$BUS/LLCC/soc:qcom,memlat:llcc:prime/min_freq" || _cl_diff="${_cl_diff}llcc:unreadable,"
+        [ "$_cl_d $_cl_l" = "$(pm_cat "$PM_BUS")" ] || _cl_diff="${_cl_diff}bus=$_cl_d/$_cl_l,"
+        for _cl_node in "$BUS/DDR/soc:qcom,memlat:ddr:prime/max_freq" "$BUS/LLCC/soc:qcom,memlat:llcc:prime/max_freq"; do
+            [ -f "$_cl_node" ] || continue
+            case "$_cl_node" in */DDR/*) _cl_want=$_cl_d ;; *) _cl_want=$_cl_l ;; esac
+            [ "$(pm_cat "$_cl_node")" = "$_cl_want" ] || _cl_diff="${_cl_diff}bus_cap:$_cl_node,"
+        done
+        [ "$(getprop init.svc.poweropt-service)" != running ] || _cl_diff="${_cl_diff}poweropt=running,"
+    else
+        _cl_d=""; _cl_l=""
+        [ "$_cl_g0" != performance ] && [ "$_cl_g6" != performance ] || _cl_diff="${_cl_diff}gov=$_cl_g0/$_cl_g6,"
+        pm_range "$_cl_m0" 1152000 "${PM_CTX_A:-3532800}" || _cl_diff="${_cl_diff}min0=$_cl_m0,"
+        pm_range "$_cl_m6" 1401600 "${PM_CTX_B:-4320000}" || _cl_diff="${_cl_diff}min6=$_cl_m6,"
+        pm_get _cl_d "$BUS/DDR/soc:qcom,memlat:ddr:prime/min_freq" || _cl_diff="${_cl_diff}ddr:unreadable,"
+        pm_get _cl_l "$BUS/LLCC/soc:qcom,memlat:llcc:prime/min_freq" || _cl_diff="${_cl_diff}llcc:unreadable,"
+        [ "$_cl_d/$_cl_l" = "2092000/806000" ] || _cl_diff="${_cl_diff}bus=$_cl_d/$_cl_l!=2092000/806000,"
+        pm_range "$_cl_f" 0 12 || _cl_diff="${_cl_diff}gpu_minp=$_cl_f,"
+        [ "$_cl_if" = 1 ] || _cl_diff="${_cl_diff}ifpc=$_cl_if!=1,"
+        { [ "$_cl_sl" = 0 ] || [ "$_cl_sl" = N ]; } || _cl_diff="${_cl_diff}sleep=$_cl_sl,"
+        [ ! -f "$PM_SAVED/services/poweropt-service" ] || _cl_diff="${_cl_diff}poweropt_saved=exists,"
+    fi
+    _cl_diff=${_cl_diff%,}
+    [ -z "$_cl_diff" ]
+}
+
+# Do not attempt any locking writes if the required controls are absent.
+pm_cooler_preflight() {
+    for _cl_path in "$GPU/idle_timer" "$GPU/wake_nice" "$GPU/wake_timeout" "$GPU/ifpc" \
+        "$GPU/max_pwrlevel" "$GPU/min_pwrlevel" /sys/devices/system/cpu/qcom_lpm/parameters/sleep_disabled \
+        "$BUS/LLCC/soc:qcom,memlat:llcc:prime/min_freq"; do
+        [ -r "$_cl_path" ] || { pm_logw "cooler: missing $_cl_path"; return 1; }
+    done
+    for _cl_dom in prime prime-latfloor gold gold-compute; do
+        [ -r "$BUS/DDR/soc:qcom,memlat:ddr:$_cl_dom/min_freq" ] || {
+            pm_logw "cooler: missing DDR $_cl_dom"; return 1;
+        }
+    done
+}
+pm_cooler_abort() {
+    # Release the request first. Fall back to verified stock rather than leaving
+    # a partly pinned system for the guard to reapply.
+    pm_policy_batch_end || true
+    rm -f "$PM_COOLER_LOCK" "$PM_CPUIDLE" "$PM_DIR/.gov" "$PM_MIN_TARGET" "$PM_GPU_MINP"
+    touch "$PM_DIR/.restore_pending" "$PM_OFF"
+    if sh "$MODDIR/tune.sh" off >/dev/null 2>&1; then
+        pm_logw "cooler: failed, reverted to stock and switched off"
+        echo err:cooler_restored
+    else
+        touch "$PM_DIR/.restore_pending"
+        echo err:restore_failed
+    fi
+    exit 3
+}
+
+pm_cooler_result() {
+    _cl_r=0
+    while ! pm_cooler_readback "$1"; do
+        if [ "$_cl_r" -ge 12 ]; then
+            pm_logw "cooler: readback incomplete request=$1 diff=${_cl_diff:-unknown}"
+            pm_cooler_abort
+        fi
+        if [ "$1" = 0 ] && { [ "$_cl_r" -eq 4 ] || [ "$_cl_r" -eq 8 ]; }; then
+            pm_policy_batch_begin || true
+            pm_wr_opt "$CFG/policy0/scaling_min_freq" 1152000 >/dev/null 2>&1 || true
+            pm_wr_opt "$CFG/policy6/scaling_min_freq" 1401600 >/dev/null 2>&1 || true
+            pm_policy_batch_end || true
+        fi
+        sleep 0.1
+        _cl_r=$((_cl_r+1))
+    done
+    if [ "$_cl_fail" = 1 ] || [ "${PM_FAILS:-0}" -gt 0 ]; then
+        pm_logw "cooler: write incomplete request=$1 fails=${PM_FAILS:-0} cl_fail=$_cl_fail"
+        pm_cooler_abort
+    fi
+    pm_logn "cooler: verified request=$1 retries=$_cl_r gov=$_cl_g0/$_cl_g6 min=$_cl_m0/$_cl_m6 gpu=$_cl_f ifpc=$_cl_if sleep=$_cl_sl"
+    rm -f "$PM_DIR/.applying" || pm_cooler_abort
+    echo "ok:$1"
+    exit 0
+}
+
 cmd_set() {
     k=$1; v=$2
     [ -n "$k" ] && [ -n "$v" ] || { echo "err:missing"; exit 2; }
@@ -148,9 +256,8 @@ cmd_set() {
         pm_config_valid && pm_guard_healthy || { echo err:guard; exit 2; }
         pm_build_zone_cache
         pm_thresholds
-        if [ "$NOLIMIT" != 1 ] && { [ "$k" != "zones" ] || [ "$v" != "off" ]; }; then
-            pm_sample && [ "$PM_TMAX" -lt "$PM_TRIPC" ] && [ "$PM_TSKIN" -lt "$PM_TRIPS" ] &&
-                [ "${PM_DDR_PEAK:-0}" -lt "${PM_TRIPDDR:-90000}" ] ||
+        if { [ "$k" != "zones" ] || [ "$v" != "off" ]; } && { [ "$k" != cooler_lock ] || { [ "$v" != 0 ] && [ "$v" != off ]; }; } && { [ "$k" != "spoof" ] || [ "$v" != "off" ]; }; then
+            pm_thermal_ready ||
                 { echo err:cooling; exit 2; }
         fi
     fi
@@ -163,6 +270,10 @@ cmd_set() {
                     [ "$(pm_preset_key)" = overdrive ] && pm_rom_supported || { echo err:unsupported_rom; exit 2; }
                     pm_atomic "$PM_ZONES" module || { echo err:config; exit 3; }
                     pm_atomic "$PM_NOLIMIT" 1 || { echo err:config; exit 3; }
+                    if ! rm -f "$PM_DIR/.nolimit_optout"; then
+                        pm_atomic "$PM_NOLIMIT" 0
+                        echo err:config; exit 3
+                    fi
                     _res=$(sh "$MODDIR/tune.sh" apply)
                     case "$_res" in
                         ok:on) ;;
@@ -171,7 +282,19 @@ cmd_set() {
                     esac
                     echo "ok:1"; exit 0 ;;
                 0|off)
+                    touch "$PM_DIR/.nolimit_optout" || { echo err:config; exit 3; }
                     pm_atomic "$PM_NOLIMIT" 0 || { echo err:config; exit 3; }
+                    if ! pm_od_release_extras; then
+                        touch "$PM_DIR/.restore_pending"
+                        sh "$MODDIR/tune.sh" off >/dev/null
+                        echo err:restore_failed; exit 3
+                    fi
+                    # Re-enable OD-extra thermal zones (ddr/socd/camera/video/dsp/nsp) disabled by overdrive.
+                    pm_build_zone_cache
+                    for _ez in $PM_OD_EXTRA_ZONES; do
+                        pm_restore_one_snap "/sys/class/thermal/thermal_zone$_ez/mode" >/dev/null 2>&1 || true
+                    done
+                    [ -s "$PM_DIR/.spoof" ] && apply_temp_spoof >/dev/null 2>&1 || true
                     echo "ok:0"; exit 0 ;;
                 *) echo err:bad_value; exit 2 ;;
             esac ;;
@@ -181,6 +304,54 @@ cmd_set() {
                 1|on) pm_atomic "$PM_CPUIDLE" 1 || { echo err:config; exit 3; }; tune_cpuidle; echo "ok:1"; exit 0 ;;
                 0|off) pm_atomic "$PM_CPUIDLE" 0 || { echo err:config; exit 3; }; tune_cpuidle; echo "ok:0"; exit 0 ;;
                 *) echo err:bad_value; exit 2 ;;
+            esac ;;
+        cooler_lock)
+            . "$MODDIR/lib/apply.sh"
+            [ "$(pm_preset_key)" = overdrive ] || { echo err:overdrive_only; exit 2; }
+            case "$v" in
+                1|on)
+                    [ "$(pm_cat "$PM_ZONES")" = module ] || { echo err:zones_kernel; exit 2; }
+                    pm_cooler_preflight || { echo err:cooler_verify; exit 3; } ;;
+                0|off) ;;
+                *) echo err:bad_value; exit 2 ;;
+            esac
+            touch "$PM_DIR/.applying" || { echo err:config; exit 3; }
+            _cl_fail=0
+            pm_policy_batch_begin || true
+            case "$v" in
+                1|on)
+                    rm -f "$PM_DIR/.cooler_optout" || pm_cooler_abort
+                    pm_atomic "$PM_COOLER_LOCK" 1 || pm_cooler_abort
+                    pm_atomic "$PM_CPUIDLE" 1 || pm_cooler_abort
+                    pm_load_ctx
+                    pm_atomic "$PM_MIN_TARGET" "$PM_CTX_A $PM_CTX_B" || pm_cooler_abort
+                    pm_atomic "$PM_GPU_MINP" 0 || pm_cooler_abort
+                    rm -f "$PM_DIR/.gov"
+                    pm_load_ctx
+                    pin_cpu >/dev/null 2>&1 || _cl_fail=1
+                    pin_bus >/dev/null 2>&1 || _cl_fail=1
+                    pin_gpu >/dev/null 2>&1 || _cl_fail=1
+                    tune_cpuidle >/dev/null 2>&1 || true
+                    pin_boost_daemons >/dev/null 2>&1 || true
+                    pm_policy_batch_end || true
+                    pm_cooler_result 1 ;;
+                0|off)
+                    touch "$PM_DIR/.cooler_optout" || pm_cooler_abort
+                    rm -f "$PM_COOLER_LOCK" "$PM_CPUIDLE" "$PM_DIR/.gov" || pm_cooler_abort
+                    pm_atomic "$PM_MIN_TARGET" "1152000 1401600" || pm_cooler_abort
+                    pm_atomic "$PM_GPU_MINP" 12 || pm_cooler_abort
+                    pm_load_ctx
+                    pin_cpu >/dev/null 2>&1 || _cl_fail=1
+                    [ "$PM_GOV" = walt ] && pm_tune_walt_policies >/dev/null 2>&1 || true
+                    pin_bus >/dev/null 2>&1 || _cl_fail=1
+                    pin_gpu >/dev/null 2>&1 || _cl_fail=1
+                    tune_cpuidle >/dev/null 2>&1 || true
+                    if [ -f "$PM_SAVED/services/poweropt-service" ]; then
+                        start poweropt-service >/dev/null 2>&1 && rm -f "$PM_SAVED/services/poweropt-service" || true
+                    fi
+                    pm_policy_batch_end || true
+                    pm_cooler_result 0 ;;
+                *) pm_policy_batch_end || true; echo err:bad_value; exit 2 ;;
             esac ;;
         joyose)
             . "$MODDIR/lib/apply.sh"
@@ -237,7 +408,10 @@ cmd_set() {
                 pair="$v $(pm_base6)"
             else
                 pm_range "$v" 1017600 4320000 || { echo err:out_of_range; exit 2; }
-                v=$(pm_step_down "$CFG/policy6" "$v" 100)
+                case " $(pm_ladder "$CFG/policy6" 2>/dev/null) " in
+                    *" $v "*) ;;
+                    *) v=$(pm_step_down "$CFG/policy6" "$v" 100) ;;
+                esac
                 node=$CFG/policy6/scaling_max_freq
                 pair="$(pm_base0) $v"
             fi
@@ -266,15 +440,16 @@ cmd_set() {
                         { echo err:write; exit 3; }
                     old0=$(pm_cat "$CFG/policy0/scaling_governor")
                     old6=$(pm_cat "$CFG/policy6/scaling_governor")
-                    echo "$v" > "$CFG/policy0/scaling_governor" 2>/dev/null
-                    echo "$v" > "$CFG/policy6/scaling_governor" 2>/dev/null
+                    _gw_rc=0
+                    pm_write_node "$CFG/policy0/scaling_governor" "$v" || _gw_rc=1
+                    pm_write_node "$CFG/policy6/scaling_governor" "$v" || _gw_rc=1
                     g0=""; g6=""
                     IFS= read -r g0 2>/dev/null < "$CFG/policy0/scaling_governor"
                     IFS= read -r g6 2>/dev/null < "$CFG/policy6/scaling_governor"
-                    if [ "$g0" != "$v" ] || [ "$g6" != "$v" ]; then
+                    if [ "$_gw_rc" != 0 ] || [ "$g0" != "$v" ] || [ "$g6" != "$v" ]; then
                         pm_loge "governor_set: REJECTED v=$v kernel_kept=$g0/$g6"
-                        echo "$old0" > "$CFG/policy0/scaling_governor"
-                        echo "$old6" > "$CFG/policy6/scaling_governor"
+                        pm_write_node "$CFG/policy0/scaling_governor" "$old0" || pm_loge "governor: rollback policy0 failed"
+                        pm_write_node "$CFG/policy6/scaling_governor" "$old6" || pm_loge "governor: rollback policy6 failed"
                         echo "err:gov_rejected"
                         exit 2
                     fi
@@ -307,6 +482,7 @@ cmd_set() {
             pm_setting global watchdog_timeout_millis "$v" || { echo err:write; exit 3; }
             got=$(settings get global watchdog_timeout_millis 2>/dev/null)
             [ "$got" = "$v" ] || { echo "err:readback_$got"; exit 3; }
+            rm -f "$PM_SAVED/.watchdog_cache"
             echo "ok:$v"; exit 0 ;;
         refresh)
             pm_num "$v" || { echo "err:not_a_number"; exit 2; }
@@ -314,17 +490,27 @@ cmd_set() {
             pm_setting secure user_refresh_rate "$v" && pm_setting secure miui_refresh_rate "$v" || { echo err:write; exit 3; }
             got=$(settings get secure user_refresh_rate 2>/dev/null)
             [ "$got" = "$v" ] || { echo "err:readback_$got"; exit 3; }
-            echo "$v" > "$PM_DIR/.refresh_cache" 2>/dev/null
+            echo "$v" 2>/dev/null > "$PM_DIR/.refresh_cache"
             echo "ok:$v"; exit 0 ;;
         zones)
+            _z_req="$v"
             . "$MODDIR/lib/apply.sh"
             . "$MODDIR/lib/thermal.sh"
             case "$v" in
                 on)
                     pm_rom_supported && [ "$(pm_preset_key)" != powersave ] ||
                         { echo err:unsupported_rom; exit 2; }
+                    [ "$PM_DDR_OK" = 1 ] && [ "$PM_DDR_PEAK" -lt "$PM_TRIPDDR" ] ||
+                        { echo err:cooling; exit 2; }
                     new=module ;;
-                off) new=kernel ;;
+                off)
+                    _was_cl=0
+                    [ -f "$PM_COOLER_LOCK" ] && _was_cl=1
+                    rm -f "$PM_COOLER_LOCK" "$PM_CPUIDLE" "$PM_DIR/.gov"
+                    if [ "$_was_cl" = 1 ]; then
+                        rm -f "$PM_MIN_TARGET" "$PM_GPU_MINP"
+                    fi
+                    new=kernel ;;
                 *) echo err:bad_value; exit 2 ;;
             esac
             pm_atomic "$PM_ZONES" "$new" && pm_reconcile || {
@@ -333,7 +519,24 @@ cmd_set() {
                 sh "$PM_DIR/restore.sh" >/dev/null
                 echo err:table_failed; exit 3
             }
-            echo "ok:$v"; exit 0 ;;
+            if [ "$new" = kernel ]; then
+                pm_policy_batch_begin || true
+                pm_load_ctx
+                pin_cpu >/dev/null 2>&1 || true
+                [ "$PM_GOV" = walt ] && pm_tune_walt_policies >/dev/null 2>&1 || true
+                pin_bus >/dev/null 2>&1 || true
+                pin_gpu >/dev/null 2>&1 || true
+                pm_wr_opt "$GPU/min_pwrlevel" 12
+                for _gn in "$GPU/idle_timer" "$GPU/ifpc" "$GPU/default_pwrlevel" "$GPU/devfreq/min_freq" "$GPU/bus_split" "$GPU/throttling"; do
+                    pm_restore_one_snap "$_gn" >/dev/null 2>&1 || true
+                done
+                tune_cpuidle >/dev/null 2>&1 || true
+                if [ -f "$PM_SAVED/services/poweropt-service" ]; then
+                    start poweropt-service >/dev/null 2>&1 && rm -f "$PM_SAVED/services/poweropt-service" || true
+                fi
+                pm_policy_batch_end || true
+            fi
+            echo "ok:$_z_req"; exit 0 ;;
         spoof)
             . "$MODDIR/lib/apply.sh"
             PM_SPOOF_STATE="$PM_DIR/.spoof"
@@ -433,7 +636,13 @@ cmd_set() {
         # Strip trailing ".00" from uclamp readbacks before comparing.
         set -- $back; back=${1%%.*}
         set -- $v;    v=${1%%.*}
-        if [ "$back" = "$v" ]; then echo "ok:$back"; else echo "warn:clamped:$back"; fi
+        if [ "$back" = "$v" ]; then
+            echo "ok:$back"
+        elif { [ "$k" = uclamp_min ] || [ "$k" = bg_max ]; } && [ "$v" = 100 ] && [ "$back" = max ]; then
+            echo "ok:100"
+        else
+            echo "warn:clamped:$back"
+        fi
     else
         echo "err:write_failed"; exit 3
     fi
@@ -483,7 +692,7 @@ case "$1" in
         . "$MODDIR/lib/export.sh"
         pm_export_summary_txt ;;
     clear_log)
-        : > "$PM_LOG" 2>/dev/null || { echo err:write_failed; exit 3; }
+        : 2>/dev/null > "$PM_LOG" || { echo err:write_failed; exit 3; }
         pm_logn "log_cleared: cleared from $caller_surface"
         echo ok:cleared ;;
     compact)

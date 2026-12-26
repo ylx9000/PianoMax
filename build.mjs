@@ -5,6 +5,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
+import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
@@ -41,6 +42,34 @@ const manifest = JSON.parse(fs.readFileSync(path.join(root, "tools/package-files
     if (!name) throw new Error("presets.txt row " + k + ": empty display name");
   }
   console.log("presets.txt: " + rows.length + " rows verified");
+}
+
+const goDir = path.join(root, "go-src");
+const pmFastPath = path.join(modDir, "bin", "pm-fast");
+if (process.env.SKIP_GO_BUILD !== "1" && fs.existsSync(path.join(goDir, "go.mod"))) {
+  execFileSync(
+    "go",
+    ["build", "-trimpath", "-buildvcs=false", "-ldflags=-s -w", "-o", "../module/bin/pm-fast", "."],
+    {
+      cwd: goDir,
+      env: { ...process.env, GOOS: "linux", GOARCH: "arm64", CGO_ENABLED: "0" },
+      stdio: "inherit",
+    }
+  );
+}
+if (!fs.existsSync(pmFastPath)) {
+  throw new Error("missing module/bin/pm-fast (install Go or build it before packaging)");
+}
+const pmFastBuf = fs.readFileSync(pmFastPath);
+if (
+  pmFastBuf.length <= 100000 ||
+  pmFastBuf[0] !== 0x7f ||
+  pmFastBuf[1] !== 0x45 ||
+  pmFastBuf[2] !== 0x4c ||
+  pmFastBuf[3] !== 0x46 ||
+  pmFastBuf.readUInt16LE(18) !== 0xb7
+) {
+  throw new Error("module/bin/pm-fast is not a valid ARM64 ELF binary");
 }
 
 const files = manifest.map(name => ({ name, data: fs.readFileSync(path.join(modDir, name)) }));
@@ -112,7 +141,7 @@ for (const f of files) {
   ch.writeUInt32LE(comp.length, 20);
   ch.writeUInt32LE(f.data.length, 24);
   ch.writeUInt16LE(nb.length, 28);
-  ch.writeUInt32LE(((f.name.endsWith(".sh") ? 0o100755 : 0o100644) * 65536) >>> 0, 38);
+  ch.writeUInt32LE((((f.name.endsWith(".sh") || f.name === "bin/pm-fast") ? 0o100755 : 0o100644) * 65536) >>> 0, 38);
   ch.writeUInt32LE(offset, 42);
   central.push(ch, nb);
 

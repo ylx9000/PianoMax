@@ -1,4 +1,5 @@
 release/*.zip
+module/bin/pm-fast
 *.log
 .state
 .state.tmp

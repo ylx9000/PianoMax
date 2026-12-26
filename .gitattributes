@@ -2,6 +2,7 @@
 * text=auto eol=lf
 
 # Binary assets must not undergo EOL conversion.
+*.apk binary
 *.conf binary
 *.png binary
 *.zip binary

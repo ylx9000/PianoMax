@@ -12,43 +12,28 @@ if [ "$(getprop ro.product.device)" != "piano" ]; then
     exit 1
 fi
 
-card() {
-    ver=$(grep -m1 '^version=' "$PM_DIR/module.prop" 2>/dev/null | cut -d= -f2)
-    echo " ----------------------------------------"
-    echo "  PianoMax $ver"
-    echo ""
-    echo "  $1"
-    [ -n "$2" ] && { echo "  $2"; }
-    echo ""
-    mhz() { n=$(cat "$1" 2>/dev/null); pm_num "$n" && echo $((n / 1000)) || echo 0; }
-    echo "  CPU   $(mhz "$CFG/policy0/scaling_cur_freq") / $(mhz "$CFG/policy6/scaling_cur_freq") MHz"
-    echo "  GPU   $(pm_cat "$GPU/clock_mhz") MHz"
-    echo "  总线  DDR $(mhz "$BUS/DDR/cur_freq") · LLCC $(mhz "$BUS/LLCC/cur_freq")"
-    # Reuse the same validated temperature fields as the WebUI.
-    CV="-"; GV="-"; BV="-"
-    while IFS='=' read -r key value; do
-        pm_num "$value" || continue
-        case "$key" in
-            t_cpu) CV=$value ;;
-            t_gpu) GV=$value ;;
-            t_batt) BV=$value ;;
-        esac
-    done <<EOF
-$(sh "$PM_DIR/status.sh" --snapshot)
-EOF
-    echo "  温度  CPU ${CV}° GPU ${GV}° 电池 ${BV}°"
-    av=$(grep MemAvailable /proc/meminfo 2>/dev/null | tr -s ' ' | cut -d' ' -f2)
-    pm_num "$av" && echo "  内存  $((av / 1024)) MB 可用"
-    echo "  守护  $(pm_guard_healthy >/dev/null 2>&1 && echo 运行中 || echo 已停止)"
-    echo ""
-    echo " ----------------------------------------"
-}
+# Prefer launching the companion App; reinstall it via action.sh if user previously removed it.
+if ! pm path com.pianomax.app >/dev/null 2>&1 && [ -f "$PM_DIR/manager.apk" ]; then
+    _apk_sz=$(wc -c < "$PM_DIR/manager.apk" 2>/dev/null)
+    _apk_sz=${_apk_sz##* }
+    if [ -n "$_apk_sz" ] && pm install -r -i com.android.shell -S "$_apk_sz" < "$PM_DIR/manager.apk" >/dev/null 2>&1; then
+        mkdir -p -m 700 "$PM_PERSIST" 2>/dev/null || true
+        _apk_hash=$(sha256sum "$PM_DIR/manager.apk" 2>/dev/null | cut -d' ' -f1)
+        [ -n "$_apk_hash" ] && pm_atomic "$PM_PERSIST/.apk_sha256" "$_apk_hash"
+        echo "已重新安装 PianoMax 桌面应用"
+    fi
+fi
+if pm path com.pianomax.app >/dev/null 2>&1; then
+    if [ -x "$PM_DIR/bin/pm-fast" ]; then
+        "$PM_DIR/bin/pm-fast" daemon </dev/null >/dev/null 2>&1 &
+        sleep 0.2 2>/dev/null || sleep 1
+        "$PM_DIR/bin/pm-fast" sync-auth >/dev/null 2>&1 || true
+    fi
+    if am start --user 0 -n com.pianomax.app/.MainActivity >/dev/null 2>&1; then
+        echo "正在打开 PianoMax..."
+        exit 0
+    fi
+fi
 
-if [ -f "$PM_OFF" ]; then op=on; else op=off; fi
-reply=$(sh "$PM_DIR/tune.sh" "$op")
-case "$reply" in
-    ok:on) card "已开启" "" ;;
-    ok:off) card "已关闭" "已执行还原并恢复记录的原值" ;;
-    warn:*) card "部分参数未生效" "$reply" ;;
-    *) card "操作未完成" "$reply"; exit 1 ;;
-esac
+echo "未能启动 PianoMax，模块开关保持原状。请检查应用安装状态或打开 WebUI。"
+exit 1

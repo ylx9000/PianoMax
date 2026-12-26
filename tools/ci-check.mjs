@@ -7,7 +7,7 @@
 //   node tools/ci-check.mjs --lf     # LF line endings only
 //   node tools/ci-check.mjs --build  # package and verify zip only
 
-import { readFileSync, existsSync, statSync } from "node:fs";
+import { readFileSync, existsSync, statSync, readdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { inflateRawSync } from "node:zlib";
@@ -67,7 +67,7 @@ function checkShell() {
 }
 
 // ---- 2. line endings ----
-const TEXT = /\.(sh|prop|txt|json|md|py|cjs|html|mjs|js|yml|yaml|cfg)$/;
+const TEXT = /\.(sh|prop|txt|json|md|py|cjs|html|mjs|js|yml|yaml|cfg|go|java|xml|mod)$/;
 function checkLf() {
   console.log("== 2. 换行（全仓 LF）==");
   const files = tracked().filter((f) => TEXT.test(f));
@@ -78,11 +78,12 @@ function checkLf() {
     if (!existsSync(p)) { bad(f + " 已被 git 跟踪但工作树里不存在"); missing++; continue; }
     const b = readFileSync(p);
     const i = b.indexOf(13);
-    if (b.length && b.at(-1) !== 10) bad(f + " 缺少行末换行");
+    const missingEol = b.length && b.at(-1) !== 10;
+    if (missingEol) bad(f + " 缺少行末换行");
     if (i >= 0) {
-      const line = b.slice(0, i).split(10).length;
+      const line = b.subarray(0, i).toString("utf8").split("\n").length;
       bad(f + ":" + line + " 是 CRLF（本仓库所有文本文件必须是 LF）");
-    } else n++;
+    } else if (!missingEol) n++;
   }
   if (n + missing === files.length && missing === 0) ok(n + " 个文本文件全部是 LF");
 }
@@ -146,7 +147,7 @@ function checkBuild() {
   catch (e) { bad("zip 结构损坏: " + e.message); return; }
 
   for (const e of entries) {
-    if (e.mode !== (e.name.endsWith(".sh") ? 0o755 : 0o644)) bad("权限错误 " + e.name);
+    if (e.mode !== ((e.name.endsWith(".sh") || e.name === "bin/pm-fast") ? 0o755 : 0o644)) bad("权限错误 " + e.name);
   }
   const broken = entries.filter((e) => e.crcGot !== e.crcWant || e.size !== e.usize);
   if (broken.length) bad("CRC/长度校验失败: " + broken.map((e) => e.name).join(", "));
@@ -156,8 +157,64 @@ function checkBuild() {
   if (bs.length) bad("条目名里有反斜杠，Android 上会解成怪文件名: " + bs.map((e) => e.name).join(", "));
   else ok("条目名全部是正斜杠");
 
-  const want = tracked().filter(f => f.startsWith("module/") && !f.endsWith("/README.txt"))
-    .map(f => ({name: f.slice(7), data: readFileSync(path.join(root,f))}));
+  const manifest = JSON.parse(readFileSync(path.join(root, "tools/package-files.json"), "utf8"));
+  const manifestSet = new Set(manifest);
+  const trackedMissing = tracked()
+    .filter((f) => f.startsWith("module/") && !f.endsWith("/README.txt"))
+    .map((f) => f.slice(7))
+    .filter((rel) => !manifestSet.has(rel));
+  if (trackedMissing.length) bad("module/ 下有已跟踪文件漏出 package-files.json: " + trackedMissing.join(", "));
+  const pmFastBin = readFileSync(path.join(root, "module/bin/pm-fast"));
+  if (
+    pmFastBin.length <= 100000 ||
+    pmFastBin[0] !== 0x7f || pmFastBin[1] !== 0x45 || pmFastBin[2] !== 0x4c || pmFastBin[3] !== 0x46 ||
+    pmFastBin.readUInt16LE(18) !== 0xb7
+  ) bad("module/bin/pm-fast 不是合法 ARM64 ELF");
+  else ok("bin/pm-fast ARM64 ELF 校验通过（" + pmFastBin.length + " 字节）");
+  // Verify bundled companion APK structure and version alignment with module.prop.
+  const apkPath = path.join(root, "module/manager.apk");
+  const apkManifestPath = path.join(root, "apk-src/AndroidManifest.xml");
+  if (!existsSync(apkPath)) bad("缺少 module/manager.apk");
+  else {
+    try {
+      const apkEntries = inspectZip(readFileSync(apkPath)).map((e) => e.name);
+      for (const req of ["AndroidManifest.xml", "classes.dex", "META-INF/PIANOMAX.RSA"]) {
+        if (!apkEntries.includes(req)) bad("module/manager.apk 缺少条目: " + req);
+      }
+      const propCode = (prop.match(/^versionCode=(.*)$/m) || [])[1];
+      const am = existsSync(apkManifestPath) ? readFileSync(apkManifestPath, "utf8") : "";
+      const amCode = (am.match(/android:versionCode="([^"]+)"/) || [])[1];
+      const amVer = (am.match(/android:versionName="([^"]+)"/) || [])[1];
+      if (!amCode || String(amCode) !== String(propCode)) bad("apk-src versionCode (" + amCode + ") != module.prop (" + propCode + ")");
+      else if (amVer !== ver.replace(/^v/, "")) bad("apk-src versionName (" + amVer + ") != module.prop (" + ver.replace(/^v/, "") + ")");
+      else ok("manager.apk 结构与版本号校验通过（" + amVer + " / " + amCode + "）");
+      // Also verify binary manager.apk metadata via aapt2 when Android SDK is available.
+      const sdkCands = [
+        process.env.ANDROID_HOME,
+        process.env.ANDROID_SDK_ROOT,
+        process.platform === "win32" && process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, "Android", "Sdk") : null,
+        "/usr/local/lib/android/sdk",
+        "/opt/android-sdk",
+      ].filter(Boolean);
+      const aaptExe = process.platform === "win32" ? "aapt2.exe" : "aapt2";
+      let aapt2Bin = "";
+      for (const s of sdkCands) {
+        const bt = path.join(s, "build-tools");
+        if (!existsSync(bt)) continue;
+        const dirs = readdirSync(bt).filter((d) => existsSync(path.join(bt, d, aaptExe))).sort().reverse();
+        if (dirs.length) { aapt2Bin = path.join(bt, dirs[0], aaptExe); break; }
+      }
+      if (aapt2Bin) {
+        const badging = execFileSync(aapt2Bin, ["dump", "badging", apkPath], { encoding: "utf8" });
+        const bCode = (badging.match(/versionCode='([^']+)'/) || [])[1];
+        const bName = (badging.match(/versionName='([^']+)'/) || [])[1];
+        if (String(bCode) !== String(propCode) || bName !== ver.replace(/^v/, "")) {
+          bad("manager.apk 二进制版本 (" + bName + " / " + bCode + ") != module.prop (" + ver.replace(/^v/, "") + " / " + propCode + ")");
+        } else ok("manager.apk 二进制 aapt2 校验通过（" + bName + " / " + bCode + "）");
+      }
+    } catch (e) { bad("module/manager.apk 解析失败: " + e.message); }
+  }
+  const want = manifest.map((name) => ({ name, data: readFileSync(path.join(root, "module", name)) }));
   want.push({ name: "LICENSE", data: readFileSync(path.join(root, "LICENSE")) });
   if (entries.length !== new Set(entries.map(e => e.name)).size) bad("zip 重复文件名");
   const wantMap = new Map(want.map((f) => [f.name, sha256(f.data)]));

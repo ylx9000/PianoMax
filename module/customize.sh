@@ -9,16 +9,38 @@ if [ "$DEV" != "piano" ]; then
     abort "! PianoMax is only for Xiaomi Pad 8 Pro (piano), detected: $DEV"
 fi
 
+if [ -e /data/adb/.pianomax/uninstall_incomplete ]; then
+    abort "! Previous uninstall incomplete. Verify the preserved thermal backup before reinstalling."
+fi
+if [ -e /data/adb/.pianomax/uninstall_pending ]; then
+    abort "! Previous cleanup pending. Wait for system cleanup before reinstalling."
+fi
+# Private experiment builds used higher APK codes. Never silently downgrade
+# the installed app or remove user data during module installation.
+_installed_code=$(dumpsys package com.pianomax.app 2>/dev/null | sed -n 's/.*versionCode=\([0-9][0-9]*\).*/\1/p' | head -n 1)
+_rc_code=$(sed -n 's/^versionCode=//p' "$MODPATH/module.prop")
+if [ -n "$_installed_code" ] && [ "$_installed_code" -gt "$_rc_code" ] 2>/dev/null; then
+    abort "! Companion app is newer ($_installed_code > $_rc_code). Remove the experimental app manually before installing this release."
+fi
 chmod 755 "$MODPATH"/*.sh 2>/dev/null
 chmod 755 "$MODPATH"/lib/*.sh 2>/dev/null
+chmod 755 "$MODPATH/bin" "$MODPATH/bin/pm-fast" 2>/dev/null
+chmod 644 "$MODPATH/manager.apk" "$MODPATH/launcher.png" 2>/dev/null
 chmod 755 "$MODPATH/webroot" "$MODPATH/webroot/control.sh" 2>/dev/null
-# Preserve unfinished recovery evidence; otherwise carry profile forward and clear stale cooldown latches.
+# Link pm-fast CLI into root manager bin dir (LSPosed lspctl convention).
+if [ -d /data/adb/ksu/bin ]; then
+    ln -sfn /data/adb/modules/pianomax/bin/pm-fast /data/adb/ksu/bin/pm-fast 2>/dev/null || true
+elif [ -d /data/adb/ap/bin ]; then
+    ln -sfn /data/adb/modules/pianomax/bin/pm-fast /data/adb/ap/bin/pm-fast 2>/dev/null || true
+fi
+# Auto-restore active/pending state on upgrade so updates install cleanly.
 _old=/data/adb/modules/pianomax
 if [ -f "$_old/module.prop" ] && [ "$_old" != "$MODPATH" ]; then
+    _need_restore=0
+    _was_off=0
+    [ -e /data/adb/modules/.pianomax_off ] && _was_off=1 || _need_restore=1
     for _pending in .restore_pending .applying; do
-        if [ -f "$_old/$_pending" ]; then
-            abort "! Resolve pending restore on the existing installation before upgrading"
-        fi
+        [ -f "$_old/$_pending" ] && _need_restore=1
     done
     if [ -f "$_old/.profile" ]; then
         IFS= read -r _profile < "$_old/.profile"
@@ -26,8 +48,39 @@ if [ -f "$_old/module.prop" ] && [ "$_old" != "$MODPATH" ]; then
             省电|均衡|性能|极限|狂暴) printf '%s\n' "$_profile" > "$MODPATH/.profile" || abort "! Cannot preserve profile" ;;
         esac
     fi
+    if [ "$_need_restore" = 1 ]; then
+        ui_print "- Upgrade: stopping old guard/daemon before restore..."
+        _old_gp=$(cat "$_old/.guard_lock/pid" 2>/dev/null)
+        case "$_old_gp" in
+            ''|*[!0-9]*) ;;
+            *)
+                if ! grep -aq "$_old/guard.sh" "/proc/$_old_gp/cmdline" 2>/dev/null; then
+                    _old_gp=""
+                else
+                    kill -TERM "$_old_gp" 2>/dev/null || true
+                fi
+                _wi=0
+                while [ -n "$_old_gp" ] && [ -d "/proc/$_old_gp" ] && [ "$_wi" -lt 20 ]; do
+                    sleep 0.1 2>/dev/null || sleep 1
+                    _wi=$((_wi + 1))
+                done ;;
+        esac
+        if [ -x "$_old/bin/pm-fast" ]; then
+            "$_old/bin/pm-fast" stop-daemon >/dev/null 2>&1 || true
+        fi
+        ui_print "- Upgrade: restoring existing active/pending state..."
+        if [ -x "$_old/bin/pm-fast" ] && "$_old/bin/pm-fast" restore >/dev/null 2>&1; then
+            ui_print "- Upgrade: existing state restored via pm-fast"
+        elif [ -f "$_old/restore.sh" ] && sh "$_old/restore.sh" >/dev/null 2>&1; then
+            ui_print "- Upgrade: existing state restored via restore.sh"
+            [ "$_was_off" = 1 ] || rm -f /data/adb/modules/.pianomax_off 2>/dev/null || true
+        elif [ -x "$MODPATH/bin/pm-fast" ] && PM_DIR="$_old" "$MODPATH/bin/pm-fast" restore >/dev/null 2>&1; then
+            ui_print "- Upgrade: existing state restored via bundled pm-fast"
+        else
+            abort "! Auto-restore failed on existing installation; restore manually before upgrading"
+        fi
+    fi
     # Rebuild from the chosen preset, respecting explicit opt-outs on upgrade.
-    # Never modify the running installation while staging an update.
     if [ "$_profile" = 狂暴 ]; then
         if [ "$(cat "$_old/.nolimit" 2>/dev/null)" = 0 ]; then
             echo 0 > "$MODPATH/.nolimit" || abort "! Cannot preserve no-throttling preference"
@@ -37,28 +90,33 @@ if [ -f "$_old/module.prop" ] && [ "$_old" != "$MODPATH" ]; then
             kernel|module) echo "$_zones" > "$MODPATH/.zones" || abort "! Cannot preserve thermal policy" ;;
         esac
     fi
-    # A migrated installation must restore old persistent settings before activation.
-    touch "$MODPATH/.restore_pending" || abort "! Cannot schedule recovery"
+    if [ -f "$_old/.nolimit_optout" ] || [ "$(cat "$_old/.nolimit" 2>/dev/null)" = 0 ]; then
+        touch "$MODPATH/.nolimit_optout" || abort "! Cannot preserve thermal protection preference"
+    fi
+    if [ -f "$_old/.cooler_optout" ]; then
+        touch "$MODPATH/.cooler_optout" || abort "! Cannot preserve cooler preference"
+    fi
+    # Clean stale pending markers after verified restore.
+    rm -f "$MODPATH/.restore_pending" "$MODPATH/.applying" 2>/dev/null || true
 fi
 [ -s "$MODPATH/.profile" ] || echo 均衡 > "$MODPATH/.profile" || abort "! Cannot initialize profile"
 rm -f "$MODPATH/.tripped" "$MODPATH/.stage" "$MODPATH/.level" "$MODPATH/.ota_detected" 2>/dev/null || true
 _cur_rom=$(getprop ro.build.version.incremental 2>/dev/null)
 if [ -n "$_cur_rom" ]; then
-    printf '%s\n' "$_cur_rom" > "$MODPATH/.last_rom" 2>/dev/null || true
+    printf '%s\n' "$_cur_rom" 2>/dev/null > "$MODPATH/.last_rom" || true
 fi
 
 ui_print "- PianoMax for Xiaomi Pad 8 Pro (piano / SM8750P)"
 ui_print "- CPU 3532800 / 4320000, GPU up to 1100 MHz, DDR 4761000, LLCC 1211000"
 ui_print "- Fresh install: Balanced. Selected profile: $(cat "$MODPATH/.profile")"
-ui_print "- Overdrive keeps full clocks with optional no-throttling & 25C spoof. Risk of overheating."
-[ ! -e "$MODPATH/.restore_pending" ] || ui_print "- Upgrade: restore first, stay off until enabled in WebUI"
-ui_print "- open the WebUI from the KernelSU module card to configure"
+ui_print "- Overdrive defaults to full lock (cooler_lock=1, nolimit=1); toggle off to switch to dynamic full headroom."
+ui_print "- Open the PianoMax companion app or KernelSU WebUI to configure"
 
 if [ -f "$MODPATH/lib/common.sh" ]; then
     PM_DIR=$MODPATH
     . "$MODPATH/lib/common.sh"
     PM_ENV=$(pm_detect_root)
-    PM_MGR=${PM_ENV%%|*}
+    PM_MGR=$(printf '%s\n' "$PM_ENV" | cut -d '|' -f1)
     case "$PM_MGR" in
         ksu)        ui_print "- manager: KernelSU ($PM_ENV)" ;;
         apatch)     ui_print "- manager: APatch ($PM_ENV)" ;;
@@ -83,3 +141,9 @@ for _md in /data/adb/modules/*; do
         ui_print "! WARNING: potential conflicting module detected: $_mid"
     fi
 done
+if pidof scene-daemon >/dev/null 2>&1 ||
+   { [ -d /data/adb/modules/scene_swap_controller ] &&
+     [ ! -f /data/adb/modules/scene_swap_controller/disable ] &&
+     [ ! -f /data/adb/modules/scene_swap_controller/remove ]; }; then
+    ui_print "! WARNING: possible scheduler conflict: scene-daemon (may lock sysfs 0444)"
+fi

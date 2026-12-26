@@ -15,6 +15,7 @@ if [ -z "${PM_DIR:-}" ] || [ ! -f "$PM_DIR/module.prop" ]; then
         i=$((i + 1))
     done
 fi
+[ -f "$PM_DIR/module.prop" ] || PM_DIR=/data/adb/modules/pianomax
 command -v pm_profile_name >/dev/null 2>&1 || . "$PM_DIR/lib/common.sh"
 : "${PM_COMP:=diag}"
 
@@ -74,7 +75,7 @@ pm_export_run() {
         echo "thermal_mode=$(cat "$PM_DIR/.thermal_mode" 2>/dev/null)"
         echo ""
         sh "$PM_DIR/profile.sh" list
-    } > "$kv" 2>/dev/null
+    } 2>/dev/null > "$kv"
     [ -s "$kv" ] || return 1
     # Apply the same retention limit even when ZIP support is unavailable.
     ls -1t "$out"/pianomax-config-*.txt 2>/dev/null | tail -n +7 |
@@ -127,19 +128,22 @@ pm_export_run() {
 
 }
 
-_exp_val() {
-    _ev_p=$1
-    if [ -r "$_ev_p" ]; then
-        head -n 1 "$_ev_p" 2>/dev/null | tr '\r\n' ' ' | cut -c1-160
+_exp_cr=$(printf '\r')
+_exp_read() {
+    _ev=""
+    if [ -r "$1" ]; then
+        IFS= read -r _ev 2>/dev/null < "$1" || :
+        _ev=${_ev%%"$_exp_cr"*}
+        if [ "${#_ev}" -gt 160 ]; then _ev=$(printf '%s' "$_ev" | cut -c 1-160); fi
     else
-        echo "<unreadable>"
+        _ev="<unreadable>"
     fi
 }
 
 _exp_kv() {
-    _ek_k=$1; _ek_p=$2
-    [ -e "$_ek_p" ] || return 0
-    echo "$_ek_k=$(_exp_val "$_ek_p")"
+    [ -e "$2" ] || return 0
+    _exp_read "$2"
+    printf '%s=%s\n' "$1" "$_ev"
 }
 
 _exp_dump_dir() {
@@ -149,11 +153,12 @@ _exp_dump_dir() {
     for _ed_f in "$_ed_dir"/*; do
         [ -f "$_ed_f" ] || continue
         _ed_n=${_ed_f##*/}
+        _exp_read "$_ed_f"
         if [ "$_ed_mode" = "1" ]; then
             _ed_m=$(stat -c %a "$_ed_f" 2>/dev/null || echo "?")
-            echo "    $_ed_n [$_ed_m]=$(_exp_val "$_ed_f")"
+            echo "    $_ed_n [$_ed_m]=$_ev"
         else
-            echo "    $_ed_n=$(_exp_val "$_ed_f")"
+            echo "    $_ed_n=$_ev"
         fi
     done
 }
@@ -247,7 +252,7 @@ pm_export_log_txt() (
             (ls -laZ /data/vendor/thermal/config 2>/dev/null || ls -la /data/vendor/thermal/config 2>/dev/null) | head -n 50 | sed 's/^/  /'
             if command -v lsattr >/dev/null 2>&1; then
                 echo "--- lsattr /data/vendor/thermal/config ---"
-                lsattr /data/vendor/thermal/config/thermal-*.conf 2>/dev/null | head -n 40 | sed 's/^/  /'
+                lsattr /data/vendor/thermal/config/thermal-*.conf 2>/dev/null | sed 's/^/  /'
             fi
         else
             echo "  <absent>"
@@ -285,19 +290,19 @@ pm_export_log_txt() (
         for _zd in /sys/class/thermal/thermal_zone*; do
             [ -d "$_zd" ] || continue
             _zid=${_zd##*zone}
-            _zt=$(_exp_val "$_zd/type")
-            _ztmp=$(_exp_val "$_zd/temp")
-            _zm=$(_exp_val "$_zd/mode")
-            _zpol=$(_exp_val "$_zd/policy")
+            _exp_read "$_zd/type"; _zt=$_ev
+            _exp_read "$_zd/temp"; _ztmp=$_ev
+            _exp_read "$_zd/mode"; _zm=$_ev
+            _exp_read "$_zd/policy"; _zpol=$_ev
             echo "  zone$_zid | type=$_zt | temp=$_ztmp | mode=$_zm | policy=$_zpol"
         done
         echo "--- cooling_devices ---"
         for _cd in /sys/class/thermal/cooling_device*; do
             [ -d "$_cd" ] || continue
             _cid=${_cd##*device}
-            _ct=$(_exp_val "$_cd/type")
-            _cc=$(_exp_val "$_cd/cur_state")
-            _cm=$(_exp_val "$_cd/max_state")
+            _exp_read "$_cd/type"; _ct=$_ev
+            _exp_read "$_cd/cur_state"; _cc=$_ev
+            _exp_read "$_cd/max_state"; _cm=$_ev
             echo "  cdev$_cid | type=$_ct | state=$_cc/$_cm"
         done
         _exp_dump_dir "thermal_message" "$TM" 1
@@ -325,7 +330,9 @@ pm_export_log_txt() (
             for _ist in /sys/devices/system/cpu/cpu$_ci/cpuidle/state*; do
                 [ -d "$_ist" ] || continue
                 _isn=${_ist##*/}
-                echo "  cpu$_ci.cpuidle.$_isn name=$(_exp_val "$_ist/name") disable=$(_exp_val "$_ist/disable")"
+                _exp_read "$_ist/name"; _ist_name=$_ev
+                _exp_read "$_ist/disable"
+                echo "  cpu$_ci.cpuidle.$_isn name=$_ist_name disable=$_ev"
             done
         done
         _exp_kv msm_perf_cpu_max_freq /sys/kernel/msm_performance/parameters/cpu_max_freq
@@ -356,11 +363,13 @@ pm_export_log_txt() (
                     _smin=""; _smax=""
                     if [ -e "$_sub/min_freq" ]; then
                         _sm=$(stat -c %a "$_sub/min_freq" 2>/dev/null || echo "?")
-                        _smin="min[$_sm]=$(_exp_val "$_sub/min_freq")"
+                        _exp_read "$_sub/min_freq"
+                        _smin="min[$_sm]=$_ev"
                     fi
                     if [ -e "$_sub/max_freq" ]; then
                         _sx=$(stat -c %a "$_sub/max_freq" 2>/dev/null || echo "?")
-                        _smax="max[$_sx]=$(_exp_val "$_sub/max_freq")"
+                        _exp_read "$_sub/max_freq"
+                        _smax="max[$_sx]=$_ev"
                     fi
                     if [ -n "$_smin" ] || [ -n "$_smax" ]; then
                         echo "    voter $_subn: $_smin $_smax"
@@ -473,15 +482,15 @@ pm_export_log_txt() (
         echo "==== 9. Filtered Kernel & System Log Snippets (Capped) ===="
         echo "--- dmesg (filtered, tail 80) ---"
         if command -v dmesg >/dev/null 2>&1; then
-            (command -v timeout >/dev/null 2>&1 && timeout 3 dmesg 2>/dev/null || dmesg 2>/dev/null) |
+            (if command -v timeout >/dev/null 2>&1; then timeout 3 dmesg; else dmesg; fi) 2>/dev/null |
                 grep -Ei 'thermal|kgsl|cpufreq|bus_dcvs|ddrqos|llcc|migt|metis|perfmgr|avc:.*denied.*(thermal|pianomax|kgsl|cpufreq|bus_dcvs|zram)|oom|out of memory' |
                 tail -n 80 | sed 's/^/  /'
         else
             echo "  dmesg unavailable"
         fi
-        echo "--- logcat (filtered, tail 80, package names redacted) ---"
+        echo "--- logcat (latest 2500, filtered, tail 80, package names redacted) ---"
         if command -v logcat >/dev/null 2>&1; then
-            (command -v timeout >/dev/null 2>&1 && timeout 3 logcat -d -v threadtime 2>/dev/null || logcat -d -v threadtime 2>/dev/null) |
+            (if command -v timeout >/dev/null 2>&1; then timeout 3 logcat -t 2500 -v threadtime; else logcat -t 2500 -v threadtime; fi) 2>/dev/null |
                 grep -Ei 'mi_thermald|thermal-engine|ThermalHAL|ThermalService|ANDR-PERF|perf2-hal|miperf2|perfmgr|pianomax|joyose' |
                 tail -n 80 | sed 's/^/  /'
         else
@@ -543,12 +552,13 @@ pm_export_summary_txt() (
         echo "# PianoMax diagnostic summary"
         printf '%s\n' "$_data" | awk -F= '
           NF != 2 {next}
-          $1=="version" && $2~/^v[0-9.]+(-[A-Za-z0-9.]+)?$/ {print}
+          $1=="version" && $2~/^v[0-9.]+(-[A-Za-z0-9.-]+)?$/ {print}
           $1=="profile" && $2~/^(省电|均衡|性能|极限|狂暴)$/ {print}
           $1=="state" && $2~/^(on|off|disabled)$/ {print}
           $1=="thermald" && $2~/^(running|stopped|restarting)$/ {print}
           $1=="skin_source" && $2~/^(zone[0-9]+|board|none)$/ {print}
-          $1~/^(max0|max6|min0|min6|gpu|gpu_lvl|gpu_floor_live|t_cpu|t_gpu|t_skin|t_board|t_batt|t_hot|trip_s|trip_c|nolimit|sensors_valid|restore_pending|failures|ddr|llcc|ddr_floor|llcc_floor|zone_off|zone_total|spoof_n)$/ && $2~/^-?[0-9]+$/ {print}
+          $1=="t_ddr" && $2=="-" {print}
+          $1~/^(t_ddr|trip_ddr|ddr_valid|scenes_count|max0|max6|min0|min6|gpu|gpu_lvl|gpu_floor_live|t_cpu|t_gpu|t_skin|t_board|t_batt|t_hot|trip_s|trip_c|nolimit|sensors_valid|restore_pending|failures|ddr|llcc|ddr_floor|llcc_floor|zone_off|zone_total|spoof_n)$/ && $2~/^-?[0-9]+$/ {print}
           $1=="p_target" && $2~/^[0-9]+ [0-9]+$/ {print}
         '
         if [ "$_start" = "$_end" ]; then echo state_changed=0; else echo state_changed=1; fi

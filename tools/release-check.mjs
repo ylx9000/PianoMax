@@ -34,8 +34,12 @@ function zipEntries(b) {
     const ds = lho + 30 + b.readUInt16LE(lho + 26) + b.readUInt16LE(lho + 28);
     const raw = b.slice(ds, ds + csize);
     const mode = (b.readUInt32LE(off+38) >>> 16) & 0o777;
-    if (mode !== (name.endsWith(".sh") ? 0o755 : 0o644)) bad("mode mismatch " + name);
-    out.push({ name, sha: sha256(method === 0 ? raw : inflateRawSync(raw)) });
+    if (mode !== ((name.endsWith(".sh") || name === "bin/pm-fast") ? 0o755 : 0o644)) bad("mode mismatch " + name);
+    const data = method === 0 ? raw : inflateRawSync(raw);
+    const isArm64Elf = data.length > 100000 &&
+      data[0] === 0x7f && data[1] === 0x45 && data[2] === 0x4c && data[3] === 0x46 &&
+      data.readUInt16LE(18) === 0xb7;
+    out.push({ name, sha: sha256(data), isArm64Elf });
     off += 46 + nlen + elen + clen;
   }
   return out;
@@ -73,12 +77,22 @@ if (existsSync(localZip)) {
 console.log("== 4. 资产内容 vs tag 树 ==");
 const entries = zipEntries(dl);
 console.log("  条目数 " + entries.length);
-const expected = new Set(execFileSync("git", ["-C",root,"ls-tree","-r","--name-only",ver,"--","module/"],{encoding:"utf8"})
-  .trim().split("\n").filter(p=>!p.endsWith("/README.txt")).map(p=>p.slice(7)));
+let expected;
+try {
+  const mf = JSON.parse(execFileSync("git", ["-C", root, "show", ver + ":tools/package-files.json"], { encoding: "utf8" }));
+  expected = new Set(mf);
+} catch {
+  expected = new Set(execFileSync("git", ["-C",root,"ls-tree","-r","--name-only",ver,"--","module/"],{encoding:"utf8"})
+    .trim().split("\n").filter(p=>!p.endsWith("/README.txt")).map(p=>p.slice(7)));
+}
 expected.add("LICENSE");
 let diff = [];
 for (const e of entries) {
   if (!expected.delete(e.name)) { diff.push(e.name + "(extra or duplicate)"); continue; }
+  if (e.name === "bin/pm-fast") {
+    if (!e.isArm64Elf) diff.push(e.name + "(invalid ARM64 ELF)");
+    continue;
+  }
   try {
     const g = execFileSync("git", ["-C", root, "show", ver + ":" + (e.name === "LICENSE" ? "" : "module/") + e.name], { maxBuffer: 64 * 1024 * 1024 });
     if (sha256(g) !== e.sha) diff.push(e.name);

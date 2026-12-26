@@ -3,7 +3,7 @@
 //
 // Usage:
 //   node tools/release-gate.mjs            # uses GITHUB_REF_NAME or exact tag at HEAD
-//   node tools/release-gate.mjs v1.0.0-beta.7
+//   node tools/release-gate.mjs v1.0.0-rc.1
 
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -44,6 +44,23 @@ if (upd.version === tag) ok("update.json version == tag");
 else bad("update.json version 是 " + upd.version + "，tag 是 " + tag);
 if (String(upd.versionCode) === String(propCode)) ok("update.json versionCode == module.prop（" + propCode + "）");
 else bad("update.json versionCode 是 " + upd.versionCode + "，module.prop 是 " + propCode);
+
+try {
+  const mainGo = readFileSync(path.join(root, "go-src/main.go"), "utf8");
+  const goVer = (mainGo.match(/pmFastVersion\s*=\s*"([^"]+)"/) || [])[1];
+  const wantGoVer = "pm-fast/" + tag;
+  if (goVer === wantGoVer) ok("go-src/main.go pmFastVersion == " + wantGoVer);
+  else bad("go-src/main.go pmFastVersion 是 " + goVer + "，期望 " + wantGoVer);
+} catch { bad("读取 go-src/main.go 失败"); }
+
+try {
+  const am = readFileSync(path.join(root, "apk-src/AndroidManifest.xml"), "utf8");
+  const amVer = (am.match(/android:versionName="([^"]+)"/) || [])[1];
+  const amCode = (am.match(/android:versionCode="([^"]+)"/) || [])[1];
+  const wantAmVer = tag.replace(/^v/, "");
+  if (amVer === wantAmVer && String(amCode) === String(propCode)) ok("AndroidManifest.xml == " + wantAmVer + " / " + amCode);
+  else bad("AndroidManifest.xml 是 " + amVer + " / " + amCode + "，期望 " + wantAmVer + " / " + propCode);
+} catch { bad("读取 apk-src/AndroidManifest.xml 失败"); }
 
 function resolveRepo() {
   if (process.env.GITHUB_REPOSITORY) return process.env.GITHUB_REPOSITORY.trim();

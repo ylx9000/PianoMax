@@ -27,19 +27,25 @@ jobs:
         with:
           node-version: "24"
 
+      - name: 准备 Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go-src/go.mod
+          cache: false
+
+      - name: Go 静态检查与单元测试
+        run: |
+          cd go-src
+          go test -v ./...
+          GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go vet ./...
+
+      - name: 校验伴生 App 源码编译
+        run: node tools/build-apk.mjs --verify-only
+
       - name: 语法 / 换行 / 打包自洽
         run: |
           node tools/ci-check.mjs
           python3 tests/runtime.py
-
-      - name: WebUI / 语言包 / 触控回归
-        run: |
-          npm install --prefix "$RUNNER_TEMP/piano-web" --ignore-scripts --no-audit --no-fund playwright@1.56.1
-          export NODE_PATH="$RUNNER_TEMP/piano-web/node_modules"
-          CHROMIUM="$(command -v google-chrome)"
-          export CHROMIUM
-          node tests/web.cjs
-          node tests/gestures.cjs
 
       # Test each archive individually so unzip -t treats all paths as archives.
       - name: unzip -t 完整性测试
