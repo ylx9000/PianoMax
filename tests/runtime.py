@@ -1049,6 +1049,7 @@ class Runtime(unittest.TestCase):
             self.stub('dumpsys','echo "versionCode=%d minSdk=33"'%code)
             self.assertIn('Companion app is newer',self.install(ok=False))
         self.stub('dumpsys','echo "versionCode=17 minSdk=33"')
+        self.stub('sleep','exit 0')
         for marker in ('uninstall_pending','uninstall_incomplete'):
             f=self.put('data/adb/.pianomax/'+marker,'1')
             self.assertIn('Previous',self.install(ok=False))
@@ -1234,6 +1235,100 @@ class Runtime(unittest.TestCase):
         self.assertEqual(self.run_sh('webroot/control.sh', 'set', 'cpu_max0', '2400000'), 'ok:2400000')
         self.assertEqual(self.run_sh('webroot/control.sh', 'set', 'cpuidle', '0'), 'ok:0')
         self.assertEqual(self.run_sh('webroot/control.sh', 'set', 'cpu_max0', '3321600', ok=False), 'err:cooling')
+
+    def cleanup_fixture(self):
+        self.put('proc/sys/kernel/random/boot_id','11111111-1111-4111-8111-111111111111')
+        self.stub('getprop','case "$1" in ro.product.device) echo piano;; sys.boot_completed) echo 1;; esac')
+        self.stub('pm','case "$1" in list) echo package:android;; path) [ "$2" = android ];; *) exit 1;; esac')
+        self.stub('sleep','echo "$1" >> "$FIXTURE/waits"')
+        self.put('data/adb/.pianomax/uninstall_pending','boot=22222222-2222-4222-8222-222222222222')
+        return self.root/'data/adb/.pianomax'
+
+    def test_installer_resumes_when_old_worker_finishes(self):
+        p = self.cleanup_fixture()
+        (p/'uninstall_pending').write_text('')
+        self.stub('sleep','rm "$FIXTURE/data/adb/.pianomax/uninstall_pending"')
+        self.install()
+        self.assertFalse((p/'uninstall_pending').exists())
+        self.assertEqual((self.mod/'.profile').read_text().strip(),'均衡')
+
+    def test_installer_observes_failure_at_last_tick(self):
+        p = self.cleanup_fixture()
+        (p/'uninstall_pending').write_text('')
+        self.stub('sleep','''echo "$1" >> "$FIXTURE/waits"
+if [ "$(wc -l < "$FIXTURE/waits")" -eq 15 ]; then
+    echo thermal > "$FIXTURE/data/adb/.pianomax/uninstall_incomplete"
+    rm "$FIXTURE/data/adb/.pianomax/uninstall_pending"
+fi''')
+        self.assertIn('Previous uninstall incomplete',self.install(ok=False))
+        self.assertEqual((p/'uninstall_incomplete').read_text().strip(),'thermal')
+        self.assertFalse((self.mod/'.profile').exists())
+
+    def test_unknown_and_current_boot_markers_time_out_intact(self):
+        p = self.cleanup_fixture()
+        m = p/'uninstall_pending'
+        for val in ('', 'boot=broken', 'boot=11111111-1111-4111-8111-111111111111'):
+            m.write_text(val)
+            self.assertIn('Previous cleanup pending', self.install(ok=False))
+            self.assertEqual(m.read_text(),val)
+            self.assertEqual((self.root/'waits').read_text().splitlines(),['1']*15)
+            (self.root/'waits').unlink()
+        self.assertFalse((self.mod/'.profile').exists())
+
+    def test_verified_previous_boot_marker_is_retired(self):
+        p = self.cleanup_fixture()
+        other=self.put('data/adb/.pianomax/backup_scene_global.xml','untouched')
+        self.install()
+        self.assertFalse((p/'uninstall_pending').exists())
+        self.assertFalse((self.root/'waits').exists())
+        self.assertEqual(other.read_text().strip(),'untouched')
+
+    def test_old_marker_cannot_override_remaining_work(self):
+        p = self.cleanup_fixture()
+        for item in ('.pianomax/thermal/manifest.v2','.pianomax/secure.rate',
+                     '.pianomax/global.rate','.pianomax/system.rate','.pianomax/joyose_disabled',
+                     'modules/pianomax/module.prop','modules/.pianomax_off'):
+            f = self.put('data/adb/'+item,'untouched')
+            self.assertIn('Previous cleanup pending',self.install(ok=False))
+            self.assertEqual(f.read_text().strip(),'untouched')
+            self.assertTrue((p/'uninstall_pending').exists())
+            f.unlink()
+            if item.endswith('manifest.v2'): f.parent.rmdir()
+
+    def test_old_marker_requires_package_manager_confirmation(self):
+        p = self.cleanup_fixture()
+        for cmd in ('exit 1','echo Error','echo package:android; echo package:com.pianomax.app'):
+            self.stub('pm',cmd)
+            self.assertIn('Previous cleanup pending',self.install(ok=False))
+            self.assertTrue((p/'uninstall_pending').exists())
+        self.assertFalse((self.mod/'.profile').exists())
+
+    def test_late_cleanup_preserves_thermal_failure(self):
+        p = self.cleanup_fixture()
+        failure=self.put('data/adb/.pianomax/uninstall_incomplete','thermal')
+        self.run_sh('uninstall.sh','--late',str(p))
+        self.assertFalse((p/'uninstall_pending').exists())
+        self.assertEqual(failure.read_text().strip(),'thermal')
+        self.assertIn('Previous uninstall incomplete',self.install(ok=False))
+
+    def test_late_timeout_preserves_existing_failure(self):
+        p = self.cleanup_fixture()
+        failure=self.put('data/adb/.pianomax/uninstall_incomplete','thermal')
+        self.stub('getprop','echo 0')
+        self.run_sh('uninstall.sh','--late',str(p),ok=False)
+        self.assertEqual(failure.read_text().strip(),'thermal')
+        self.assertFalse((p/'uninstall_pending').exists())
+        waits=list(map(int,(self.root/'waits').read_text().splitlines()))
+        self.assertEqual(sum(waits),300)
+        self.assertEqual(waits[:15],[1]*15)
+
+    def test_deferred_uninstall_records_boot(self):
+        p = self.cleanup_fixture()
+        self.stub('getprop','case "$1" in ro.product.device) echo piano;; esac')
+        self.stub('nohup','exit 0')
+        self.run_sh('uninstall.sh')
+        self.assertEqual((p/'uninstall_pending').read_text().strip(),'boot=11111111-1111-4111-8111-111111111111')
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)

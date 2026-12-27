@@ -31,12 +31,12 @@
 
 <div align="center">
 
-[![下载最新版](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-PianoMax--v1.0.0--rc.2.zip-2ea44f?style=for-the-badge&logo=github)](https://github.com/ylx9000/PianoMax/releases/download/v1.0.0-rc.2/PianoMax-v1.0.0-rc.2.zip)
+[![下载最新版](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-PianoMax--v1.0.0--rc.2.1.zip-2ea44f?style=for-the-badge&logo=github)](https://github.com/ylx9000/PianoMax/releases/download/v1.0.0-rc.2.1/PianoMax-v1.0.0-rc.2.1.zip)
 
 </div>
 
 ```text
-KernelSU / APatch / Magisk 管理器 → 模块 → 从本地安装 → 选择 PianoMax-v1.0.0-rc.2.zip（不要解压或改名）→ 重启
+KernelSU / APatch / Magisk 管理器 → 模块 → 从本地安装 → 选择 PianoMax-v1.0.0-rc.2.1.zip（不要解压或改名）→ 重启
 ```
 
 | 场景 | 行为说明 |
@@ -46,9 +46,11 @@ KernelSU / APatch / Magisk 管理器 → 模块 → 从本地安装 → 选择 P
 | 系统 OTA 变化 | 启动前预解锁热表，开机后安全还原并重建「均衡」，保持关闭待人工确认 |
 | 卸载模块 | 校验热表归属与备份完整性后还原文件及软链；系统就绪后卸载 `com.pianomax.app`、恢复 Joyose 与刷新率并回读校验；若失败或超时，保留 `/data/adb/.pianomax/` 备份并写入 `uninstall_incomplete` |
 
+**升级可直接覆盖安装，无需先卸载。** 如果刚卸载过旧版，安装器会等待清理完成，最多 15 秒。若仍提示 `Previous cleanup pending`，等开机满 5 分钟再试。若提示 `Previous uninstall incomplete` 或重试仍失败，请保留 `/data/adb/.pianomax/` 下的备份和标记，反馈安装日志及旧版版本号。
+
 历史版本见 [Releases](https://github.com/ylx9000/PianoMax/releases)。点击模块卡片上的**动作按钮（Action）**优先启动 `com.pianomax.app`（如果曾手动卸载，点击后会重新安装并启动），重装或启动失败时保持原有总开关状态不变。
 
-若设备已安装版本码高于 `18` 的实验版伴生应用，安装会中止；请先备份所需设置并手动卸载实验版应用后再刷入。
+若设备已安装版本码高于 `19` 的实验版伴生应用，安装会中止；请先备份所需设置并手动卸载实验版应用后再刷入。
 
 <details>
 <summary>桌面应用与本地守护的工作方式</summary>
@@ -233,11 +235,11 @@ node tools/build-apk.mjs --verify-only
 # 3. 词典、shell 语法、LF 换行、ARM64 编译、APK 校验与打包自洽
 node tools/ci-check.mjs
 
-# 4. 隔离后端集成测试（Linux / CI，73 项）
+# 4. 隔离后端集成测试（Linux / CI，82 项）
 python3 tests/runtime.py
 
 # 5. 发版一致性闸门
-node tools/release-gate.mjs v1.0.0-rc.2
+node tools/release-gate.mjs v1.0.0-rc.2.1
 ```
 
 ### 目录结构
@@ -250,7 +252,7 @@ PianoMax/
 ├── go-src/                        # pm-fast Go 源码与单元测试
 ├── apk-src/                       # com.pianomax.app 伴生应用源码
 ├── module/
-│   ├── module.prop                # 模块元数据（v1.0.0-rc.2 / versionCode=18）
+│   ├── module.prop                # 模块元数据（v1.0.0-rc.2.1 / versionCode=19）
 │   ├── banner.png / launcher.png  # 模块卡片横幅与伴生应用图标
 │   ├── presets.txt                # 五档预设数据
 │   ├── customize.sh               # 安装校验、升级停止旧守护与自动还原
@@ -264,7 +266,7 @@ PianoMax/
 │   ├── lib/                       # apply / common / export / mail / safety / thermal / ui-job
 │   ├── thermal/                   # 加密温控表（运行时共用 overdrive/thermal-normal.conf）
 │   └── webroot/                   # PrismGlass 五页签 WebUI、control.sh 与 5 套语言包（433 键）
-├── tests/runtime.py               # 隔离环境后端集成测试（73 项）
+├── tests/runtime.py               # 隔离环境后端集成测试（82 项）
 ├── tools/                         # 构建、词典、体检与发布校验脚本
 ├── release/                       # RELEASE-NOTES-*.md
 └── docs/                          # 演示素材与中英文界面截图

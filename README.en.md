@@ -31,12 +31,12 @@ Open PianoMax from the launcher or KernelSU WebUI. Choose Power Saver, Balanced,
 
 <div align="center">
 
-[![Download Latest](https://img.shields.io/badge/Download-PianoMax--v1.0.0--rc.2.zip-2ea44f?style=for-the-badge&logo=github)](https://github.com/ylx9000/PianoMax/releases/download/v1.0.0-rc.2/PianoMax-v1.0.0-rc.2.zip)
+[![Download Latest](https://img.shields.io/badge/Download-PianoMax--v1.0.0--rc.2.1.zip-2ea44f?style=for-the-badge&logo=github)](https://github.com/ylx9000/PianoMax/releases/download/v1.0.0-rc.2.1/PianoMax-v1.0.0-rc.2.1.zip)
 
 </div>
 
 ```text
-KernelSU / APatch / Magisk Manager → Modules → Install from storage → select PianoMax-v1.0.0-rc.2.zip → Reboot
+KernelSU / APatch / Magisk Manager → Modules → Install from storage → select PianoMax-v1.0.0-rc.2.1.zip → Reboot
 ```
 
 | Scenario | Behavior |
@@ -46,9 +46,11 @@ KernelSU / APatch / Magisk Manager → Modules → Install from storage → sele
 | System OTA change | Pre-unlocks thermal files before boot, restores stock state, rebuilds Balanced, and stays off pending review |
 | Module uninstall | Verifies thermal ownership and backup integrity before restoring files and symlinks; removes `com.pianomax.app`, re-enables Joyose, and verifies settings readback once boot completes. On failure or timeout, preserves `/data/adb/.pianomax/` and records `uninstall_incomplete` |
 
+**Install updates over the existing module.** If you just uninstalled a previous version, the installer waits up to 15 seconds for cleanup. If `Previous cleanup pending` persists, retry five minutes after boot. If you see `Previous uninstall incomplete` or the retry fails, keep the backups and markers in `/data/adb/.pianomax/` and report the installation log and previous version.
+
 Previous builds are listed on [Releases](https://github.com/ylx9000/PianoMax/releases). Tapping the module card **Action** button launches `com.pianomax.app` (or stream-reinstalls it if manually removed). On failure, the master switch stays unchanged.
 
-If the installed companion app has a version code above `18`, installation stops; back up settings and remove the experimental app manually first.
+If the installed companion app has a version code above `19`, installation stops; back up settings and remove the experimental app manually first.
 
 <details>
 <summary>How the companion app and local daemon work</summary>
@@ -227,7 +229,7 @@ cd go-src && go test -v ./... && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go vet ./
 node tools/build-apk.mjs --verify-only
 node tools/ci-check.mjs
 python3 tests/runtime.py
-node tools/release-gate.mjs v1.0.0-rc.2
+node tools/release-gate.mjs v1.0.0-rc.2.1
 ```
 
 ### Layout
@@ -240,7 +242,7 @@ PianoMax/
 ├── go-src/                        # pm-fast Go source and unit tests
 ├── apk-src/                       # com.pianomax.app companion app source
 ├── module/
-│   ├── module.prop                # Module metadata (v1.0.0-rc.2 / versionCode=18)
+│   ├── module.prop                # Module metadata (v1.0.0-rc.2.1 / versionCode=19)
 │   ├── banner.png / launcher.png  # Card banner and companion app icon
 │   ├── presets.txt                # Single source of truth for five presets
 │   ├── customize.sh               # Install checks, daemon stop & upgrade auto-restore
@@ -254,7 +256,7 @@ PianoMax/
 │   ├── lib/                       # apply / common / export / mail / safety / thermal / ui-job
 │   ├── thermal/                   # Encrypted thermal tables (unified overdrive/thermal-normal.conf)
 │   └── webroot/                   # PrismGlass 5-tab WebUI, control.sh & 5 locales (433 keys)
-├── tests/runtime.py               # Isolated backend integration tests (73 cases)
+├── tests/runtime.py               # Isolated backend integration tests (82 cases)
 ├── tools/                         # Build, locale, check & release scripts
 ├── release/                       # RELEASE-NOTES-*.md
 └── docs/                          # Demo media and localized WebUI screenshots

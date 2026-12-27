@@ -40,19 +40,25 @@ pm_finish_uninstall() {
 if [ "$1" = --late ]; then
     P=$2
     i=0
-    while [ "$i" -lt 100 ]; do
-        sleep 3
-        i=$((i+1))
-        [ ! -e /data/adb/modules/pianomax/module.prop ] || continue
+    while [ "$i" -lt 300 ]; do
         [ -f "$P/uninstall_pending" ] || exit 0
+        if [ "$i" -lt 15 ]; then delay=1; else delay=3; fi
+        sleep "$delay"
+        i=$((i+delay))
+        [ -f "$P/uninstall_pending" ] || exit 0
+        [ ! -e /data/adb/modules/pianomax/module.prop ] || continue
         [ "$(getprop sys.boot_completed)" = 1 ] && pm path android >/dev/null 2>&1 || continue
         if pm_finish_uninstall "$P"; then
-            rm -f "$P/uninstall_pending" "$P/uninstall_incomplete"
+            # Never erase a failure from the earlier file restore phase.
+            rm -f "$P/uninstall_pending"
             rmdir "$P" 2>/dev/null || true
             exit 0
         fi
     done
-    echo "late_timeout" > "$P/uninstall_incomplete"
+    [ -f "$P/uninstall_pending" ] || exit 0
+    if [ ! -e "$P/uninstall_incomplete" ]; then
+        echo "late_timeout" > "$P/uninstall_incomplete" || exit 1
+    fi
     rm -f "$P/uninstall_pending"
     exit 1
 fi
@@ -96,9 +102,9 @@ if [ "$(getprop sys.boot_completed)" = 1 ] && pm path android >/dev/null 2>&1; t
         [ -z "$_pm_failed" ] && rm -f "$PM_PERSIST/uninstall_incomplete"
         rmdir "$PM_PERSIST" 2>/dev/null || true
     else
-        _pm_failed=settings_or_apk
+        [ -n "$_pm_failed" ] || _pm_failed=settings_or_apk
+        echo "$_pm_failed" > "$PM_PERSIST/uninstall_incomplete" || exit 1
         rm -f "$PM_PERSIST/uninstall_pending"
-        echo "$_pm_failed" > "$PM_PERSIST/uninstall_incomplete"
     fi
     if [ -n "$_pm_failed" ]; then
         echo "PianoMax: incomplete $_pm_failed restore, kept recovery files in $PM_PERSIST" >&2
@@ -107,7 +113,8 @@ if [ "$(getprop sys.boot_completed)" = 1 ] && pm path android >/dev/null 2>&1; t
     echo "PianoMax: removed and restored"
     exit 0
 else
-    touch "$PM_PERSIST/uninstall_pending" || exit 1
+    _boot_id=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)
+    printf 'boot=%s\n' "$_boot_id" > "$PM_PERSIST/uninstall_pending" || exit 1
     _late=$(cat "$PM_DIR/uninstall.sh") || exit 1
     nohup /system/bin/sh -c "$_late" sh --late "$PM_PERSIST" </dev/null >/dev/null 2>&1 &
 fi
