@@ -53,6 +53,11 @@ if [ -f "$PM_DIR/.ota_detected" ]; then
     rm -f "$PM_DIR/.ota_detected"
     pm_logw "ota_guard: restored after OTA ($_ota_info), left off"
 fi
+# Start persistent root HTTP daemon early so companion App connects immediately after boot.
+if [ -x "$PM_DIR/bin/pm-fast" ]; then
+    "$PM_DIR/bin/pm-fast" daemon </dev/null >/dev/null 2>&1 &
+    pm_logn "daemon: launch requested"
+fi
 sh "$PM_DIR/tune.sh" apply >/dev/null 2>&1
 if [ -n "$_cur_rom" ]; then
     pm_atomic "$PM_DIR/.last_rom" "$_cur_rom"
@@ -61,12 +66,6 @@ if pm_guard_up && [ ! -f "$PM_DIR/.restore_pending" ]; then
     pm_guard_pid >/dev/null 2>&1 || pm_guard_start >/dev/null 2>&1
 fi
 pm_logn "up: guard=$(pm_guard_pid 2>/dev/null || echo down)"
-
-# Start persistent root HTTP daemon (LSPosed-style daemon + companion manager.apk).
-if [ -x "$PM_DIR/bin/pm-fast" ]; then
-    "$PM_DIR/bin/pm-fast" daemon </dev/null >/dev/null 2>&1 &
-    pm_logn "daemon: launch requested"
-fi
 
 # Silently install/update bundled manager.apk only on first install or hash change.
 # Uses stdin streaming (-S) so system_server never needs read access to /data/adb (0700).

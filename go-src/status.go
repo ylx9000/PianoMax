@@ -4,10 +4,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
 )
+
+var reChmod444 = regexp.MustCompile(`chmod[^a-zA-Z0-9]*444`)
 
 func presetField(key string, col int) string {
 	b, err := os.ReadFile(filepath.Join(PMDir, "presets.txt"))
@@ -239,13 +242,29 @@ func scanConflicts() (int, string) {
 						s := string(b)
 						return strings.Contains(s, "mi_thermald") ||
 							strings.Contains(s, "scaling_max_freq") ||
+							strings.Contains(s, "scaling_min_freq") ||
 							strings.Contains(s, "max_pwrlevel") ||
-							strings.Contains(s, "core_ctl")
+							strings.Contains(s, "core_ctl") ||
+							reChmod444.MatchString(s)
 					}
-					for _, sh := range []string{"service.sh", "post-fs-data.sh"} {
+					for _, sh := range []string{"service.sh", "post-fs-data.sh", "boot-completed.sh"} {
 						if checkScript(filepath.Join(md, sh)) {
 							reason = "tuning script"
 							break
+						}
+					}
+					if reason == "" {
+						if rootSh, err := filepath.Glob(filepath.Join(md, "*.sh")); err == nil {
+							for _, sp := range rootSh {
+								base := filepath.Base(sp)
+								if base == "uninstall.sh" || base == "customize.sh" || base == "action.sh" {
+									continue
+								}
+								if checkScript(sp) {
+									reason = "tuning script"
+									break
+								}
+							}
 						}
 					}
 					if reason == "" {
@@ -257,6 +276,13 @@ func scanConflicts() (int, string) {
 								}
 							}
 						}
+					}
+				}
+				if reason == "" {
+					lc := strings.ToLower(mid)
+					if strings.HasPrefix(lc, "removethermal") || strings.HasPrefix(lc, "uperf") ||
+						strings.HasPrefix(lc, "fas") || strings.HasPrefix(lc, "yc_") || strings.HasPrefix(lc, "cu_") {
+						reason = "known tuning/thermal module"
 					}
 				}
 				if reason != "" {
@@ -313,6 +339,9 @@ func collectStatus(mode string) string {
 	}
 
 	holdRaw := readTrimSpace(PMState)
+	if holdRaw == "" && PMRunDir != PMDir {
+		holdRaw = readTrimSpace(filepath.Join(PMDir, ".state"))
+	}
 	if holdRaw == "" {
 		kv("hold", "starting")
 	} else if idx := strings.IndexByte(holdRaw, '|'); idx >= 0 {
@@ -357,6 +386,12 @@ func collectStatus(mode string) string {
 		cl = "1"
 	}
 	kv("cooler_lock", cl)
+	if fileExists(filepath.Join(PMDir, ".cooler_optout")) {
+		kv("cooler_optout", "1")
+	} else {
+		kv("cooler_optout", "0")
+	}
+	kv("ext_lock_444", strconv.Itoa(countRecentExtLock444(PMLog, time.Now())))
 	if readTrimSpace(PMCPUIDLE) == "1" {
 		kv("cpuidle", "1")
 	} else {
@@ -606,28 +641,18 @@ func collectStatus(mode string) string {
 	}
 	tPmic := int64(-1)
 	socdVal := int64(-1)
-	if tzs, err := filepath.Glob("/sys/class/thermal/thermal_zone*"); err == nil {
-		for _, zd := range tzs {
-			ty, okT := readTrim(zd + "/type")
-			if !okT {
-				continue
-			}
-			switch ty {
-			case "pm8550_tz":
-				if v, okV := parseInt(readTrimSpace(zd + "/temp")); okV && v > 0 {
-					tPmic = v / 1000
-				}
-			case "pmih010x_tz":
-				if tPmic < 0 {
-					if v, okV := parseInt(readTrimSpace(zd + "/temp")); okV && v > 0 {
-						tPmic = v / 1000
-					}
-				}
-			case "socd":
-				if v, okV := parseInt(readTrimSpace(zd + "/temp")); okV && v >= 0 && v <= 100 {
-					socdVal = v
-				}
-			}
+	pmicID := zc.pmicZone
+	if pmicID == "" {
+		pmicID = zc.pmicFallback
+	}
+	if pmicID != "" {
+		if v, okV := parseInt(readTrimSpace("/sys/class/thermal/thermal_zone" + pmicID + "/temp")); okV && v > 0 {
+			tPmic = v / 1000
+		}
+	}
+	if zc.socdZone != "" {
+		if v, okV := parseInt(readTrimSpace("/sys/class/thermal/thermal_zone" + zc.socdZone + "/temp")); okV && v >= 0 && v <= 100 {
+			socdVal = v
 		}
 	}
 	if tPmic >= 0 {
@@ -804,7 +829,15 @@ func collectStatus(mode string) string {
 
 	rfrCache := filepath.Join(PMDir, ".refresh_cache")
 	rfr := readTrimSpace(rfrCache)
-	if rfr == "" || mode != "snapshot" {
+	rfrFresh := false
+	if rfr != "" {
+		if mode == "snapshot" {
+			rfrFresh = true
+		} else if st, err := os.Stat(rfrCache); err == nil && time.Since(st.ModTime()) < 30*time.Second {
+			rfrFresh = true
+		}
+	}
+	if !rfrFresh {
 		if v, ok := pmSettingsGet("secure", "user_refresh_rate"); ok {
 			if v == "null" || isDigits(v) {
 				rfr = v
@@ -870,4 +903,51 @@ func collectStatus(mode string) string {
 		kv("conflicts", cfl)
 	}
 	return b.String()
+}
+
+func countRecentExtLock444(logPath string, now time.Time) int {
+	f, err := os.Open(logPath)
+	if err != nil {
+		return 0
+	}
+	defer f.Close()
+	const maxTail = 65536
+	st, err := f.Stat()
+	if err != nil {
+		return 0
+	}
+	start := int64(0)
+	if st.Size() > maxTail {
+		start = st.Size() - maxTail
+	}
+	buf := make([]byte, st.Size()-start)
+	n, err := f.ReadAt(buf, start)
+	if err != nil && n == 0 {
+		return 0
+	}
+	s := string(buf[:n])
+	if start > 0 {
+		if idx := strings.IndexByte(s, '\n'); idx >= 0 {
+			s = s[idx+1:]
+		}
+	}
+	cutoff := now.Add(-5 * time.Minute)
+	count := 0
+	for _, ln := range strings.Split(s, "\n") {
+		if !strings.Contains(ln, "policy_retry") || !strings.Contains(ln, "restored_mode=444") {
+			continue
+		}
+		if len(ln) >= 14 {
+			if ts, err := time.ParseInLocation("2006-01-02 15:04:05", fmt.Sprintf("%04d-%s", now.Year(), ln[:14]), now.Location()); err == nil {
+				if ts.After(now.Add(24 * time.Hour)) {
+					ts = ts.AddDate(-1, 0, 0)
+				}
+				if ts.Before(cutoff) {
+					continue
+				}
+			}
+		}
+		count++
+	}
+	return count
 }

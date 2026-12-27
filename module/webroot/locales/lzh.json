@@ -426,5 +426,10 @@
   "cooler.title": "背夾全鎖",
   "common.close": "關閉",
   "common.cancel": "取消",
-  "error.coolerRestored": "背夾設定未成，已還原並停用"
+  "error.coolerRestored": "背夾設定未成，已還原並停用",
+  "verdict.extLock444": "外鎖 0444 奪頻（{count} 次）",
+  "verdict.multiIssues": "並察數端有異",
+  "feedback.share": "傳遞日誌",
+  "master.offHint": "總閘今閉，啟之方可即刻微調（檔位仍可預擇）",
+  "profile.odDescDefault": "3.53/4.32G · 4761 · 默認背夾全鎖"
 }

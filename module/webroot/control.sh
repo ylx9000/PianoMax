@@ -247,6 +247,15 @@ pm_cooler_result() {
     exit 0
 }
 
+pm_bump_switch_gen() {
+    _sg=$(cat "$PM_DIR/.switch_gen" 2>/dev/null)
+    case "$_sg" in ''|*[!0-9]*) _sg=0 ;; esac
+    pm_atomic "$PM_DIR/.switch_gen" "$((_sg + 1))" || true
+    case "$(cat "$PM_DIR/.bgsync_state" 2>/dev/null)" in
+        pending:*) rm -f "$PM_DIR/.bgsync_state" ;;
+    esac
+}
+
 cmd_set() {
     k=$1; v=$2
     [ -n "$k" ] && [ -n "$v" ] || { echo "err:missing"; exit 2; }
@@ -256,11 +265,28 @@ cmd_set() {
         pm_config_valid && pm_guard_healthy || { echo err:guard; exit 2; }
         pm_build_zone_cache
         pm_thresholds
-        if { [ "$k" != "zones" ] || [ "$v" != "off" ]; } && { [ "$k" != cooler_lock ] || { [ "$v" != 0 ] && [ "$v" != off ]; }; } && { [ "$k" != "spoof" ] || [ "$v" != "off" ]; }; then
+        _pm_allow_cool=0
+        case "$k:$v" in
+            zones:off|cooler_lock:0|cooler_lock:off|spoof:off|nolimit:0|nolimit:off|cpuidle:0|cpuidle:off|trip:*|trip_skin:*)
+                _pm_allow_cool=1 ;;
+            cpu_max0:*)
+                pm_num "$v" && [ "$v" -le "$(pm_base0)" ] && _pm_allow_cool=1 ;;
+            cpu_max6:*)
+                pm_num "$v" && [ "$v" -le "$(pm_base6)" ] && _pm_allow_cool=1 ;;
+            gpu_lvl:*)
+                pm_num "$v" && [ "$v" -ge "$(pm_gpu_level)" ] && _pm_allow_cool=1 ;;
+            refresh:*)
+                _cur_rfr=$(pm_cat "$PM_DIR/.refresh_cache")
+                if pm_num "$v" && { [ "$v" -le 90 ] || { pm_num "$_cur_rfr" && [ "$v" -le "$_cur_rfr" ]; }; }; then
+                    _pm_allow_cool=1
+                fi ;;
+        esac
+        if [ "$_pm_allow_cool" != 1 ]; then
             pm_thermal_ready ||
                 { echo err:cooling; exit 2; }
         fi
     fi
+    pm_bump_switch_gen
 
     case "$k" in
         nolimit)
@@ -325,6 +351,7 @@ cmd_set() {
                     pm_atomic "$PM_CPUIDLE" 1 || pm_cooler_abort
                     pm_load_ctx
                     pm_atomic "$PM_MIN_TARGET" "$PM_CTX_A $PM_CTX_B" || pm_cooler_abort
+                    pm_atomic "$PM_GPU" 0 || pm_cooler_abort
                     pm_atomic "$PM_GPU_MINP" 0 || pm_cooler_abort
                     rm -f "$PM_DIR/.gov"
                     pm_load_ctx
@@ -506,10 +533,15 @@ cmd_set() {
                 off)
                     _was_cl=0
                     [ -f "$PM_COOLER_LOCK" ] && _was_cl=1
-                    rm -f "$PM_COOLER_LOCK" "$PM_CPUIDLE" "$PM_DIR/.gov"
+                    rm -f "$PM_NOLIMIT" "$PM_COOLER_LOCK" "$PM_CPUIDLE" "$PM_DIR/.gov"
                     if [ "$_was_cl" = 1 ]; then
                         rm -f "$PM_MIN_TARGET" "$PM_GPU_MINP"
                     fi
+                    pm_od_release_extras >/dev/null 2>&1 || true
+                    pm_build_zone_cache
+                    for _ez in $PM_OD_EXTRA_ZONES; do
+                        pm_restore_one_snap "/sys/class/thermal/thermal_zone$_ez/mode" >/dev/null 2>&1 || true
+                    done
                     new=kernel ;;
                 *) echo err:bad_value; exit 2 ;;
             esac
@@ -606,7 +638,6 @@ cmd_set() {
         lo=$1; hi=$2
         [ "$v" -ge "$lo" ] && [ "$v" -le "$hi" ] || { echo "err:out_of_range"; exit 2; }
         node=$(node_of "$k") || { echo "err:unknown_key"; exit 2; }
-        pm_wr "$node" "$v" || { echo "err:write_failed"; exit 3; }
         if [ "$k" = "ddr" ]; then
             _bdom="$BUS/DDR"
             _bpair="$v $(pm_bus_llcc)"
@@ -614,6 +645,12 @@ cmd_set() {
             _bdom="$BUS/LLCC"
             _bpair="$(pm_bus_ddr) $v"
         fi
+        # Raise voter max_freq ceilings before writing a higher min_freq.
+        for _bx in "$_bdom"/*memlat*/max_freq "$_bdom"/*bwmon*/max_freq; do
+            [ -e "$_bx" ] || continue
+            pm_get _bx_cur "$_bx" && pm_num "$_bx_cur" && [ "$_bx_cur" -lt "$v" ] && pm_wr_opt "$_bx" "$v"
+        done
+        pm_wr "$node" "$v" || { echo "err:write_failed"; exit 3; }
         for _bn in "$_bdom"/*memlat*/min_freq "$_bdom"/*bwmon*/min_freq; do
             [ -e "$_bn" ] && [ "$_bn" != "$node" ] && pm_wr_opt "$_bn" "$v"
         done

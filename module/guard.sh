@@ -18,16 +18,17 @@ if ! mkdir -m 700 "$lock" 2>/dev/null; then
     rmdir "$lock" && mkdir -m 700 "$lock" || exit 1
 fi
 chmod 700 "$lock" 2>/dev/null || true
-pm_now && echo "$PM_NOW" > "$PM_DIR/.heartbeat" && echo $$ > "$lock/pid" || exit 1
+pm_now && echo "$PM_NOW" > "$PM_HEARTBEAT" && echo $$ > "$lock/pid" || exit 1
 cleanup() {
+    [ -n "${_pm_slp:-}" ] && kill "$_pm_slp" 2>/dev/null || true
     pm_unlock
     if [ "$(pm_cat "$lock/pid")" = "$$" ]; then
-        rm -f "$lock/pid" "$PM_DIR/.heartbeat"
+        rm -f "$lock/pid" "$PM_HEARTBEAT" "$PM_DIR/.heartbeat"
         rmdir "$lock"
     fi
 }
 trap cleanup EXIT
-trap 'exit 0' INT TERM
+trap '[ -n "${_pm_slp:-}" ] && kill "$_pm_slp" 2>/dev/null || true; exit 0' INT TERM
 while IFS= read -r group; do
     case "$group" in 0::/) ;; 0::*) echo $$ > /sys/fs/cgroup/cgroup.procs 2>/dev/null ;; esac
 done < "/proc/$$/cgroup"
@@ -200,7 +201,7 @@ pm_unlock
 pm_logn "up: pid=$$ stage=$STAGE"
 
 while pm_guard_up; do
-    [ -n "$(getprop sys.shutdown.requested 2>/dev/null)" ] && { pm_logn "shutdown: exiting cleanly"; exit 0; }
+    [ -n "$(getprop sys.shutdown.requested 2>/dev/null)" ] && { rm -f "$PM_DIR/.boot_probe"; pm_logn "shutdown: exiting cleanly"; exit 0; }
     # Skip sampling while a profile switch or restore holds the writer lock so
     # half-written config files never trigger a false sensors trip.
     if pm_writer_active || [ -f "$PM_DIR/.applying" ]; then
@@ -222,6 +223,7 @@ while pm_guard_up; do
     TD=${PM_DDR_PEAK:-0}
     if [ "$(getprop init.svc.mi_thermald)" != running ]; then
         if [ -n "$(getprop sys.shutdown.requested 2>/dev/null)" ]; then
+            rm -f "$PM_DIR/.boot_probe"
             pm_logn "shutdown: mi_thermald stopped during shutdown, exiting cleanly"
             exit 0
         fi
@@ -529,7 +531,7 @@ while pm_guard_up; do
         *) state="backoff $STAGE" ;;
     esac
     pm_atomic "$PM_STATE" "$state|$TC|$TS|$VALID|$PM_NOW"
-    echo "$PM_NOW" > "$PM_DIR/.heartbeat"
+    echo "$PM_NOW" > "$PM_HEARTBEAT"
     if [ $((TICK % 30)) -eq 0 ]; then
         _ac0=$(pm_cat "$CFG/policy0/scaling_max_freq")
         _ac6=$(pm_cat "$CFG/policy6/scaling_max_freq")
@@ -538,7 +540,14 @@ while pm_guard_up; do
         pm_logd "alive stage=$STAGE nolimit=$NOLIMIT tc=$TC cpu_peak=${PM_CPU_PEAK:-0} gpu_peak=${PM_GPU_PEAK:-0} ddr_peak=${PM_DDR_PEAK:-0} ts=$TS tz=${PM_TMAX_ZONE:-?} valid=$VALID real=$PM_REAL max=${_ac0:-?}/${_ac6:-?} gpu=${_ag:-?}M/tp=${_atp:-?}"
         pm_log_trim
     fi
-    sleep 1
+    _pm_slp=""
+    if [ "$PM_DIR" = "/data/adb/modules/pianomax" ] && [ "$ZONES_KERNEL" = kernel ] &&
+       [ "$STAGE" = 0 ] && [ "$RAW_VALID" = 1 ] && [ ! -f "$PM_DIR/.restore_pending" ] &&
+       [ "$TC" -lt $((TRIPC - 10000)) ] && [ "$TS" -lt $((TRIPS - 8000)) ] && [ "${TD:-0}" -lt 80000 ]; then
+        sleep 4 & _pm_slp=$!; wait "$_pm_slp" 2>/dev/null || true; _pm_slp=""
+    else
+        sleep 1 & _pm_slp=$!; wait "$_pm_slp" 2>/dev/null || true; _pm_slp=""
+    fi
 done
 if { [ -f "$PM_DIR/disable" ] || [ -f "$PM_DIR/remove" ]; } && [ ! -f "$PM_OFF" ] && [ -z "$(getprop sys.shutdown.requested 2>/dev/null)" ]; then
     while ! pm_lock; do sleep 1; done

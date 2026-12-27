@@ -841,6 +841,10 @@ func pinCPU(p preset, c0, c6 string, nolimit bool) (string, bool) {
 			}
 		}
 	}
+	switch readTrimSpace(PMGov) {
+	case "performance", "walt", "schedutil", "powersave":
+		gov = readTrimSpace(PMGov)
+	}
 	pmWr(CFG+"/policy0/scaling_governor", gov)
 	pmWr(CFG+"/policy6/scaling_governor", gov)
 
@@ -1163,6 +1167,33 @@ func pinBus(p preset, ddr, llcc string, nolimit bool) {
 				mf := filepath.Join(bd, s.Name(), "max_freq")
 				if fileExists(mf) {
 					pmPinOpt(mf, hwTop)
+				}
+			}
+		}
+	}
+	if p.key == "overdrive" || nolimit {
+		seen := make(map[string]bool)
+		var dfDirs []string
+		for _, pat := range []string{
+			"*cpubw*", "*gpubw*", "*llccbw*", "*ddr*", "*llcc*", "*l3*",
+			"*lat", "*latfloor", "*qoslat", "*snoc_cnoc_keepalive",
+		} {
+			matches, _ := filepath.Glob(filepath.Join("/sys/class/devfreq", pat))
+			for _, df := range matches {
+				if seen[df] || !dirExists(df) {
+					continue
+				}
+				seen[df] = true
+				dfDirs = append(dfDirs, df)
+				if fileExists(df + "/max_freq") {
+					pmPinOpt(df+"/max_freq", "9999000000")
+				}
+			}
+		}
+		if p.key == "overdrive" && fullLock {
+			for _, df := range dfDirs {
+				if dmax, ok := readTrim(df + "/max_freq"); ok && isDigits(dmax) {
+					pmWrOpt(df+"/min_freq", dmax)
 				}
 			}
 		}
@@ -1550,6 +1581,11 @@ func restoreKernelNodes(keepTargets bool, syncServices bool) bool {
 	}
 	_ = os.Remove(filepath.Join(PMDir, ".override"))
 	_ = os.Remove(PMState)
+	_ = os.Remove(PMHeartbeat)
+	if PMRunDir != PMDir {
+		_ = os.Remove(filepath.Join(PMDir, ".state"))
+		_ = os.Remove(filepath.Join(PMDir, ".heartbeat"))
+	}
 	_ = os.Remove(filepath.Join(PMDir, ".failures"))
 	_ = os.Remove(filepath.Join(PMDir, ".skips"))
 	_ = os.Remove(filepath.Join(PMDir, ".boot_probe"))
@@ -1814,8 +1850,9 @@ func runProfileSwitch(key string, withSnap, waitBG bool) (string, int) {
 			tripSI, _ := parseInt(p.tripS)
 			tci, _ := parseInt(p.tripC)
 			smp := sampleThermals(zc, p.zones)
-			if !smp.valid || smp.tMax >= tci || smp.tSkin >= tripSI || smp.ddrPeak >= 90000 {
-				pmLogE(fmt.Sprintf("apply_abort: precheck temp/sensors tc=%d/%d ts=%d/%d ddr=%d/90000", smp.tMax, tci, smp.tSkin, tripSI, smp.ddrPeak))
+			unboundedOD := key == "overdrive" && !fileExists(filepath.Join(PMDir, ".nolimit_optout"))
+			if !smp.valid || (!unboundedOD && (smp.tMax >= tci || smp.tSkin >= tripSI || smp.ddrPeak >= 90000)) {
+				pmLogE(fmt.Sprintf("apply_abort: precheck temp/sensors tc=%d/%d ts=%d/%d ddr=%d/90000 valid=%d", smp.tMax, tci, smp.tSkin, tripSI, smp.ddrPeak, boolInt(smp.valid)))
 				return "err:cooling", 2
 			}
 		}
@@ -1875,6 +1912,10 @@ func runProfileSwitch(key string, withSnap, waitBG bool) (string, int) {
 			if curK == "overdrive" && key != "overdrive" {
 				bgAction = "leave-overdrive"
 			}
+		}
+		if p.zones == "module" && key != "overdrive" && bgAction == "" &&
+			(fileExists(filepath.Join(PMPersist, "joyose_disabled")) || fileExists(filepath.Join(PMSaved, "services", "poweropt-service"))) {
+			bgAction = "leave-overdrive"
 		}
 	}
 

@@ -90,7 +90,7 @@ if [ -f "$_old/module.prop" ] && [ "$_old" != "$MODPATH" ]; then
             kernel|module) echo "$_zones" > "$MODPATH/.zones" || abort "! Cannot preserve thermal policy" ;;
         esac
     fi
-    if [ -f "$_old/.nolimit_optout" ] || [ "$(cat "$_old/.nolimit" 2>/dev/null)" = 0 ]; then
+    if [ -f "$_old/.nolimit_optout" ] || { [ "$_profile" = 狂暴 ] && [ "$(cat "$_old/.nolimit" 2>/dev/null)" = 0 ]; }; then
         touch "$MODPATH/.nolimit_optout" || abort "! Cannot preserve thermal protection preference"
     fi
     if [ -f "$_old/.cooler_optout" ]; then
@@ -137,6 +137,22 @@ for _md in /data/adb/modules/*; do
         _hit=$(find "$_sub" -type f \( -name '*thermal*' -o -name 'perfboostsconfig.xml' \) 2>/dev/null | head -n 1)
         [ -n "$_hit" ] && break
     done
+    if [ -z "$_hit" ]; then
+        for _sh in "$_md"/service.sh "$_md"/post-fs-data.sh "$_md"/boot-completed.sh "$_md"/*.sh "$_md"/service.d/*.sh; do
+            [ -f "$_sh" ] || continue
+            case "${_sh##*/}" in uninstall.sh|customize.sh|action.sh) continue ;; esac
+            if grep -Eq 'mi_thermald|scaling_max_freq|scaling_min_freq|max_pwrlevel|core_ctl|chmod[^a-zA-Z0-9]*444' "$_sh" 2>/dev/null; then
+                _hit="$_sh"
+                break
+            fi
+        done
+    fi
+    if [ -z "$_hit" ]; then
+        _mid_lc=$(printf '%s' "$_mid" | tr 'A-Z' 'a-z')
+        case "$_mid_lc" in
+            removethermal*|uperf*|fas*|yc_*|cu_*) _hit="$_mid" ;;
+        esac
+    fi
     if [ -n "$_hit" ]; then
         ui_print "! WARNING: potential conflicting module detected: $_mid"
     fi

@@ -33,8 +33,10 @@ const (
 var (
 	TBack        = "/data/adb/.pianomax/thermal"
 	PMDir        string
+	PMRunDir     string
 	PMLog        string
 	PMState      string
+	PMHeartbeat  string
 	PMTarget     string
 	PMMinTarget  string
 	PMStage      string
@@ -102,8 +104,16 @@ func initPaths() {
 	if PMDir == "" {
 		PMDir = "/data/adb/modules/pianomax"
 	}
+	PMRunDir = PMDir
+	if PMDir == "/data/adb/modules/pianomax" {
+		if err := os.MkdirAll("/dev/.pianomax-runtime", 0o700); err == nil {
+			_ = os.Chmod("/dev/.pianomax-runtime", 0o700)
+			PMRunDir = "/dev/.pianomax-runtime"
+		}
+	}
 	PMLog = filepath.Join(PMDir, "pianomax.log")
-	PMState = filepath.Join(PMDir, ".state")
+	PMState = filepath.Join(PMRunDir, ".state")
+	PMHeartbeat = filepath.Join(PMRunDir, ".heartbeat")
 	PMTarget = filepath.Join(PMDir, ".target")
 	PMMinTarget = filepath.Join(PMDir, ".min_target")
 	PMStage = filepath.Join(PMDir, ".stage")
@@ -1092,7 +1102,11 @@ func pmHeartbeatFresh() bool {
 	if !ok {
 		return false
 	}
-	beat, ok2 := parseInt(readTrimSpace(filepath.Join(PMDir, ".heartbeat")))
+	raw := readTrimSpace(PMHeartbeat)
+	if raw == "" && PMRunDir != PMDir {
+		raw = readTrimSpace(filepath.Join(PMDir, ".heartbeat"))
+	}
+	beat, ok2 := parseInt(raw)
 	return ok2 && now >= beat && (now-beat) <= 15
 }
 
@@ -1153,7 +1167,7 @@ func pmGuardStop() bool {
 	if err == nil {
 		_ = syscall.Kill(pid, syscall.SIGTERM)
 	}
-	for i := 0; i < 25; i++ {
+	for i := 0; i < 55; i++ {
 		if pmGuardPid() != gp {
 			return true
 		}

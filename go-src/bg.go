@@ -315,8 +315,15 @@ func runBgSync(gen, action, beforeStat, beforePID string) {
 							_ = pmWriteNode(CFG+"/policy6/scaling_min_freq", m6)
 							if dirExists(GPU) {
 								gpuClearLatch()
-								_ = pmWriteNode(GPU+"/max_pwrlevel", wantGPU)
-								_ = pmWriteNode(GPU+"/min_pwrlevel", "12")
+								wantGPUI, _ := parseInt(wantGPU)
+								curMin, okM := parseInt(readTrimSpace(GPU + "/min_pwrlevel"))
+								if okM && curMin < wantGPUI {
+									_ = pmWriteNode(GPU+"/min_pwrlevel", "12")
+									_ = pmWriteNode(GPU+"/max_pwrlevel", wantGPU)
+								} else {
+									_ = pmWriteNode(GPU+"/max_pwrlevel", wantGPU)
+									_ = pmWriteNode(GPU+"/min_pwrlevel", "12")
+								}
 							}
 						} else if curK == "performance" {
 							if m0 == "" {

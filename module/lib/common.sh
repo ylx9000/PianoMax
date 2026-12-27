@@ -15,7 +15,14 @@ done
 PM_DIR=$(cd "$PM_DIR" 2>/dev/null && pwd) || PM_DIR=$(dirname "$0")
 fi
 PM_LOG=$PM_DIR/pianomax.log
-PM_STATE=$PM_DIR/.state
+if [ "$PM_DIR" = "/data/adb/modules/pianomax" ] && mkdir -p -m 700 /dev/.pianomax-runtime 2>/dev/null; then
+    chmod 700 /dev/.pianomax-runtime 2>/dev/null || true
+    PM_RUN_DIR=/dev/.pianomax-runtime
+else
+    PM_RUN_DIR=$PM_DIR
+fi
+PM_STATE=$PM_RUN_DIR/.state
+PM_HEARTBEAT=$PM_RUN_DIR/.heartbeat
 PM_TARGET=$PM_DIR/.target
 PM_MIN_TARGET=$PM_DIR/.min_target
 PM_STAGE=$PM_DIR/.stage
@@ -834,8 +841,12 @@ pm_guard_pid() {
 }
 
 pm_heartbeat_fresh() {
-    pm_now && pm_get _beat "$PM_DIR/.heartbeat" &&
-        pm_num "$_beat" && [ "$PM_NOW" -ge "$_beat" ] && [ $((PM_NOW-_beat)) -le 15 ]
+    pm_now || return 1
+    _beat=""
+    pm_get _beat "$PM_HEARTBEAT" || {
+        [ "$PM_RUN_DIR" != "$PM_DIR" ] && pm_get _beat "$PM_DIR/.heartbeat" || return 1
+    }
+    pm_num "$_beat" && [ "$PM_NOW" -ge "$_beat" ] && [ $((PM_NOW-_beat)) -le 15 ]
 }
 pm_guard_healthy() {
     pm_guard_pid >/dev/null && pm_heartbeat_fresh
@@ -911,13 +922,20 @@ pm_scan_conflicts() {
                 fi
             done
             if [ -z "$_reason" ]; then
-                for _sh in "$_md"/service.sh "$_md"/post-fs-data.sh "$_md"/service.d/*.sh; do
+                for _sh in "$_md"/service.sh "$_md"/post-fs-data.sh "$_md"/boot-completed.sh "$_md"/*.sh "$_md"/service.d/*.sh; do
                     [ -f "$_sh" ] || continue
-                    if grep -Eq 'mi_thermald|scaling_max_freq|max_pwrlevel|core_ctl' "$_sh" 2>/dev/null; then
+                    case "${_sh##*/}" in uninstall.sh|customize.sh|action.sh) continue ;; esac
+                    if grep -Eq 'mi_thermald|scaling_max_freq|scaling_min_freq|max_pwrlevel|core_ctl|chmod[^a-zA-Z0-9]*444' "$_sh" 2>/dev/null; then
                         _reason="tuning script"
                         break
                     fi
                 done
+            fi
+            if [ -z "$_reason" ]; then
+                _mid_lc=$(printf '%s' "$_mid" | tr 'A-Z' 'a-z')
+                case "$_mid_lc" in
+                    removethermal*|uperf*|fas*|yc_*|cu_*) _reason="known tuning/thermal module" ;;
+                esac
             fi
             [ -n "$_reason" ] && _sc_out="${_sc_out}${_mid}|${_reason}
 "

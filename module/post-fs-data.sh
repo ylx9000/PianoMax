@@ -29,7 +29,7 @@ fi
 if [ ! -f "$PM_OFF" ]; then
     touch "$PM_DIR/.boot_probe" 2>/dev/null || true
 fi
-rm -f "$PM_DIR/.writer" "$PM_STATE" "$PM_STATE.tmp" "$PM_DIR/.override" "$PM_DIR/.override.tmp"
+rm -f "$PM_DIR/.writer" "$PM_STATE" "$PM_STATE.tmp" "$PM_HEARTBEAT" "$PM_DIR/.state" "$PM_DIR/.state.tmp" "$PM_DIR/.override" "$PM_DIR/.override.tmp"
 rm -f "$PM_DIR/.refresh_cache" "$PM_DIR/.heartbeat" "$PM_DIR/.ladder-policy0" "$PM_DIR/.ladder-policy6"
 
 [ -f "$PM_OFF" ] && exit 0

@@ -129,10 +129,22 @@ pm_export_run() {
 }
 
 _exp_cr=$(printf '\r')
+_exp_nl='
+'
 _exp_read() {
     _ev=""
     if [ -r "$1" ]; then
-        IFS= read -r _ev 2>/dev/null < "$1" || :
+        case "$1" in
+            /proc/sys/*)
+                if [ -n "${KSH_VERSION:-}" ]; then
+                    _ev=$(<"$1") 2>/dev/null || :
+                else
+                    _ev=$(cat "$1" 2>/dev/null) || :
+                fi
+                _ev=${_ev%%"$_exp_nl"*} ;;
+            *)
+                IFS= read -r _ev 2>/dev/null < "$1" || : ;;
+        esac
         _ev=${_ev%%"$_exp_cr"*}
         if [ "${#_ev}" -gt 160 ]; then _ev=$(printf '%s' "$_ev" | cut -c 1-160); fi
     else
@@ -176,8 +188,12 @@ _exp_mgr_ver() {
 # Include diagnostic output, kernel messages and the module log in one redaction pass.
 pm_redact_log() {
     sed -E 's/[[:alnum:]_.%+-]+@[[:alnum:].-]+\.[[:alpha:]]{2,}/<email>/g
-            s/(^|[^[:alnum:]_])((com|cn|org|net|io|tv|me|dev|app|co|de|jp|ai)\.)([[:alpha:]_][[:alnum:]_]*\.)+[[:alpha:]_][[:alnum:]_]*/\1<pkg>/g
+            s/(^|[^[:alnum:]_])((com|cn|org|net|io|tv|me|dev|co|de|jp|ai)\.)([[:alpha:]_][[:alnum:]_]*\.)+[[:alpha:]_][[:alnum:]_]*/\1<pkg>/g
+            s/(^|[[:space:]])(version=[[:alnum:]_-]*)([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)/\1\2PMVER_\3/g
+            :ipv4
             s/(^|[^[:alnum:]_.])([0-9]{1,3}\.){3}[0-9]{1,3}([^[:alnum:]_.]|$)/\1<ip>\3/g
+            t ipv4
+            s/(version=[[:alnum:]_-]*)PMVER_([0-9])/\1\2/g
             s/(^|[^[:alnum:]_:])([[:xdigit:]]{1,4}:){7}[[:xdigit:]]{1,4}([^[:alnum:]_:]|$)/\1<ip>\3/g
             s/(^|[^[:alnum:]_:])([[:xdigit:]]{1,4}:)*[[:xdigit:]]{0,4}::([[:xdigit:]]{1,4}:)*[[:xdigit:]]{1,4}([^[:alnum:]_:]|$)/\1<ip>\4/g
             s/([[:xdigit:]]{2}:){5}[[:xdigit:]]{2}/<mac>/g
@@ -229,8 +245,10 @@ pm_export_log_txt() (
         done
         echo ""
         echo "==== 2. Module State, Thermal Files & Snapshots ===="
-        for _sf in .profile .target .min_target .trip .gpu .gpu_minp .bus .zones .nolimit .cpuidle .joyose .upmigrate .spoof .gov .thermal_mode .last_rom .ota_detected .state .stage .level .tripped .restore_pending .failures; do
-            if [ -e "$PM_DIR/$_sf" ]; then
+        for _sf in .profile .target .min_target .trip .gpu .gpu_minp .bus .zones .nolimit .nolimit_optout .cooler_lock .cooler_optout .cpuidle .joyose .upmigrate .spoof .gov .thermal_mode .bgsync_state .last_rom .ota_detected .state .stage .level .tripped .restore_pending .failures; do
+            if [ "$_sf" = ".state" ] && [ -e "$PM_STATE" ]; then
+                echo "$_sf=$(cat "$PM_STATE" 2>/dev/null | tr '\n' ' ' | sed 's/ $//')"
+            elif [ -e "$PM_DIR/$_sf" ]; then
                 echo "$_sf=$(cat "$PM_DIR/$_sf" 2>/dev/null | tr '\n' ' ' | sed 's/ $//')"
             else
                 echo "$_sf=<absent>"

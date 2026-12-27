@@ -426,5 +426,10 @@
   "cooler.title": "背夾全鎖模式",
   "common.close": "關閉",
   "common.cancel": "取消",
-  "error.coolerRestored": "背夾設定失敗，已還原並關閉模組"
+  "error.coolerRestored": "背夾設定失敗，已還原並關閉模組",
+  "verdict.extLock444": "外部 0444 搶頻（{count} 次）",
+  "verdict.multiIssues": "同時偵測到多項異常",
+  "feedback.share": "分享日誌檔案",
+  "master.offHint": "模組總開關目前已關閉，開啟後可即時微調下方參數（效能檔位可預先切換）",
+  "profile.odDescDefault": "3.53/4.32G · 4761 · 預設背夾全鎖"
 }

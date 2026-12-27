@@ -426,5 +426,10 @@
   "cooler.title": "背夹全锁模式",
   "common.close": "关闭",
   "common.cancel": "取消",
-  "error.coolerRestored": "背夹设置失败，已还原并关闭模块"
+  "error.coolerRestored": "背夹设置失败，已还原并关闭模块",
+  "verdict.extLock444": "外部 0444 抢频（{count} 次）",
+  "verdict.multiIssues": "同时检测到多项异常",
+  "feedback.share": "分享日志文件",
+  "master.offHint": "模块总开关当前已关闭，打开后可实时微调下方参数（性能档位可预先切换）",
+  "profile.odDescDefault": "3.53/4.32G · 4761 · 默认背夹全锁"
 }

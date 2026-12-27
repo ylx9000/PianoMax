@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-const pmFastVersion = "pm-fast/v1.0.0-rc.1"
+const pmFastVersion = "pm-fast/v1.0.0-rc.2"
 
 func main() {
 	initPaths()

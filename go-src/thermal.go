@@ -140,10 +140,13 @@ type zoneCache struct {
 	odSpoofable []string
 	spoofCore   []string
 	spoofable   []string
-	primaryCPU  []string
-	primaryGPU  []string
-	skinRead    []string
-	zoneTotal   int
+	primaryCPU   []string
+	primaryGPU   []string
+	skinRead     []string
+	pmicZone     string
+	pmicFallback string
+	socdZone     string
+	zoneTotal    int
 	zoneOff     int
 	zoneOwned   int
 	spoofCount  int
@@ -182,6 +185,13 @@ func buildZoneCache() *zoneCache {
 		typ, ok := readTrim(zd + "/type")
 		if !ok {
 			continue
+		}
+		if typ == "pm8550_tz" {
+			zc.pmicZone = id
+		} else if typ == "pmih010x_tz" && zc.pmicFallback == "" {
+			zc.pmicFallback = id
+		} else if typ == "socd" {
+			zc.socdZone = id
 		}
 		if zoneIsSkin(typ) {
 			skinNamed = append(skinNamed, id)

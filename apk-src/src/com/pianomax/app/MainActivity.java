@@ -5,6 +5,7 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Color;
@@ -43,7 +44,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 public class MainActivity extends Activity {
     private static final String AUTH_FILE = "daemon_auth.json";
-    private static final int MAX_RETRIES = 12;
+    private static final String PREFS_NAME = "pm_prefs";
+    private static final String PREF_DARK_THEME = "dark_theme";
+    private static final int MAX_RETRIES = 35;
 
     private static final int BG_DARK = Color.parseColor("#06070A");
     private static final int BG_LIGHT = Color.parseColor("#EEF1F6");
@@ -88,6 +91,10 @@ public class MainActivity extends Activity {
                 return;
             }
             if (!tryConnectDaemon(false)) {
+                showError(msg(
+                        "正在等待 PianoMax 后台服务就绪… (" + retryCount + "/" + MAX_RETRIES + ")",
+                        "Waiting for PianoMax daemon… (" + retryCount + "/" + MAX_RETRIES + ")"
+                ));
                 handler.postDelayed(this, 800);
             }
         }
@@ -96,6 +103,14 @@ public class MainActivity extends Activity {
     private boolean isSystemDarkTheme() {
         int mode = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
         return mode == Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    private boolean initialDarkTheme() {
+        SharedPreferences sp = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        if (sp.contains(PREF_DARK_THEME)) {
+            return sp.getBoolean(PREF_DARK_THEME, isSystemDarkTheme());
+        }
+        return isSystemDarkTheme();
     }
 
     private void enableEdgeToEdge() {
@@ -183,7 +198,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        currentDark = isSystemDarkTheme();
+        currentDark = initialDarkTheme();
         int initBg = currentDark ? BG_DARK : BG_LIGHT;
 
         root = new FrameLayout(this);
@@ -472,7 +487,19 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (webView != null && webView.canGoBack()) {
+        if (webView != null && pageLoaded && errorBox != null && errorBox.getVisibility() != View.VISIBLE) {
+            webView.evaluateJavascript(
+                    "typeof window.__pmHandleBack==='function'?window.__pmHandleBack():false",
+                    val -> {
+                        if (!"true".equals(val)) {
+                            if (webView != null && webView.canGoBack()) {
+                                webView.goBack();
+                            } else {
+                                MainActivity.super.onBackPressed();
+                            }
+                        }
+                    });
+        } else if (webView != null && webView.canGoBack()) {
             webView.goBack();
         } else {
             super.onBackPressed();
@@ -501,6 +528,10 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void setSystemBarTheme(boolean dark) {
+            getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+                    .edit()
+                    .putBoolean(PREF_DARK_THEME, dark)
+                    .apply();
             handler.post(() -> applySystemBarAppearance(dark));
         }
 
@@ -557,6 +588,34 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 return false;
             }
+        }
+
+        @JavascriptInterface
+        public boolean shareFile(String path) {
+            if (path == null || path.isEmpty()) return false;
+            final String name = new File(path).getName();
+            final File allowed = LogShareProvider.resolveAllowedFile(name);
+            if (allowed == null) return false;
+            handler.post(() -> {
+                try {
+                    Uri uri = new Uri.Builder()
+                            .scheme("content")
+                            .authority(LogShareProvider.AUTHORITY)
+                            .appendPath(allowed.getName())
+                            .build();
+                    Intent send = new Intent(Intent.ACTION_SEND);
+                    send.setType("text/plain");
+                    send.putExtra(Intent.EXTRA_STREAM, uri);
+                    send.putExtra(Intent.EXTRA_SUBJECT, allowed.getName());
+                    send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    Intent chooser = Intent.createChooser(send, msg("分享诊断日志", "Share diagnostic log"));
+                    chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(chooser);
+                } catch (Exception e) {
+                    openDownloads();
+                }
+            });
+            return true;
         }
 
         @JavascriptInterface

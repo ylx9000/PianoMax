@@ -3,7 +3,9 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 )
 
 func TestTierRankAndCoolingBypass(t *testing.T) {
@@ -366,6 +368,25 @@ func TestConfigValidGo(t *testing.T) {
 	_ = writeAtomic(PMZones, "bogus")
 	if configValidGo() {
 		t.Fatal("invalid zones must fail configValidGo")
+	}
+}
+
+func TestCountRecentExtLock444(t *testing.T) {
+	d := t.TempDir()
+	logPath := filepath.Join(d, "pianomax.log")
+	now := time.Date(2026, 12, 27, 12, 0, 0, 0, time.Local)
+	content := strings.Join([]string{
+		"12-27 11:50:00 D guard policy_retry path=/sys/a rc=0 restored_mode=444",
+		"12-27 11:57:00 D guard policy_retry path=/sys/b rc=0 restored_mode=444",
+		"12-27 11:58:00 D guard policy_retry path=/sys/c rc=0 restored_mode=644",
+		"12-27 11:59:30 D guard policy_retry path=/sys/d rc=0 restored_mode=444",
+		"",
+	}, "\n")
+	if err := os.WriteFile(logPath, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := countRecentExtLock444(logPath, now); got != 2 {
+		t.Fatalf("expected 2 recent 444 retries, got %d", got)
 	}
 }
 

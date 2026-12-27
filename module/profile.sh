@@ -118,7 +118,11 @@ case "$1" in
         if [ "$k" = overdrive ] && [ ! -f "$PM_OFF" ]; then
             pm_build_zone_cache
             PM_TRIPC=$tc; PM_TRIPS=$ts; ZONES_KERNEL=module
-            pm_thermal_ready || { echo err:cooling; exit 2; }
+            if [ -f "$PM_DIR/.nolimit_optout" ]; then
+                pm_thermal_ready || { echo err:cooling; exit 2; }
+            else
+                pm_sample || { echo err:cooling; exit 2; }
+            fi
         fi
         pm_policy_batch_begin
         # Undo preset-specific pins and tweaks when moving down to a lower-control tier.

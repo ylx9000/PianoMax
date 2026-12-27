@@ -84,7 +84,7 @@ for _lnk in /data/adb/ksu/bin/pm-fast /data/adb/ap/bin/pm-fast; do
 done
 rm -f "$PM_PERSIST/daemon.json" "$PM_PERSIST/daemon.pid" "$PM_PERSIST/daemon.lock" "$PM_PERSIST/.apk_sha256"
 if [ -z "$_pm_failed" ]; then
-    rm -rf /dev/.pianomax-values /dev/.pianomax-boot-min /dev/.pianomax-skip /dev/.pianomax-device /dev/.pianomax-ui
+    rm -rf /dev/.pianomax-values /dev/.pianomax-runtime /dev/.pianomax-boot-min /dev/.pianomax-skip /dev/.pianomax-device /dev/.pianomax-ui
     rm -f "$PM_OFF" "$PM_DIR/.boot_probe" "$PM_PERSIST/uninstall_incomplete"
 else
     touch "$PM_OFF"

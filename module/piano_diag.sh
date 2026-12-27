@@ -313,6 +313,10 @@ if [ -f "$LOGF" ]; then
         awk '$3 == "E"' "$LOGF" | tail -3 | sed 's/^/    last E: /'
     fi
     [ "$NW" = "0" ] && say_ok "no warning-level lines" || { say_warn "$NW warning lines"; awk '$3 == "W"' "$LOGF" | tail -3 | sed 's/^/    last W: /'; }
+    _pr444=$(grep -c 'policy_retry.*restored_mode=444' "$LOGF" 2>/dev/null) || _pr444=0
+    if [ "${_pr444:-0}" -gt 0 ]; then
+        say_warn "external 0444 lock detected on CPU/GPU policy nodes ($_pr444 retries) -- check third-party tuning modules"
+    fi
 else
     say_warn "no log file yet (fresh install?)"
 fi

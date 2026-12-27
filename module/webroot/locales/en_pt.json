@@ -426,5 +426,10 @@
   "cooler.title": "Cooler Full-Lock",
   "common.close": "Close",
   "common.cancel": "Cancel",
-  "error.coolerRestored": "Cooler order failed. Restored original settings and switched off."
+  "error.coolerRestored": "Cooler order failed. Restored original settings and switched off.",
+  "verdict.extLock444": "Rival 0444 lock ({count}x)",
+  "verdict.multiIssues": "Several squalls spotted",
+  "feedback.share": "Share log scroll",
+  "master.offHint": "Main switch be down. Flip it on to tweak live (presets can still be picked).",
+  "profile.odDescDefault": "3.53/4.32G · 4761 · Full lock default"
 }

@@ -427,6 +427,18 @@ select{border:1px solid var(--line);background:var(--surface);color:var(--fg);fo
   max-width:calc(100% - 32px);text-align:center;z-index:99;box-shadow:0 10px 28px rgba(0,0,0,.32)}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 #toast.bad{background:var(--bad)}
+#toast.warn{background:var(--warn);color:#1a1304;border-color:rgba(255,255,255,.28)}
+.v-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.v-tag{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:var(--radius-pill);border:1px solid var(--line);background:var(--surface-2);color:var(--fg-2);cursor:default;line-height:1.35}
+.v-tag.bad{background:var(--bad-soft);color:var(--bad);border-color:transparent}
+.v-tag.warn{background:var(--warn-soft);color:var(--warn);border-color:transparent}
+.v-tag.tap{cursor:pointer}
+.v-tag.tap:active{opacity:.78;transform:scale(.97)}
+.tile{cursor:pointer;transition:transform .14s var(--ease),border-color .16s var(--ease)}
+.tile:active{transform:scale(.97)}
+.tile.chg{border-color:rgba(48,180,104,.45)}
+.tile.chg .v{color:var(--ok)}
+.pm-off-banner{grid-column:1 / -1;font-size:12.5px;line-height:1.45;color:var(--fg-2);background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius-sm);padding:9px 13px;margin-bottom:12px}
 /* Locale picker and resilient parameter rows */
 html {overflow-wrap:anywhere}
 header .ver{margin-inline-start:2px;direction:ltr;min-width:0}
@@ -483,7 +495,7 @@ html[dir=rtl] .group>h2{margin:0 4px 8px 0}
 }
 /* Only the two transparent surfaces sample the page. Text is painted once, above them. */
 nav.dock{
-  --focus:#004bc4;--dye:19,109,255;--ink:#102340;--tint:rgba(242,245,250,.72);
+  --focus:#004bc4;--dye:19,109,255;--ink:#102340;--tint:rgba(229,234,242,.185);
   position:fixed;z-index:70;left:50%;transform:translateX(-50%);
   bottom:calc(12px + env(safe-area-inset-bottom));width:min(calc(100% - 24px),504px);
   height:68px;padding:5px;border-radius:999px;display:flex;align-items:stretch;
@@ -492,16 +504,16 @@ nav.dock{
 }
 html[data-glass=on] nav.dock{box-shadow:0 8px 20px -4px rgba(31,37,49,.28),0 3px 7px -3px rgba(31,37,49,.16)}
 html[data-theme=dark] nav.dock{
-  --focus:#8dd2ff;--dye:62,150,255;--ink:#edf6ff;--tint:rgba(18,21,28,.76);
+  --focus:#8dd2ff;--dye:62,150,255;--ink:#edf6ff;--tint:rgba(28,33,45,.25);
 }
 html[data-mode=overdrive] nav.dock{--focus:#c51a30;--dye:255,59,79}
 html[data-theme=dark][data-mode=overdrive] nav.dock{--focus:#ff878a}
 @media (prefers-color-scheme: dark){
   html[data-theme="auto"] nav.dock{
-    --focus:#8dd2ff;--dye:62,150,255;--ink:#edf6ff;--tint:rgba(18,21,28,.76);
+    --focus:#8dd2ff;--dye:62,150,255;--ink:#edf6ff;--tint:rgba(28,33,45,.25);
   }
   html[data-theme="auto"][data-mode="overdrive"] nav.dock{
-    --focus:#ff878a;--dye:255,59,79;--ink:#edf6ff;--tint:rgba(18,21,28,.76);
+    --focus:#ff878a;--dye:255,59,79;--ink:#edf6ff;--tint:rgba(28,33,45,.25);
   }
 }
 nav.dock::before,.dock-rest,.dock-lens{
@@ -513,7 +525,7 @@ nav.dock::before{
 }
 html[data-glass=on] nav.dock:not(.optical)::before{background:var(--surface)}
 html[data-glass=on] nav.dock.optical::before{
- -webkit-backdrop-filter:url(#pmDockFx) blur(22px) saturate(1.65);backdrop-filter:url(#pmDockFx) blur(22px) saturate(1.65)
+ -webkit-backdrop-filter:var(--dock-fx,url(#pmDockFx));backdrop-filter:var(--dock-fx,url(#pmDockFx))
 }
 
 .dock-rest,.dock-lens{
@@ -525,7 +537,12 @@ html[data-glass=on] .dock-rest{display:none}
  z-index:2;opacity:0;box-shadow:0 5px 12px -3px rgba(25,40,60,.24);background:rgba(var(--dye),.059);
 }
 html[data-glass=on] nav.optical .dock-lens{
- -webkit-backdrop-filter:url(#pmLensFx);backdrop-filter:url(#pmLensFx)
+ -webkit-backdrop-filter:var(--lens-fx,url(#pmLensFx));backdrop-filter:var(--lens-fx,url(#pmLensFx))
+}
+/* The moving page uses the same two lenses, with one ray per pixel. */
+nav.dock.scrolling{
+  --dock-fx:url(#pmDockScrollFx);
+  --lens-fx:url(#pmLensScrollFx)
 }
 nav.dock button{
  position:relative;z-index:4;min-width:0;flex:1 1 0%;font:inherit;font-size:11px;
@@ -594,12 +611,11 @@ html.pm-wave body,html.pm-wave body::before,html.pm-wave body *{
 
 /* The front and its cached glow share one timeline. The two page
    captures remain still. No frame requires a canvas upload or style rewrite. */
-@property --pm-zoom{syntax:"<number>";inherits:false;initial-value:0}
-@property --pm-spin{syntax:"<angle>";inherits:false;initial-value:0rad}
 html.pm-wave.pm-flow::view-transition-new(root){
   mask-image:none;animation:pmReveal .76s linear both
 }
-html.pm-wave.pm-flow::view-transition-old(root){filter:blur(.75px)}
+html.pm-wave{--dock-fx:url(#pmDockScrollFx);--lens-fx:url(#pmLensScrollFx)}
+html.pm-wave.pm-flow::view-transition-old(root){filter:none}
 html.pm-flow .pm-wave-copy{
   -webkit-mask-image:none;mask-image:none;animation:pmReveal .76s linear both
 }
@@ -607,7 +623,7 @@ html.pm-flow .pm-wave-copy{
 .pm-halo-clip{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:201}
 html.pm-flow::view-transition-group(pm-halo){z-index:3;animation:none}
 html.pm-flow::view-transition-new(pm-halo),.pm-halo-clip .pm-halo{
-  transform:translate3d(calc(var(--wave-x-px) - 128px),calc(var(--wave-y-px) - 128px),0) rotate(var(--pm-spin)) scale(var(--pm-zoom));
+  transform:translate3d(calc(var(--wave-x-px) - 128px),calc(var(--wave-y-px) - 128px),0) scale(0);
   mix-blend-mode:normal;transform-origin:50% 50%;animation:pmPush .76s linear both;will-change:transform
 }
 /* Opaque page backgrounds already contain only a soft colour wash. Avoid
@@ -656,6 +672,14 @@ nav.dock{bottom:calc(12px + var(--sab))!important}
 @media(min-width:1024px){
   .wrap{max-width:min(1120px,100%)}
 }
+@media(min-width:900px){
+  section.on{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px;align-items:start}
+  section.on > .group{margin-bottom:0}
+  #pPerf > .group:first-of-type,
+  #pSys > .group.span-full,
+  section.on > .note,
+  section.on > .pm-off-banner{grid-column:1 / -1}
+}
 #logTools,#logStats{scroll-margin-top:12px}
 #jobNotice:has(~ #toast.show){visibility:hidden}
 #jobNotice{position:fixed;z-index:90;bottom:calc(92px + var(--sab));left:50%;transform:translateX(-50%);background:var(--accent);color:var(--accent-fg,#fff);padding:10px 18px;border-radius:22px;max-width:90%;font-size:14px;box-shadow:0 3px 16px #0002;pointer-events:none}
@@ -671,6 +695,56 @@ nav.dock{bottom:calc(12px + var(--sab))!important}
 #profRow[aria-busy] button{opacity:.62}
 #feedbackFile{user-select:text;-webkit-user-select:text;overflow-wrap:anywhere}
 #logTools{scroll-margin-bottom:112px}
+/* Pause the covered optical pass for the lifetime of a frosted sheet. */
+html.pm-hires body:has(.info-ov:not([hidden])) #dockNav{--dock-fx:none;--lens-fx:none}
+html.pm-hires body:has(.info-ov:not([hidden])) #dockNav::before{background:var(--surface)}
+html.pm-hires .info-ov:not([hidden]) .info-card{
+  will-change:transform;
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none
+}
+/* Logo easter egg */
+/* The full-screen rose already has its own frosted backdrop. */
+.pm-rose-behind #dockNav {--dock-fx:none;--lens-fx:none}
+.pm-rose-behind #dockNav::before{background:var(--surface)}
+#pmRoseStage::backdrop{background:transparent}
+#pmRoseStage{contain:layout paint;padding:0;margin:0;border:0;max-width:none;max-height:none;width:100%;height:100%;background:transparent;position:fixed;inset:0;z-index:20000;overflow:hidden;cursor:pointer}
+#pmRoseStage[hidden]{display:none}
+#pmRoseVeil{position:absolute;inset:0;will-change:opacity}
+#pmRoseCanvas{position:absolute;left:0;top:0}
+#pmRoseVerse{position:absolute;top:calc(44% + var(--shift));width:100%;padding:0 16px;text-align:center;font:clamp(13px,1.5vw,17px)/2 'Songti SC','SimSun',serif;letter-spacing:.13em;pointer-events:none;color:#f4f7ff;text-shadow:0 1px 9px #0009}
+#pmRoseClose{position:absolute;right:calc(14px + var(--sar));top:calc(14px + var(--sat));border:1px solid #ffffff24;background:#ffffff08;border-radius:50%;width:36px;height:36px;display:grid;place-items:center;color:#fffe}
+#pmRoseNext{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);background:transparent;border-radius:50%;width:var(--flower);height:var(--flower)}
+#pmRoseNext:focus-visible{outline:1px solid #ffffff42}
+#pmRoseStage{touch-action:none}
+#pmRoseFrost{position:absolute;inset:0;width:100%;height:100%}
+#pmRoseCanvas{will-change:transform;transform-origin:center}
+#pmRoseStage.warm #pmRoseVerse{color:#fff1ed}
+#pmRoseVerse span{display:block;position:absolute;inset:0 14px auto;width:fit-content;margin:auto;max-width:calc(100% - 28px);pointer-events:auto}
+#pmRoseStage #pmRoseClose{background:#ffffff0c;border-color:#ffffff35;transition:background .16s}
+#pmRoseStage #pmRoseClose:hover{background:#fff2}
+
+/* Pearl glass in light mode: keep the original layout softly visible without a charcoal veil. */
+#pmRoseStage.pearl{--ink:#354c73}
+#pmRoseStage.pearl.warm{--ink:#803547}
+#pmRoseStage.pearl #pmRoseVerse{color:var(--ink);text-shadow:0 1px 4px #fffd}
+#pmRoseStage.pearl #pmRoseClose{background:#ffffff85;border-color:#fff;color:var(--ink)}
+#pmRoseStage.pearl #pmRoseClose:hover{background:white}
+#pmRoseStage canvas{display:block;pointer-events:none}
+#pmRoseStage button{cursor:pointer;padding:0;margin:0;touch-action:none}
+#pmRoseNext{border:0}
+#pmRoseVerse{overflow-wrap:anywhere}
+#pmRoseVerse .rose-sign{position:relative;display:inline-block;font:inherit}
+#pmRoseVerse .rose-sign::after{
+  content:attr(data-title);position:absolute;inset:0;pointer-events:none;
+  color:var(--lit);text-shadow:0 0 13px currentColor;opacity:0;
+  animation:pmRoseSign 940ms 105ms ease-out
+}
+#pmRoseStage{--lit:#d8efff}
+#pmRoseStage.warm{--lit:#ff8795}
+#pmRoseStage.pearl{--lit:#345fa6}
+#pmRoseStage.pearl.warm{--lit:#c41143}
+@keyframes pmRoseSign{20%,80%{opacity:1}}
 </style>
 </head>
 <body>
@@ -708,6 +782,14 @@ nav.dock{bottom:calc(12px + var(--sab))!important}
       <feComposite in="edgeAA" in2="weight" operator="in" result="curved"/>
       <feComposite in="curved" in2="SourceGraphic" operator="over"/>
     </filter>
+    <filter id="pmDockScrollFx" x="0" y="0" width="1" height="1" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feImage id="pmDockMapScroll" x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="map"/>
+      <feDisplacementMap in="SourceGraphic" in2="map" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="pmLensScrollFx" x="0" y="0" width="1" height="1" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feImage id="pmLensMapScroll" x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="map"/>
+      <feDisplacementMap in="SourceGraphic" in2="map" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
     <filter id="pmSwFx" x="0" y="0" width="100%" height="100%" filterUnits="objectBoundingBox" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
       <feImage id="pmSwMap" x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="swMap"/>
       <feDisplacementMap id="pmSwDisp" in="SourceGraphic" in2="swMap" scale="10" xChannelSelector="R" yChannelSelector="G"/>
@@ -744,6 +826,7 @@ nav.dock{bottom:calc(12px + var(--sab))!important}
     <div class="body">
       <div class="l1" id="vTitle">读取中</div>
       <div class="l2" id="vDesc"></div>
+      <div class="v-tags" id="vTags" hidden></div>
     </div>
     <button type="button" id="vReport" data-feedback="quick" hidden>反馈问题</button>
     <span class="act" id="vAct" hidden>恢复</span>
@@ -752,7 +835,7 @@ nav.dock{bottom:calc(12px + var(--sab))!important}
   <div class="tiles">
     <div class="tile" id="cpuTile"><div class="v" id="kCpu">—</div><div class="k">CPU GHz</div><div class="sub" id="sCpu">WALT</div><div class="tile-bar"><i id="bCpu"></i></div></div>
     <div class="tile" id="gpuTile"><div class="v" id="kGpu">—</div><div class="k">GPU 830</div><div class="sub" id="sGpu">—</div><div class="tile-bar"><i id="bGpu"></i></div></div>
-    <div class="tile" id="pwrTile"><div class="v" id="kPwr">—</div><div class="k">电池净功率</div><div class="sub" id="sPwr">—</div><div class="tile-bar"><i id="bPwr"></i></div></div>
+    <div class="tile" id="pwrTile"><div class="v" id="kPwr">—</div><div class="k" id="powerDirection">电池净功率</div><div class="sub" id="sPwr">—</div><div class="tile-bar"><i id="bPwr"></i></div></div>
     <div class="tile" id="tTile"><div class="v" id="kTemp">—</div><div class="k">热态雷达</div><div class="sub" id="sTemp">—</div><div class="tile-bar"><i id="bTemp"></i></div></div>
   </div>
 
@@ -934,7 +1017,7 @@ nav.dock{bottom:calc(12px + var(--sab))!important}
       <h2>运行状态</h2>
       <div class="card" id="runCard"></div>
     </div>
-    <div class="group">
+    <div class="group span-full">
       <h2>操作</h2>
       <div class="card">
         <div class="row" style="display:block;padding:12px 15px">
@@ -953,6 +1036,7 @@ nav.dock{bottom:calc(12px + var(--sab))!important}
             <strong id="feedbackSaved"></strong>
             <div id="feedbackFile"></div>
             <button type="button" class="logchip" id="openDownloads" data-feedback="downloads"></button>
+            <button type="button" class="logchip" id="shareLogBtn" data-feedback="share" hidden></button>
           </div>
           <div class="note" data-feedback="privacy"></div>
         </div>
@@ -1014,6 +1098,18 @@ nav.dock{bottom:calc(12px + var(--sab))!important}
   </div>
 </div>
 <div id="jobNotice" role="status" hidden></div>
+<dialog id="pmRoseStage" hidden role="dialog" aria-modal="true" aria-label="PianoMax">
+  <div id="pmRoseVeil">
+    <canvas id="pmRoseFrost" aria-hidden="true"></canvas>
+  </div>
+  <canvas id="pmRoseCanvas" aria-hidden="true"></canvas><button id="pmRoseNext" aria-label="PianoMax"></button>
+  <div id="pmRoseVerse" aria-live="polite"></div>
+  <button id="pmRoseClose" aria-label="关闭彩蛋">
+    <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6">
+      <path d="M4 4l12 12M4 16L16 4" />
+    </svg>
+  </button>
+</dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 "use strict";
@@ -1326,7 +1422,7 @@ nav.dock{bottom:calc(12px + var(--sab))!important}
   }
 
   // module/webroot/locales/zh_cn.json
-  var zh_cn_default = {"app.theme": "切换深浅色", "master.title": "模块总开关", "master.hint": "应用全部参数，或还原原值", "state.loading": "读取中", "state.restore": "恢复", "tiles.peak": "最高温度", "tiles.memory": "可用内存", "nav.title": "主导航", "nav.performance": "性能", "nav.thermal": "温控", "nav.memory": "内存", "nav.schedule": "调度", "nav.system": "系统", "profile.title": "性能档位", "profile.note": "省电和均衡由系统按需调频。极限保留降档保护。狂暴默认全锁满血且不主动降档，关闭背夹全锁开关可切至动态满血。", "profile.overdrive": "狂暴", "profile.warning": "默认全锁满血且不主动降档；关闭下方背夹全锁开关可切至动态满血。", "cpu.title": "CPU 频率上限", "bus.title": "总线", "thermal.title": "温度与保护", "thermal.peak": "芯片最高温度", "thermal.live": "实时读数", "thermal.chip": "芯片绊线", "thermal.chipHint": "结温上限，越线自动降档", "input.less": "降低", "thermal.chipTrip": "芯片绊线温度", "input.more": "提高", "thermal.skin": "机身绊线", "thermal.skinHint": "外壳温度上限，越线自动降档", "thermal.skinTrip": "机身绊线温度", "thermal.joyose": "抑制 Joyose 云控", "thermal.joyoseHint": "停用 com.xiaomi.joyose 防止游戏限频", "thermal.note": "两条绊线彼此独立（芯片 85–120 °C，机身 45–90 °C），默认值随档位变化。\n开启", "thermal.zones": "软温控温区", "thermal.spoof": "温度伪装", "thermal.tier": "温度伪装档位", "thermal.off": "关闭", "thermal.lock": "仅框架锁", "thermal.normal": "普通", "thermal.max": "极致", "thermal.details": "温度明细", "memory.clean": "内存回收", "memory.live": "内存实况", "memory.action": "温和整理页面缓存与 ZRAM", "memory.note": "仅回收干净页缓存并按 512 MB 分批尝试 ZRAM 回写（内核支持时），不拉高 min_free_kbytes，避免界面卡死。", "scheduler.title": "调度器", "scheduler.walt": "WALT 提频", "system.appearance": "界面外观", "glass.title": "液态玻璃", "glass.hint": "开启光学折射底栏、晶莹水滴开关与弹性动效", "system.status": "运行状态", "system.actions": "操作", "log.open": "查看模块日志", "log.export": "导出完整诊断日志 TXT", "system.restore": "恢复已记录的原值", "log.note": "导出的 TXT 包含 10 节诊断数据和筛选过的日志。分享前请检查文件内容，确认没有个人信息。", "log.query": "搜索关键字…", "log.search": "搜索日志", "log.rows": "日志行数", "log.short": "200 行", "log.long": "500 行", "log.all": "全部", "log.test": "运行体检", "log.copy": "复制", "log.txt": "导出 TXT", "log.clear": "清空", "system.note": "小米平板 8 Pro 专用 · 温控归属、温度伪装与保护状态请以温控页为准。", "help.title": "参数说明", "cpu.max0": "小核上限", "help.max0": "6 个小核允许跑到的最高频率，3532800 即 3.53 GHz。\n模块接管时守护会双通道主动顶住上限。", "cpu.max6": "大核上限", "help.max6": "两个大核的性能天花板，4320000 即 4.32 GHz 满血。\n模块接管时守护会双通道主动顶住上限。", "cpu.min0": "小核底频", "help.min0": "6 个小核允许掉到的最低频率。\n设为 3532800 即全天候锁死小核满频。", "cpu.min6": "大核底频", "help.min6": "两个大核允许掉到的最低频率。\n设为 4320000 即全天候锁死大核满频，游戏零爬频延迟。", "cpu.both": "两簇同时生效", "help.governor": "决定 CPU 频率调度策略。\n**performance**：背夹全锁使用该策略。\n**walt**：按负载窗口预测提频。\n**schedutil**：按利用率线性调频。", "gpu.level": "GPU 性能档位", "gpu.levelHint": "0 = 1100 MHz，数字越大上限越低", "help.gpuLevel": "GPU 最高能用到第几档，0 档 = 1100 MHz 满血。\n**0 是最快档**，数字越大上限越低。守护会主动清除 GPU 热锁存。", "gpu.min": "GPU 最低档位", "gpu.minHint": "0 = 锁死 1100 MHz", "help.gpuMin": "GPU 允许掉到的最低性能档位。\n设为 **0** 即把 GPU 死锁在 1100 MHz 最高档不掉频。", "gpu.idle": "GPU 空闲计时", "gpu.idleHint": "越大越不容易降频", "help.idle": "GPU 空闲多久后才允许降频（微秒）。\n调大可保持渲染间隙高频，背夹全锁时设为 10000000。", "gpu.ifpc": "GPU 空闲省电 IFPC", "gpu.ifpcHint": "控制帧间低功耗状态", "help.ifpc": "允许 GPU 在帧间进入低功耗状态。背夹全锁开启时关闭此功能。", "bus.ddr": "DDR 下限", "bus.votes": "memlat / bwmon 投票", "help.ddr": "内存带宽的保底频率，4761000 是 LPDDR5X 规格上限。", "bus.llcc": "LLCC 下限", "help.llcc": "最后一级缓存保底频率，1211000 为满频。", "mem.min": "最小空闲内存", "help.free": "内核为紧急分配预留的内存水位（KB），防杀后台的第一道防线。\n**调大**：更抗内存峰值冲击，降低桌面被系统回收的概率。\n**代价**：可直接分配的常规内存变少。\n8 GB 机型不建议低于默认值。", "mem.frag": "碎片阈值", "help.frag": "内存碎片到什么程度就触发整理（0-1000），卡顿和它有关。\n**调低**：更早整理碎片，大块内存分配更容易成功。\n**代价**：后台多花一点 CPU。\n配合「后台压缩」一起看，两个都是让大块分配不卡的手段。", "mem.compact": "后台压缩", "help.compact": "后台空闲时整理内存的积极程度（0-100）。\n**调高**：前台分配大块内存时的卡顿越少，游戏加载更稳。\n**调太高**：后台一直干活，常驻耗电。\n建议幅度 5-10 步地试，感知到卡顿再加。", "mem.ttl": "MGLRU 最短驻留", "help.ttl": "新调入的内存页在这个时间内保证不被回收（毫秒）。\n**调大**：游戏资源等缓存不被反复丢弃重读，切后台回来不重载。\n**内存紧张时调太大**：可回收页变少，反而更容易杀后台。\n保持默认即可，切换重载明显才加。", "sched.slice": "基础时间片", "help.slice": "每个任务在一个窗口内被评估负载的时长（纳秒），影响频率升降的脾气。\n**调大**：负载统计更平滑，频率升降更保守、更省电。\n**调小**：响应更快，但更容易抖动。\n一般不动它。", "sched.migration": "迁移代价", "help.migration": "任务跨核迁移的虚拟代价，调度器据此决定挪不挪核。\n**调大**：少挪核，缓存命中率更高，重载更稳。\n**调小**：更积极挑空闲核，响应快。\n大小核切换频繁的场景（游戏+后台下载）影响最明显。", "sched.foreground": "前台最低提升", "help.foreground": "前台任务最低按多少利用率给频（0-100），**「跟手」的主要开关**。\n设 40 = 调度器把前台当作至少 40% 的负载来喂频率。\n**调高**：冷启动、滑动提频更快更稳，更耗电。\n**调低**：省电，但轻负载会觉得「肉」。", "sched.background": "后台频率上限", "help.background": "后台任务最多按多少利用率给频（0-100）。\n**压低**：后台下载/同步的负载信号被截断，不再抢前台的性能。\n附带省电，后台任务只是变慢、不会被杀。\n前台流畅度受后台干扰时先动这里。", "sched.rt": "RT 最低提升", "help.rt": "实时（RT）线程的最低利用率下限，普通 uclamp 管不到它们。\nRT 线程是音频、触控这类「不能卡」的关键路径。\n**调高**：这类线程响应更有保障，代价是整体功耗。\n一般保持默认，除非明确在调音频/触控延迟。", "walt.input": "触摸提频时长", "help.input": "手指落屏后强制提频的持续时间（毫秒）。狂暴档默认 1000 ms。", "walt.ed": "ED 提频", "help.ed": "事件到来时的额外负载注入比例。狂暴档拉满 100。", "walt.threshold": "大核上迁阈值", "help.threshold": "负载超过该百分比即迁移到大核。越低越激进，狂暴档默认 25，极限档默认 35。", "walt.sleep": "禁用 CPU 深睡", "help.sleep": "禁止 CPU 进入深睡省电状态，消除高帧游戏唤醒微卡顿。", "system.watchdog": "看门狗超时", "system.timeout": "system_server 被杀阈值", "help.watchdog": "system_server 连续无响应多久判定为系统僵死（毫秒）。\n仅用于辅助抓取卡死现场，不影响日常性能或温控。\n一般保持默认即可，无需手动调整。", "system.refresh": "刷新率", "help.refresh": "屏幕刷新率（Hz），144 只在支持的应用里生效。\n**省电选 60/120，流畅选 144**：系统灭屏或省电时会自动回落。\n写入系统设置数据库；部分 ROM 会在息屏时静默改回，属系统行为。", "error.busy": "有其他操作正在执行，请稍后重试", "error.guard": "守护进程不可用，请检查状态", "error.rom": "当前系统或预设不支持热表接管", "error.disabled": "模块已禁用", "error.cooling": "保护中，等待有效温度持续回落后再调整", "error.config": "配置保存失败", "error.apply": "应用失败，已进入保护状态", "error.restore": "恢复未完成，请检查日志并重试", "error.table": "热表未确认生效，已请求恢复", "error.key": "未知参数", "error.number": "不是有效数字", "error.range": "超出允许范围", "error.write": "写入被内核拒绝", "error.governor": "不支持该调度器", "error.reject": "内核未接受该调度器", "error.master": "模块处于关闭状态，请先打开总开关", "error.spoof": "伪装应用失败：温区分类为空", "error.value": "取值不合法", "error.missing": "缺少参数", "error.export": "日志导出失败，请检查存储权限", "error.partial": "部分参数未生效，请查看日志", "error.readback": "写入未生效（读回 {value}）", "error.failed": "写入失败 ", "input.accepted": "内核只接受 ", "input.skipped": "已应用，部分可选节点被跳过", "input.unknown": "写入结果未确认", "input.aligned": "已对齐到可用频点 ", "input.info": " 说明", "input.decrease": " 减少", "input.increase": " 增加", "input.failed": "未写入", "input.rounded": "已对齐", "input.clamped": "被钳制", "input.applied": "已生效", "status.normal": "正常运行", "desc.normal": "频率上限保持设定值，守护进程运行中。", "status.hot": "接近绊线", "desc.hot": "温度接近绊线，过热时将降档或还原。", "status.pending": "还原未完成", "desc.pending": "请重试还原并检查失败日志。", "status.drift": "上限偏离设定", "desc.drift": "实际频率上限高于设定，请核对运行状态。", "status.sensors": "温度读数不完整", "desc.sensors": "请检查 CPU、GPU、DDR 和辅助温区读数。", "status.tripped": "保护已触发", "desc.tripped": "保护已触发，可等待降温回升或在温控页一键解除。", "status.off": "已关闭", "desc.off": "已执行还原并恢复记录的原值。", "desc.disabled": "请在 KernelSU 管理器中启用本模块。", "status.dead": "守护未运行", "desc.dead": "守护进程不在，频率将被系统逐步压回。", "status.partial": "部分参数未生效", "desc.partial": "实际上限低于设定值，正在被系统调整。", "status.spoof": "保护降级中", "desc.spoof": "热状态显示可能偏离真实温度，请留意独立传感器与机身读数。", "action.restart": "重启守护", "action.retry": "重新应用", "action.disable": "还原并关闭", "error.incomplete": "状态不完整，请检查设备节点。", "profile.save": "省电", "profile.balanced": "均衡", "profile.extreme": "极限", "error.sensors": "温控服务或关键读数不可用，无法确认状态。", "live.ceiling": "，当前上限 ", "live.cooling": "过温降档中（", "live.stage": "级）", "live.recover": "，温度回落会自动升回。", "live.partial": "部分参数未生效，请查看日志。", "live.target": "设定 ", "live.actual": " GHz，实际上限 ", "live.missing": "内核无此节点", "live.disabled": "已停用 ", "live.zones": " 个温区 · 热表 ", "live.scenes": " 场景", "live.kernel": "系统温控下仅可选择关闭或仅框架锁", "live.framework": "仅框架锁 · 不损失任何传感器读数 · 框架锁", "live.on": "已上", "live.off": "未上", "live.active": "生效中 ", "live.chipTrip": " 个温区 · 芯片绊线", "live.retained": "依赖保留读数", "live.part": "部分有效", "live.lock": " · 框架锁", "live.inactive": "未启用", "live.peak": "芯片最高", "live.board": " · 主板代用 ", "live.surface": " · 辅助温区 ", "live.battery": "° · 电池 ", "temperature.cpu": "CPU 结温", "temperature.gpu": "GPU 温度", "temperature.board": "主板代用", "temperature.skin": "辅助温区", "temperature.total": "主板综合", "temperature.battery": "电池", "memory.free": "空闲", "memory.available": "可用", "memory.cma": "CMA 空闲", "live.gov0": "小核调度", "live.gov6": "大核调度", "live.gpuMax": "GPU 上限", "live.gpuMin": "GPU 底频", "live.stopped": "未运行", "live.drift": "偏离 ", "live.absent": "缺读数 ", "live.match": "10 项策略一致", "state.title": "状态", "state.enabled": "已开启", "state.disabled": "被禁用", "state.guard": "守护进程", "state.stopped": "已停止", "state.pid": "运行中 (pid {value})", "state.table": "热表", "state.unconfirmed": "未确认接管", "state.scenes": "场景热表数", "state.count": " 张", "state.verify": "狂暴目标核对", "state.lock": "sconfig 锁", "state.running": "运行中", "state.cpuMin": "CPU 底频", "state.zones": "温区", "state.zoneOff": " 已停用", "state.gpuThermal": "GPU 热限档", "state.gpuMin": "GPU 最低档", "state.level": "（档位 {value}）", "state.gpuMax": "GPU 硬顶", "state.target": "降档目标", "state.none": "无", "state.trip": "温度绊线", "state.tier": "伪装档位", "state.ufs": "UFS 寿命", "state.blocks": "（保留块 {value}）", "state.conflicts": "冲突模块", "state.units": " 个（{value}）", "state.check": "见体检", "state.empty": "未发现", "state.failed": "读取状态失败", "theme.light": "切换到浅色", "theme.dark": "切换到深色", "profile.spec": "3.53/4.32G · 4761 · 全锁无降档", "profile.lock": " · 全锁无降档", "profile.partial": "已切档，部分参数未生效", "action.busy": "处理中", "action.restored": "已还原并关闭，重新开启仍需满足冷却条件", "action.applied": "已重新应用全部参数", "master.apply": "正在应用…", "master.restore": "正在还原…", "master.applying": "正在应用全部参数…", "master.restoring": "正在还原原值…", "master.only": "本次仅执行还原，模块仍关闭", "master.partial": "已开启，部分参数未生效", "master.default": "应用到设备，或还原原值", "master.done": "已应用到设备", "master.reset": "已执行还原", "master.off": "已关闭并恢复原值", "thermal.joyOff": "已停用 Joyose 云控", "thermal.joyOn": "已恢复 Joyose", "memory.cleaning": "整理中…", "memory.freed": "整理完成，释放约 ", "memory.cleaned": "整理完成", "thermal.system": "软温控已交还系统", "spoof.off": "温度伪装已关闭，全部温区恢复真实读数", "spoof.lock": "仅框架锁：系统看到热状态正常，内核温控不受影响", "spoof.normal": "普通伪装已请求，请核对有效数量", "spoof.max": "极致伪装已请求，部分温度不可观测", "spoof.changed": "已切换", "filter.error": "异常", "filter.restore": "还原", "filter.down": "降档", "filter.guard": "守护", "filter.apply": "应用", "filter.spoof": "伪装", "log.diag": "10 节运行体检", "log.noDiag": "(没有匹配的体检结果)", "log.empty": "(该过滤条件下没有日志行)", "log.nothing": "当前没有可复制的内容", "log.copied": "已复制当前内容", "log.copyError": "复制失败，请使用导出 TXT", "log.copyDone": "已复制当前", "log.result": "体检结果", "log.title": "日志", "log.exported": "诊断文件已保存，分享前请检查内容 · ", "log.error": "导出失败：", "log.download": "已触发浏览器 TXT 下载", "log.live": "实时", "log.confirm": "再点确认", "log.clearError": "清空失败：", "log.cleared": "日志已清空", "action.confirm": "再点一次确认还原", "glass.simple": "已切换为轻量磨砂外观", "glass.on": "已开启液态玻璃", "glass.off": "已关闭液态玻璃，切换为轻量外观", "cpu.note": "输入框显示目标上限。系统温控或模块降档可能降低实际上限，瞬时频率随负载变化。", "lang.title": "语言", "lang.auto": "跟随系统", "input.bounds": "请输入 {min} 到 {max} 之间的整数", "profile.changedTo": "已切换到{mode}", "profile.switchingTo": "正在切换到{mode}…", "profile.savedOff": "已保存{mode}，总开关仍关闭", "live.chipAt": "芯片 {temp} °C，绊线 {limit} °C", "live.skinAt": "机身 {temp} °C，绊线 {limit} °C", "log.rowsTotal": "共 {count} 行", "thermal.setValue": "{label}已设为 {temp} °C", "feedback.title": "反馈问题", "feedback.quick": "反馈问题", "feedback.hint": "点「给作者写邮件」，我会把最近的日志填进草稿，并尝试附上完整 TXT。", "feedback.privacy": "发送前请检查内容。只有你点发送，作者才会收到。", "feedback.busy": "正在整理日志…", "feedback.again": "重新导出", "feedback.ready": "日志已保存", "feedback.downloads": "打开下载目录", "feedback.noFolder": "请在文件管理器的「下载」中查找。", "feedback.mail": "给作者写邮件 ↗", "feedback.copyMail": "复制邮箱", "feedback.copyRepo": "复制链接", "feedback.copied": "已复制", "feedback.failed": "请长按复制", "feedback.unavailable": "无法打开应用，请复制地址后手动打开。", "feedback.attached": "已请求添加日志和附件，请在草稿中检查。", "feedback.inline": "已请求把最近的日志填入正文，未附加文件。", "log.other": "其他 {count}", "error.gpuThermal": "GPU 热限制生效或状态不可用，请稍后重试。", "easter.rose1": "给冰冷的硅片，留一朵不开在参数里的花。", "easter.rose2": "这朵花不吃 CPU，也不触发温控。", "easter.rose3": "点再快也不会解锁隐藏的 5.0 GHz。", "easter.rose4": "好吧，全核锁满的时候，至少这里还是 25 °C。", "easter.rose5": "PianoMax · 一朵写给 piano 的玫瑰 · by 夜", "thermal.full": "无降档模式", "thermal.fullHint": "关闭全部软件降档与自动还原，仅剩硬件断电保护", "thermal.unlock": "解除冷却锁并重新应用", "thermal.warning": "后，模块会关闭软件分级降档及芯片/机身/DDR/传感器/OOM 自动还原，仅依赖芯片自身硬件级过热断电保护；常规模式按温度分级降档，连续冷却 15 秒后逐级恢复。", "thermal.disable": "停用软温控降频", "thermal.spoofHint": "默认关闭。仅框架锁会改变系统热状态报告。普通和极致对已识别的计算温区写入 25 °C 并保留独立主传感器。温度伪装会影响其他应用和系统判断。", "thermal.fullOn": "已开启无降档模式（关闭软件降档与自动还原）", "thermal.fullOff": "已关闭无降档模式", "thermal.unlocked": "已解除冷却锁并重新应用", "thermal.managed": "软温控已由本模块接管", "live.locked": "模块已接管温控。场景数按现有文件统计，文件锁状态请查看诊断日志。", "live.unconfirmed": "未确认模块接管，查看温区数量及热表状态。", "feedback.mailSaved": "日志已保存。未能打开邮件应用，可复制邮箱后手动附上文件。", "error.jobTimeout": "后台任务尚未确认完成，请查看状态或模块日志，勿重复提交。", "state.syncingThermal": "正在同步温控表…", "state.reloading": "重载中…", "state.systemDefault": "系统默认", "error.coolerVerify": "背夹设置未通过回读，请核对实时状态", "verdict.bgUnconfirmed": "后台设置未全部确认，请重新读取状态或查看日志", "verdict.bgPendingTitle": "切换待核实", "verdict.coolerUnverified": "已请求全锁，实际频率或休眠状态仍有差异", "verdict.coolerUnverifiedTitle": "背夹全锁未确认", "verdict.waitBgTitle": "等待后台确认", "verdict.bgSlow": "后台同步时间较长，请稍后查看运行状态", "verdict.hotReading": "芯片热点达 {temp} °C，实际降频需结合负载与频率判断。", "verdict.hotReadingTitle": "热点读数偏高", "verdict.vbatSag": "电池电压跌至 {volt}，可能触发 PMIC/BCL 硬件限流；建议充电至 70%+ 后拔充测试。", "verdict.vbatSagTitle": "低电压限流预警", "verdict.socdHigh": "电池亏电指标 {val}，请关注剩余电量。", "verdict.socdHighTitle": "低电量提示", "verdict.lowBatChg": "电量 {pct}% 且正在充电，高负载易叠加快充发热撞墙；日用无碍，持续重负载建议 70%+ 拔充。", "verdict.lowBatChgTitle": "低电量充电提示", "verdict.conflictSuffix": "（可能相关：{list}）", "verdict.kernelScalingTitle": "系统按需调频", "verdict.extConflictTitle": "实际频率上限与目标不同", "verdict.sysLimitTitle": "系统动态限频", "profile.saveDesc": "1.79/2.25G · 冰凉", "profile.balancedDesc": "2.92/3.80G · 日用", "profile.perfDesc": "3.32/4.09G · 稳帧", "profile.extremeDesc": "3.53/4.32G · 满血", "profile.overdriveDescFull": "3.53/4.32G · 4761 · 全锁满血（无降档）", "input.auto": "自动", "profile.queued": "等待切换 · {mode}", "profile.bgUnconfirmedToast": "后台设置未确认，请查看运行状态", "profile.bgSyncing": "{mode} · 后台同步中", "profile.keepCooler": "保留当前狂暴档设置", "temperature.pmic": "PMIC 供电", "battery.voltage": "电池电压", "battery.current": "电池电流", "battery.power": "电池净功率", "battery.socd": "SOCD 读数", "gpu.busy": "GPU 负载", "cooler.submittedLock": "已提交全锁，请核对状态", "cooler.submittedDynamic": "已恢复动态调频", "cooler.badgeLocked": "已全锁", "cooler.badgePending": "待核实", "cooler.badgeOff": "调度已关闭", "cooler.badgeDynamic": "动态满血", "cooler.badgeOdOnly": "仅狂暴可用", "cooler.subLocked": "狂暴默认全核锁满 · 禁深睡 · 禁 IFPC · 建议外接散热背夹", "cooler.subPending": "请求已保存，部分节点尚未达到全锁条件", "cooler.subDynamic": "当前为动态满血。开启后锁定 CPU、GPU 与总线下限。", "cooler.subOdOnly": "切至狂暴档默认开启 · 建议外接散热背夹", "profile.odDescLocked": "3.53/4.32G · 4761 · 背夹全锁", "profile.odDescDynamic": "3.53/4.32G · GPU 1100M · 动态满血", "meter.modeLocked": " · 全锁", "meter.modePending": " · 待核实", "meter.modeDynamic": " · 动态", "meter.gpuLoad": "负载 {pct}%", "meter.tempSpoof": "伪装中 · 电{batt}°", "meter.tempNormal": "电{batt}° · P{pmic}°", "tile.thermal": "热态雷达", "cooler.title": "背夹全锁模式", "common.close": "关闭", "common.cancel": "取消", "error.coolerRestored": "背夹设置失败，已还原并关闭模块"};
+  var zh_cn_default = {"app.theme": "切换深浅色", "master.title": "模块总开关", "master.hint": "应用全部参数，或还原原值", "state.loading": "读取中", "state.restore": "恢复", "tiles.peak": "最高温度", "tiles.memory": "可用内存", "nav.title": "主导航", "nav.performance": "性能", "nav.thermal": "温控", "nav.memory": "内存", "nav.schedule": "调度", "nav.system": "系统", "profile.title": "性能档位", "profile.note": "省电和均衡由系统按需调频。极限保留降档保护。狂暴默认全锁满血且不主动降档，关闭背夹全锁开关可切至动态满血。", "profile.overdrive": "狂暴", "profile.warning": "默认全锁满血且不主动降档；关闭下方背夹全锁开关可切至动态满血。", "cpu.title": "CPU 频率上限", "bus.title": "总线", "thermal.title": "温度与保护", "thermal.peak": "芯片最高温度", "thermal.live": "实时读数", "thermal.chip": "芯片绊线", "thermal.chipHint": "结温上限，越线自动降档", "input.less": "降低", "thermal.chipTrip": "芯片绊线温度", "input.more": "提高", "thermal.skin": "机身绊线", "thermal.skinHint": "外壳温度上限，越线自动降档", "thermal.skinTrip": "机身绊线温度", "thermal.joyose": "抑制 Joyose 云控", "thermal.joyoseHint": "停用 com.xiaomi.joyose 防止游戏限频", "thermal.note": "两条绊线彼此独立（芯片 85–120 °C，机身 45–90 °C），默认值随档位变化。\n开启", "thermal.zones": "软温控温区", "thermal.spoof": "温度伪装", "thermal.tier": "温度伪装档位", "thermal.off": "关闭", "thermal.lock": "仅框架锁", "thermal.normal": "普通", "thermal.max": "极致", "thermal.details": "温度明细", "memory.clean": "内存回收", "memory.live": "内存实况", "memory.action": "温和整理页面缓存与 ZRAM", "memory.note": "仅回收干净页缓存并按 512 MB 分批尝试 ZRAM 回写（内核支持时），不拉高 min_free_kbytes，避免界面卡死。", "scheduler.title": "调度器", "scheduler.walt": "WALT 提频", "system.appearance": "界面外观", "glass.title": "液态玻璃", "glass.hint": "开启光学折射底栏、晶莹水滴开关与弹性动效", "system.status": "运行状态", "system.actions": "操作", "log.open": "查看模块日志", "log.export": "导出完整诊断日志 TXT", "system.restore": "恢复已记录的原值", "log.note": "导出的 TXT 包含 10 节诊断数据和筛选过的日志。分享前请检查文件内容，确认没有个人信息。", "log.query": "搜索关键字…", "log.search": "搜索日志", "log.rows": "日志行数", "log.short": "200 行", "log.long": "500 行", "log.all": "全部", "log.test": "运行体检", "log.copy": "复制", "log.txt": "导出 TXT", "log.clear": "清空", "system.note": "小米平板 8 Pro 专用 · 温控归属、温度伪装与保护状态请以温控页为准。", "help.title": "参数说明", "cpu.max0": "小核上限", "help.max0": "6 个小核允许跑到的最高频率，3532800 即 3.53 GHz。\n模块接管时守护会双通道主动顶住上限。", "cpu.max6": "大核上限", "help.max6": "两个大核的性能天花板，4320000 即 4.32 GHz 满血。\n模块接管时守护会双通道主动顶住上限。", "cpu.min0": "小核底频", "help.min0": "6 个小核允许掉到的最低频率。\n设为 3532800 即全天候锁死小核满频。", "cpu.min6": "大核底频", "help.min6": "两个大核允许掉到的最低频率。\n设为 4320000 即全天候锁死大核满频，游戏零爬频延迟。", "cpu.both": "两簇同时生效", "help.governor": "决定 CPU 频率调度策略。\n**performance**：背夹全锁使用该策略。\n**walt**：按负载窗口预测提频。\n**schedutil**：按利用率线性调频。", "gpu.level": "GPU 性能档位", "gpu.levelHint": "0 = 1100 MHz，数字越大上限越低", "help.gpuLevel": "GPU 最高能用到第几档，0 档 = 1100 MHz 满血。\n**0 是最快档**，数字越大上限越低。守护会主动清除 GPU 热锁存。", "gpu.min": "GPU 最低档位", "gpu.minHint": "0 = 锁死 1100 MHz", "help.gpuMin": "GPU 允许掉到的最低性能档位。\n设为 **0** 即把 GPU 死锁在 1100 MHz 最高档不掉频。", "gpu.idle": "GPU 空闲计时", "gpu.idleHint": "越大越不容易降频", "help.idle": "GPU 空闲多久后才允许降频（微秒）。\n调大可保持渲染间隙高频，背夹全锁时设为 10000000。", "gpu.ifpc": "GPU 空闲省电 IFPC", "gpu.ifpcHint": "控制帧间低功耗状态", "help.ifpc": "允许 GPU 在帧间进入低功耗状态。背夹全锁开启时关闭此功能。", "bus.ddr": "DDR 下限", "bus.votes": "memlat / bwmon 投票", "help.ddr": "内存带宽的保底频率，4761000 是 LPDDR5X 规格上限。", "bus.llcc": "LLCC 下限", "help.llcc": "最后一级缓存保底频率，1211000 为满频。", "mem.min": "最小空闲内存", "help.free": "内核为紧急分配预留的内存水位（KB），防杀后台的第一道防线。\n**调大**：更抗内存峰值冲击，降低桌面被系统回收的概率。\n**代价**：可直接分配的常规内存变少。\n8 GB 机型不建议低于默认值。", "mem.frag": "碎片阈值", "help.frag": "内存碎片到什么程度就触发整理（0-1000），卡顿和它有关。\n**调低**：更早整理碎片，大块内存分配更容易成功。\n**代价**：后台多花一点 CPU。\n配合「后台压缩」一起看，两个都是让大块分配不卡的手段。", "mem.compact": "后台压缩", "help.compact": "后台空闲时整理内存的积极程度（0-100）。\n**调高**：前台分配大块内存时的卡顿越少，游戏加载更稳。\n**调太高**：后台一直干活，常驻耗电。\n建议幅度 5-10 步地试，感知到卡顿再加。", "mem.ttl": "MGLRU 最短驻留", "help.ttl": "新调入的内存页在这个时间内保证不被回收（毫秒）。\n**调大**：游戏资源等缓存不被反复丢弃重读，切后台回来不重载。\n**内存紧张时调太大**：可回收页变少，反而更容易杀后台。\n保持默认即可，切换重载明显才加。", "sched.slice": "基础时间片", "help.slice": "每个任务在一个窗口内被评估负载的时长（纳秒），影响频率升降的脾气。\n**调大**：负载统计更平滑，频率升降更保守、更省电。\n**调小**：响应更快，但更容易抖动。\n一般不动它。", "sched.migration": "迁移代价", "help.migration": "任务跨核迁移的虚拟代价，调度器据此决定挪不挪核。\n**调大**：少挪核，缓存命中率更高，重载更稳。\n**调小**：更积极挑空闲核，响应快。\n大小核切换频繁的场景（游戏+后台下载）影响最明显。", "sched.foreground": "前台最低提升", "help.foreground": "前台任务最低按多少利用率给频（0-100），**「跟手」的主要开关**。\n设 40 = 调度器把前台当作至少 40% 的负载来喂频率。\n**调高**：冷启动、滑动提频更快更稳，更耗电。\n**调低**：省电，但轻负载会觉得「肉」。", "sched.background": "后台频率上限", "help.background": "后台任务最多按多少利用率给频（0-100）。\n**压低**：后台下载/同步的负载信号被截断，不再抢前台的性能。\n附带省电，后台任务只是变慢、不会被杀。\n前台流畅度受后台干扰时先动这里。", "sched.rt": "RT 最低提升", "help.rt": "实时（RT）线程的最低利用率下限，普通 uclamp 管不到它们。\nRT 线程是音频、触控这类「不能卡」的关键路径。\n**调高**：这类线程响应更有保障，代价是整体功耗。\n一般保持默认，除非明确在调音频/触控延迟。", "walt.input": "触摸提频时长", "help.input": "手指落屏后强制提频的持续时间（毫秒）。狂暴档默认 1000 ms。", "walt.ed": "ED 提频", "help.ed": "事件到来时的额外负载注入比例。狂暴档拉满 100。", "walt.threshold": "大核上迁阈值", "help.threshold": "负载超过该百分比即迁移到大核。越低越激进，狂暴档默认 25，极限档默认 35。", "walt.sleep": "禁用 CPU 深睡", "help.sleep": "禁止 CPU 进入深睡省电状态，消除高帧游戏唤醒微卡顿。", "system.watchdog": "看门狗超时", "system.timeout": "system_server 被杀阈值", "help.watchdog": "system_server 连续无响应多久判定为系统僵死（毫秒）。\n仅用于辅助抓取卡死现场，不影响日常性能或温控。\n一般保持默认即可，无需手动调整。", "system.refresh": "刷新率", "help.refresh": "屏幕刷新率（Hz），144 只在支持的应用里生效。\n**省电选 60/120，流畅选 144**：系统灭屏或省电时会自动回落。\n写入系统设置数据库；部分 ROM 会在息屏时静默改回，属系统行为。", "error.busy": "有其他操作正在执行，请稍后重试", "error.guard": "守护进程不可用，请检查状态", "error.rom": "当前系统或预设不支持热表接管", "error.disabled": "模块已禁用", "error.cooling": "保护中，等待有效温度持续回落后再调整", "error.config": "配置保存失败", "error.apply": "应用失败，已进入保护状态", "error.restore": "恢复未完成，请检查日志并重试", "error.table": "热表未确认生效，已请求恢复", "error.key": "未知参数", "error.number": "不是有效数字", "error.range": "超出允许范围", "error.write": "写入被内核拒绝", "error.governor": "不支持该调度器", "error.reject": "内核未接受该调度器", "error.master": "模块处于关闭状态，请先打开总开关", "error.spoof": "伪装应用失败：温区分类为空", "error.value": "取值不合法", "error.missing": "缺少参数", "error.export": "日志导出失败，请检查存储权限", "error.partial": "部分参数未生效，请查看日志", "error.readback": "写入未生效（读回 {value}）", "error.failed": "写入失败 ", "input.accepted": "内核只接受 ", "input.skipped": "已应用，部分可选节点被跳过", "input.unknown": "写入结果未确认", "input.aligned": "已对齐到可用频点 ", "input.info": " 说明", "input.decrease": " 减少", "input.increase": " 增加", "input.failed": "未写入", "input.rounded": "已对齐", "input.clamped": "被钳制", "input.applied": "已生效", "status.normal": "正常运行", "desc.normal": "频率上限保持设定值，守护进程运行中。", "status.hot": "接近绊线", "desc.hot": "温度接近绊线，过热时将降档或还原。", "status.pending": "还原未完成", "desc.pending": "请重试还原并检查失败日志。", "status.drift": "上限偏离设定", "desc.drift": "实际频率上限高于设定，请核对运行状态。", "status.sensors": "温度读数不完整", "desc.sensors": "请检查 CPU、GPU、DDR 和辅助温区读数。", "status.tripped": "保护已触发", "desc.tripped": "保护已触发，可等待降温回升或在温控页一键解除。", "status.off": "已关闭", "desc.off": "已执行还原并恢复记录的原值。", "desc.disabled": "请在 KernelSU 管理器中启用本模块。", "status.dead": "守护未运行", "desc.dead": "守护进程不在，频率将被系统逐步压回。", "status.partial": "部分参数未生效", "desc.partial": "实际上限低于设定值，正在被系统调整。", "status.spoof": "保护降级中", "desc.spoof": "热状态显示可能偏离真实温度，请留意独立传感器与机身读数。", "action.restart": "重启守护", "action.retry": "重新应用", "action.disable": "还原并关闭", "error.incomplete": "状态不完整，请检查设备节点。", "profile.save": "省电", "profile.balanced": "均衡", "profile.extreme": "极限", "error.sensors": "温控服务或关键读数不可用，无法确认状态。", "live.ceiling": "，当前上限 ", "live.cooling": "过温降档中（", "live.stage": "级）", "live.recover": "，温度回落会自动升回。", "live.partial": "部分参数未生效，请查看日志。", "live.target": "设定 ", "live.actual": " GHz，实际上限 ", "live.missing": "内核无此节点", "live.disabled": "已停用 ", "live.zones": " 个温区 · 热表 ", "live.scenes": " 场景", "live.kernel": "系统温控下仅可选择关闭或仅框架锁", "live.framework": "仅框架锁 · 不损失任何传感器读数 · 框架锁", "live.on": "已上", "live.off": "未上", "live.active": "生效中 ", "live.chipTrip": " 个温区 · 芯片绊线", "live.retained": "依赖保留读数", "live.part": "部分有效", "live.lock": " · 框架锁", "live.inactive": "未启用", "live.peak": "芯片最高", "live.board": " · 主板代用 ", "live.surface": " · 辅助温区 ", "live.battery": "° · 电池 ", "temperature.cpu": "CPU 结温", "temperature.gpu": "GPU 温度", "temperature.board": "主板代用", "temperature.skin": "辅助温区", "temperature.total": "主板综合", "temperature.battery": "电池", "memory.free": "空闲", "memory.available": "可用", "memory.cma": "CMA 空闲", "live.gov0": "小核调度", "live.gov6": "大核调度", "live.gpuMax": "GPU 上限", "live.gpuMin": "GPU 底频", "live.stopped": "未运行", "live.drift": "偏离 ", "live.absent": "缺读数 ", "live.match": "10 项策略一致", "state.title": "状态", "state.enabled": "已开启", "state.disabled": "被禁用", "state.guard": "守护进程", "state.stopped": "已停止", "state.pid": "运行中 (pid {value})", "state.table": "热表", "state.unconfirmed": "未确认接管", "state.scenes": "场景热表数", "state.count": " 张", "state.verify": "狂暴目标核对", "state.lock": "sconfig 锁", "state.running": "运行中", "state.cpuMin": "CPU 底频", "state.zones": "温区", "state.zoneOff": " 已停用", "state.gpuThermal": "GPU 热限档", "state.gpuMin": "GPU 最低档", "state.level": "（档位 {value}）", "state.gpuMax": "GPU 硬顶", "state.target": "降档目标", "state.none": "无", "state.trip": "温度绊线", "state.tier": "伪装档位", "state.ufs": "UFS 寿命", "state.blocks": "（保留块 {value}）", "state.conflicts": "冲突模块", "state.units": " 个（{value}）", "state.check": "见体检", "state.empty": "未发现", "state.failed": "读取状态失败", "theme.light": "切换到浅色", "theme.dark": "切换到深色", "profile.spec": "3.53/4.32G · 4761 · 全锁无降档", "profile.lock": " · 全锁无降档", "profile.partial": "已切档，部分参数未生效", "action.busy": "处理中", "action.restored": "已还原并关闭，重新开启仍需满足冷却条件", "action.applied": "已重新应用全部参数", "master.apply": "正在应用…", "master.restore": "正在还原…", "master.applying": "正在应用全部参数…", "master.restoring": "正在还原原值…", "master.only": "本次仅执行还原，模块仍关闭", "master.partial": "已开启，部分参数未生效", "master.default": "应用到设备，或还原原值", "master.done": "已应用到设备", "master.reset": "已执行还原", "master.off": "已关闭并恢复原值", "thermal.joyOff": "已停用 Joyose 云控", "thermal.joyOn": "已恢复 Joyose", "memory.cleaning": "整理中…", "memory.freed": "整理完成，释放约 ", "memory.cleaned": "整理完成", "thermal.system": "软温控已交还系统", "spoof.off": "温度伪装已关闭，全部温区恢复真实读数", "spoof.lock": "仅框架锁：系统看到热状态正常，内核温控不受影响", "spoof.normal": "普通伪装已请求，请核对有效数量", "spoof.max": "极致伪装已请求，部分温度不可观测", "spoof.changed": "已切换", "filter.error": "异常", "filter.restore": "还原", "filter.down": "降档", "filter.guard": "守护", "filter.apply": "应用", "filter.spoof": "伪装", "log.diag": "10 节运行体检", "log.noDiag": "(没有匹配的体检结果)", "log.empty": "(该过滤条件下没有日志行)", "log.nothing": "当前没有可复制的内容", "log.copied": "已复制当前内容", "log.copyError": "复制失败，请使用导出 TXT", "log.copyDone": "已复制当前", "log.result": "体检结果", "log.title": "日志", "log.exported": "诊断文件已保存，分享前请检查内容 · ", "log.error": "导出失败：", "log.download": "已触发浏览器 TXT 下载", "log.live": "实时", "log.confirm": "再点确认", "log.clearError": "清空失败：", "log.cleared": "日志已清空", "action.confirm": "再点一次确认还原", "glass.simple": "已切换为轻量磨砂外观", "glass.on": "已开启液态玻璃", "glass.off": "已关闭液态玻璃，切换为轻量外观", "cpu.note": "输入框显示目标上限。系统温控或模块降档可能降低实际上限，瞬时频率随负载变化。", "lang.title": "语言", "lang.auto": "跟随系统", "input.bounds": "请输入 {min} 到 {max} 之间的整数", "profile.changedTo": "已切换到{mode}", "profile.switchingTo": "正在切换到{mode}…", "profile.savedOff": "已保存{mode}，总开关仍关闭", "live.chipAt": "芯片 {temp} °C，绊线 {limit} °C", "live.skinAt": "机身 {temp} °C，绊线 {limit} °C", "log.rowsTotal": "共 {count} 行", "thermal.setValue": "{label}已设为 {temp} °C", "feedback.title": "反馈问题", "feedback.quick": "反馈问题", "feedback.hint": "点「给作者写邮件」，我会把最近的日志填进草稿，并尝试附上完整 TXT。", "feedback.privacy": "发送前请检查内容。只有你点发送，作者才会收到。", "feedback.busy": "正在整理日志…", "feedback.again": "重新导出", "feedback.ready": "日志已保存", "feedback.downloads": "打开下载目录", "feedback.noFolder": "请在文件管理器的「下载」中查找。", "feedback.mail": "给作者写邮件 ↗", "feedback.copyMail": "复制邮箱", "feedback.copyRepo": "复制链接", "feedback.copied": "已复制", "feedback.failed": "请长按复制", "feedback.unavailable": "无法打开应用，请复制地址后手动打开。", "feedback.attached": "已请求添加日志和附件，请在草稿中检查。", "feedback.inline": "已请求把最近的日志填入正文，未附加文件。", "log.other": "其他 {count}", "error.gpuThermal": "GPU 热限制生效或状态不可用，请稍后重试。", "easter.rose1": "给冰冷的硅片，留一朵不开在参数里的花。", "easter.rose2": "这朵花不吃 CPU，也不触发温控。", "easter.rose3": "点再快也不会解锁隐藏的 5.0 GHz。", "easter.rose4": "好吧，全核锁满的时候，至少这里还是 25 °C。", "easter.rose5": "PianoMax · 一朵写给 piano 的玫瑰 · by 夜", "thermal.full": "无降档模式", "thermal.fullHint": "关闭全部软件降档与自动还原，仅剩硬件断电保护", "thermal.unlock": "解除冷却锁并重新应用", "thermal.warning": "后，模块会关闭软件分级降档及芯片/机身/DDR/传感器/OOM 自动还原，仅依赖芯片自身硬件级过热断电保护；常规模式按温度分级降档，连续冷却 15 秒后逐级恢复。", "thermal.disable": "停用软温控降频", "thermal.spoofHint": "默认关闭。仅框架锁会改变系统热状态报告。普通和极致对已识别的计算温区写入 25 °C 并保留独立主传感器。温度伪装会影响其他应用和系统判断。", "thermal.fullOn": "已开启无降档模式（关闭软件降档与自动还原）", "thermal.fullOff": "已关闭无降档模式", "thermal.unlocked": "已解除冷却锁并重新应用", "thermal.managed": "软温控已由本模块接管", "live.locked": "模块已接管温控。场景数按现有文件统计，文件锁状态请查看诊断日志。", "live.unconfirmed": "未确认模块接管，查看温区数量及热表状态。", "feedback.mailSaved": "日志已保存。未能打开邮件应用，可复制邮箱后手动附上文件。", "error.jobTimeout": "后台任务尚未确认完成，请查看状态或模块日志，勿重复提交。", "state.syncingThermal": "正在同步温控表…", "state.reloading": "重载中…", "state.systemDefault": "系统默认", "error.coolerVerify": "背夹设置未通过回读，请核对实时状态", "verdict.bgUnconfirmed": "后台设置未全部确认，请重新读取状态或查看日志", "verdict.bgPendingTitle": "切换待核实", "verdict.coolerUnverified": "已请求全锁，实际频率或休眠状态仍有差异", "verdict.coolerUnverifiedTitle": "背夹全锁未确认", "verdict.waitBgTitle": "等待后台确认", "verdict.bgSlow": "后台同步时间较长，请稍后查看运行状态", "verdict.hotReading": "芯片热点达 {temp} °C，实际降频需结合负载与频率判断。", "verdict.hotReadingTitle": "热点读数偏高", "verdict.vbatSag": "电池电压跌至 {volt}，可能触发 PMIC/BCL 硬件限流；建议充电至 70%+ 后拔充测试。", "verdict.vbatSagTitle": "低电压限流预警", "verdict.socdHigh": "电池亏电指标 {val}，请关注剩余电量。", "verdict.socdHighTitle": "低电量提示", "verdict.lowBatChg": "电量 {pct}% 且正在充电，高负载易叠加快充发热撞墙；日用无碍，持续重负载建议 70%+ 拔充。", "verdict.lowBatChgTitle": "低电量充电提示", "verdict.conflictSuffix": "（可能相关：{list}）", "verdict.kernelScalingTitle": "系统按需调频", "verdict.extConflictTitle": "实际频率上限与目标不同", "verdict.sysLimitTitle": "系统动态限频", "profile.saveDesc": "1.79/2.25G · 冰凉", "profile.balancedDesc": "2.92/3.80G · 日用", "profile.perfDesc": "3.32/4.09G · 稳帧", "profile.extremeDesc": "3.53/4.32G · 满血", "profile.overdriveDescFull": "3.53/4.32G · 4761 · 全锁满血（无降档）", "input.auto": "自动", "profile.queued": "等待切换 · {mode}", "profile.bgUnconfirmedToast": "后台设置未确认，请查看运行状态", "profile.bgSyncing": "{mode} · 后台同步中", "profile.keepCooler": "保留当前狂暴档设置", "temperature.pmic": "PMIC 供电", "battery.voltage": "电池电压", "battery.current": "电池电流", "battery.power": "电池净功率", "battery.socd": "SOCD 读数", "gpu.busy": "GPU 负载", "cooler.submittedLock": "已提交全锁，请核对状态", "cooler.submittedDynamic": "已恢复动态调频", "cooler.badgeLocked": "已全锁", "cooler.badgePending": "待核实", "cooler.badgeOff": "调度已关闭", "cooler.badgeDynamic": "动态满血", "cooler.badgeOdOnly": "仅狂暴可用", "cooler.subLocked": "狂暴默认全核锁满 · 禁深睡 · 禁 IFPC · 建议外接散热背夹", "cooler.subPending": "请求已保存，部分节点尚未达到全锁条件", "cooler.subDynamic": "当前为动态满血。开启后锁定 CPU、GPU 与总线下限。", "cooler.subOdOnly": "切至狂暴档默认开启 · 建议外接散热背夹", "profile.odDescLocked": "3.53/4.32G · 4761 · 背夹全锁", "profile.odDescDynamic": "3.53/4.32G · GPU 1100M · 动态满血", "meter.modeLocked": " · 全锁", "meter.modePending": " · 待核实", "meter.modeDynamic": " · 动态", "meter.gpuLoad": "负载 {pct}%", "meter.tempSpoof": "伪装中 · 电{batt}°", "meter.tempNormal": "电{batt}° · P{pmic}°", "tile.thermal": "热态雷达", "cooler.title": "背夹全锁模式", "common.close": "关闭", "common.cancel": "取消", "error.coolerRestored": "背夹设置失败，已还原并关闭模块", "verdict.extLock444": "外部 0444 抢频（{count} 次）", "verdict.multiIssues": "同时检测到多项异常", "feedback.share": "分享日志文件", "master.offHint": "模块总开关当前已关闭，打开后可实时微调下方参数（性能档位可预先切换）", "profile.odDescDefault": "3.53/4.32G · 4761 · 默认背夹全锁"};
 
   // module/webroot/locales/index.json
   var locales_default = [{"code":"zh_cn","nativeName":"简体中文","englishName":"Simplified Chinese","region":"中国大陆","zh":"简体中文","tag":"zh-CN","dir":"ltr","category":"standard"},{"code":"zh_tw","nativeName":"繁體中文","englishName":"Traditional Chinese","region":"台灣","zh":"繁体中文","tag":"zh-TW","dir":"ltr","category":"regional"},{"code":"en_us","nativeName":"English","englishName":"English","region":"United States","zh":"英语","tag":"en-US","dir":"ltr","category":"standard"},{"code":"lzh","nativeName":"文言文","englishName":"Classical Chinese","region":"華夏","zh":"文言文","tag":"lzh","dir":"ltr","category":"classical"},{"code":"en_pt","nativeName":"Pirate Speak","englishName":"Pirate English","region":"Seven Seas","zh":"海盗语","tag":"en","dir":"ltr","category":"fun"}];
@@ -1521,9 +1617,10 @@ nav.dock{bottom:calc(12px + var(--sab))!important}
   function setVerdict(key, override, title) {
     var box = document.getElementById("verdict");
     var v = VERDICTS[key] || VERDICTS.on;
-    box.className = "verdict" + (v.cls ? " " + v.cls : "");
-    document.getElementById("vTitle").textContent = title || v.title;
-    document.getElementById("vDesc").textContent = override || v.desc;
+    var cls = "verdict" + (v.cls ? " " + v.cls : "");
+    if (box.className !== cls) box.className = cls;
+    setText("vTitle", title || v.title);
+    setText("vDesc", override || v.desc);
     var act = document.getElementById("vAct");
     document.getElementById("vReport").hidden = !["pending", "tripped", "sensors", "dead", "nocpu", "issue"].includes(key);
     var needsRestore = key === "pending" || key === "tripped" || key === "sensors";
@@ -1531,10 +1628,84 @@ nav.dock{bottom:calc(12px + var(--sab))!important}
     if (fixable) act.dataset.command = needsRestore ? "restore" : "apply";
     else delete act.dataset.command;
     act.hidden = !fixable;
-    act.textContent = key === "dead" ? tr("action.restart") : key === "nocpu" ? tr("action.retry") : tr("action.disable");
+    setText("vAct", key === "dead" ? tr("action.restart") : key === "nocpu" ? tr("action.retry") : tr("action.disable"));
+  }
+  // Both piano status providers report raw battery/current_now (positive on discharge).
+  // The signed values below are from the battery's perspective. USB presence says nothing about net flow.
+  function batteryFlow(d) {
+    var raw = /^-?\d+$/.test(String(d.bat_ma)) ? Number(d.bat_ma) : NaN;
+    var magnitude = /^\d+(?:\.\d+)?$/.test(String(d.pwr_w)) ? Number(d.pwr_w) : NaN;
+    var ma = /^discharging$/i.test(d.bat_status) ? -Math.abs(raw) : -raw;
+    var sign = ma > 0 ? "+" : ma < 0 ? "-" : "";
+    return {
+      ma: Number.isFinite(ma) ? sign + Math.abs(ma) : "",
+      watts: magnitude === 0 ? "0.0" : sign && Number.isFinite(magnitude) ? sign + magnitude.toFixed(1) : "",
+      magnitude: magnitude,
+      charging: ma > 0,
+      direction: ma > 0 ? 1 : ma < 0 ? -1 : 0
+    };
+  }
+  function meterLabels() {
+    switch (locale.lang.code) {
+      case "zh_cn": return ["净放电", "净充电", "调度相关项（仅供排查）"];
+      case "zh_tw": return ["淨放電", "淨充電", "調度相關項（僅供排查）"];
+      case "lzh": return ["放電", "充電", "調度相關項（供查）"];
+      default: return ["Discharging", "Charging", "Tuning candidates (unverified)"];
+    }
   }
   function renderVerdict(d, th, ts, tripC, tripS) {
     var _keepBgCount = false;
+    var tagsEl = document.getElementById("vTags");
+    var issueTags = [];
+    var ext444 = parseInt(d.ext_lock_444, 10) || 0;
+    // The full scan lists possible tuning tools, not evidence of which process wrote a node.
+    var charging = batteryFlow(d).charging;
+    if (d.state === "on" && d.guard !== "down") {
+      if (!isNaN(th) && th >= 98) issueTags.push({ cls: "bad", text: tr("verdict.hotReadingTitle") + " " + th + "°C", jump: "pTherm" });
+      var vMv = parseInt(d.bat_mv, 10);
+      if (!isNaN(vMv) && vMv > 0 && vMv < 3600) issueTags.push({ cls: "bad", text: tr("verdict.vbatSagTitle") + " " + (vMv / 1000).toFixed(2) + "V", jump: "pTherm" });
+      var bPct = parseInt(d.bat_pct, 10);
+      if (!isNaN(bPct) && bPct < 20 && charging) issueTags.push({ cls: "warn", text: tr("verdict.lowBatChgTitle") + " " + bPct + "%", jump: "pTherm" });
+      if (ext444 > 0) issueTags.push({ cls: "bad", text: tr("verdict.extLock444", { count: ext444 }), jump: "diag" });
+    }
+    var multiple = issueTags.length >= 2 || ext444 > 0;
+    var covered = d.cooler_lock === "1" && !lockVerified(d) || /^unconfirmed:/.test(d.bgsync || "") ||
+      d.thermald !== "running" || /^pending:/.test(d.bgsync || "") || d.sensors_valid === "0";
+    var tagKey = (multiple || covered) && issueTags.length ? JSON.stringify(issueTags) : "";
+    if (tagsEl && tagsEl._tagKey !== tagKey) {
+      tagsEl._tagKey = tagKey;
+      tagsEl.textContent = "";
+      if (tagKey) {
+        issueTags.forEach(function(it) {
+          var b = el(it.jump ? "button" : "span", "v-tag " + it.cls + (it.jump ? " tap" : ""), it.text);
+          if (it.jump) {
+            b.type = "button";
+            b.addEventListener("click", function() {
+              if (it.jump === "diag") {
+                var navBtn = document.querySelector('#dockNav [data-p="pSys"]');
+                if (navBtn) navBtn.click();
+                var box = document.getElementById("logBox");
+                if (box && box.hidden) {
+                  var btnLog = document.getElementById("btnLog");
+                  if (btnLog) btnLog.click();
+                }
+                setTimeout(function() {
+                  var diagBtn = document.getElementById("logModeDiag");
+                  if (diagBtn && diagBtn.getAttribute("aria-pressed") !== "true") diagBtn.click();
+                }, 80);
+              } else {
+                var tabBtn = document.querySelector('#dockNav [data-p="' + it.jump + '"]');
+                if (tabBtn) tabBtn.click();
+              }
+            });
+          }
+          tagsEl.appendChild(b);
+        });
+        tagsEl.hidden = false;
+      } else {
+        tagsEl.hidden = true;
+      }
+    }
     if (d.restore_pending === "1") setVerdict("pending");
     else if (d.state === "disabled") setVerdict("disabled");
     else if (d.state === "off") setVerdict("off");
@@ -1564,7 +1735,7 @@ nav.dock{bottom:calc(12px + var(--sab))!important}
       setVerdict("hot", tr("verdict.vbatSag", { volt: vb }), tr("verdict.vbatSagTitle"));
     } else if (d.hw_warn === "socd_high") {
       setVerdict("hot", tr("verdict.socdHigh", { val: d.socd_val }), tr("verdict.socdHighTitle"));
-    } else if (d.hw_warn === "low_bat_chg") {
+    } else if (d.hw_warn === "low_bat_chg" && charging) {
       setVerdict("hot", tr("verdict.lowBatChg", { pct: d.bat_pct }), tr("verdict.lowBatChgTitle"));
     } else if (Number(d.t_ddr) >= (Number(d.trip_ddr) || 90) - 5) {
       setVerdict("hot", "DDR " + d.t_ddr + " °C / " + ((Number(d.trip_ddr) || 90) + " °C"));
@@ -1576,15 +1747,12 @@ nav.dock{bottom:calc(12px + var(--sab))!important}
       var t0 = parseInt(d.max0, 10), t6 = parseInt(d.max6, 10);
       var g0 = parseInt(d.p_target ? d.p_target.split(" ")[0] : "3532800", 10);
       var g6 = parseInt(d.p_target ? d.p_target.split(" ")[1] : "4320000", 10);
-      var hasConflict = Number(d.conflict_n) > 0 && d.conflicts;
       if (t0 > g0 || t6 > g6 || /^[0-9]+$/.test(d.gpu_lvl) && /^[0-9]+$/.test(d.p_gpu) && Number(d.gpu_lvl) < Number(d.p_gpu)) {
-        setVerdict("drift", hasConflict ? tr("desc.drift") + tr("verdict.conflictSuffix", { list: d.conflicts }) : undefined);
+        setVerdict("drift");
       } else if (!isNaN(t0) && t0 < g0 || !isNaN(t6) && t6 < g6) {
         var freqDesc = tr("live.target") + (g0 / 1e6).toFixed(2) + " / " + (g6 / 1e6).toFixed(2) + tr("live.actual") + (t0 / 1e6).toFixed(2) + " / " + (t6 / 1e6).toFixed(2) + " GHz";
-        if (d.zones === "kernel" && !hasConflict) {
+        if (d.zones === "kernel") {
           setVerdict("on", freqDesc, tr("verdict.kernelScalingTitle"));
-        } else if (hasConflict) {
-          setVerdict("drift", freqDesc + tr("verdict.conflictSuffix", { list: d.conflicts }), tr("verdict.extConflictTitle"));
         } else {
           setVerdict("drift", freqDesc, tr("verdict.sysLimitTitle"));
         }
@@ -1829,12 +1997,12 @@ nav.dock{bottom:calc(12px + var(--sab))!important}
   function toast(msg, bad, ms) {
     var el2 = document.getElementById("toast");
     el2.textContent = msg;
-    el2.className = bad ? "show bad" : "show";
+    var level = bad === "warn" ? "warn" : (bad ? "bad" : "");
+    el2.className = level ? "show " + level : "show";
     clearTimeout(toastT);
     toastT = setTimeout(function() {
       el2.className = "";
-    }, ms == null ? bad ? 3400 : 1600 : ms);
-
+    }, ms == null ? (level === "bad" ? 3400 : level === "warn" ? 2800 : 1600) : ms);
   }
 
   // frontend/components/controls.js
@@ -1910,7 +2078,16 @@ nav.dock{bottom:calc(12px + var(--sab))!important}
       }
       var next = clamp(cur + d * p.step);
       input.value = String(next);
-      commit(row, next);
+      row._pendingVal = next;
+      row._dirty = true;
+      clearTimeout(row._nudgeT);
+      row._nudgeT = setTimeout(function() {
+        var v = row._pendingVal;
+        row._pendingVal = null;
+        row._nudgeT = null;
+        row._dirty = false;
+        if (v != null) commit(row, v);
+      }, 300);
     }
     minus.addEventListener("click", function() {
       nudge(-1);
@@ -1932,6 +2109,15 @@ nav.dock{bottom:calc(12px + var(--sab))!important}
       }
     });
     input.addEventListener("blur", function() {
+      if (row._nudgeT) {
+        clearTimeout(row._nudgeT);
+        row._nudgeT = null;
+        var pv = row._pendingVal;
+        row._pendingVal = null;
+        row._dirty = false;
+        if (pv != null) commit(row, pv);
+        return;
+      }
       var edited = row._dirty;
       row._dirty = false;
       if (!edited || input.value === row._initial) return;
@@ -2039,7 +2225,7 @@ nav.dock{bottom:calc(12px + var(--sab))!important}
           row._input.placeholder = tr("input.auto");
           return;
         }
-        row._input.placeholder = "";
+        if (row._input.placeholder) row._input.placeholder = "";
       }
       if (p.live === "p_watchdog" && (raw === "null" || raw === "")) {
         if (row._input) {
@@ -2053,24 +2239,28 @@ nav.dock{bottom:calc(12px + var(--sab))!important}
       }
       if (p.optional && row._input && Object.prototype.hasOwnProperty.call(d, p.live)) {
         var missing = raw === "";
-        row._input.disabled = missing;
+        if (row._input.disabled !== missing) row._input.disabled = missing;
         var stepBtns = row.querySelectorAll(".step button");
-        for (var sb = 0; sb < stepBtns.length; sb++) stepBtns[sb].disabled = missing;
+        for (var sb = 0; sb < stepBtns.length; sb++) {
+          if (stepBtns[sb].disabled !== missing) stepBtns[sb].disabled = missing;
+        }
         if (missing) {
           row._input.value = "";
           row._input.placeholder = tr("live.missing");
           return;
         }
-        row._input.placeholder = "";
+        if (row._input.placeholder) row._input.placeholder = "";
       }
       if (row._input && !row._dirty && raw !== void 0 && raw !== "") {
-        row._input.value = fmtNum(raw);
+        var text = fmtNum(raw);
+        if (row._input.value !== text) row._input.value = text;
       }
-      if (row._sel && raw) {
+      if (row._sel && raw && row._sel.value !== raw) {
         row._sel.value = raw;
       }
       if (row._sw && raw !== void 0 && raw !== "") {
-        row._sw.checked = parseInt(raw, 10) === 1;
+        var checked = parseInt(raw, 10) === 1;
+        if (row._sw.checked !== checked) row._sw.checked = checked;
       }
     });
   }
@@ -2225,6 +2415,7 @@ nav.dock{bottom:calc(12px + var(--sab))!important}
     });
   }
   function pickProfile(key, label, btn) {
+    if (state.motionGlass) state.motionGlass();
     // Latest-wins single-slot queue: never drop rapid taps during an in-flight switch.
     markProfile(key);
     if (state.profileBusy || activeWrites) {
@@ -2245,6 +2436,7 @@ nav.dock{bottom:calc(12px + var(--sab))!important}
     if (notice) { notice.hidden = false; progress(); }
     var progressTimer = setInterval(progress, 1000);
     device.profile(key).then(function(r) {
+      if (state.motionGlass) state.motionGlass();
       clearInterval(progressTimer);
       var out = String(r.stdout || "").trim();
       var snapText = cachedSnapText;
@@ -2374,12 +2566,13 @@ nav.dock{bottom:calc(12px + var(--sab))!important}
         [d.skin_source === "board" ? tr("temperature.board") : tr("temperature.skin"), d.t_skin, "°C"]
       ];
       if (d.t_board && d.t_board !== "-") tRows.push([tr("temperature.total"), d.t_board, "°C"]);
+      var flow = batteryFlow(d);
       tRows.push(
         [tr("temperature.battery"), d.t_batt, "°C"],
         [tr("temperature.pmic"), d.t_pmic || "-", "°C"],
         [tr("battery.voltage"), d.bat_mv && d.bat_mv !== "-" ? (Number(d.bat_mv) / 1000).toFixed(3) + " V" : "—"],
-        [tr("battery.current"), d.bat_ma && d.bat_ma !== "-" ? d.bat_ma + " mA" : "—"],
-        [tr("battery.power"), d.pwr_w && d.pwr_w !== "-" ? d.pwr_w + " W" : "—"],
+        [tr("battery.current"), flow.ma ? flow.ma + " mA" : "—"],
+        [tr("battery.power"), flow.watts ? flow.watts + " W" : "—"],
         [tr("battery.socd"), d.socd_val && d.socd_val !== "-" ? d.socd_val : "—"],
         [tr("gpu.busy"), (d.gpu_busy || "0") + "%"],
         [tr("thermal.chip"), tripC, "°C"],
@@ -2427,7 +2620,7 @@ nav.dock{bottom:calc(12px + var(--sab))!important}
             refresh(150, "full");
             return;
           }
-          toast(on ? tr("thermal.fullOn") : tr("thermal.fullOff"), !on ? false : true);
+          toast(on ? tr("thermal.fullOn") : tr("thermal.fullOff"), on ? "warn" : false);
           refresh(600, "full");
         }).catch(function(err) {
           refresh(150, "full");
@@ -2508,7 +2701,7 @@ nav.dock{bottom:calc(12px + var(--sab))!important}
             refresh(300, "full");
             return;
           }
-          toast(TIER_TOAST[tier] || tr("spoof.changed"), tier === "max");
+          toast(TIER_TOAST[tier] || tr("spoof.changed"), tier === "max" ? "warn" : false);
           refresh(900, "full");
         }).catch(function(err) {
           toast(describeErr("err:write", String(err || "")), true);
@@ -2581,7 +2774,18 @@ nav.dock{bottom:calc(12px + var(--sab))!important}
           var d = parseInt(b.getAttribute("data-d"), 10);
           var cur = parseInt(input.value, 10);
           if (isNaN(cur)) cur = cfg.def;
-          push(clamp(cur + d));
+          var next = clamp(cur + d);
+          input.value = String(next);
+          row._pendingVal = next;
+          row._dirty = true;
+          clearTimeout(row._nudgeT);
+          row._nudgeT = setTimeout(function() {
+            var v = row._pendingVal;
+            row._pendingVal = null;
+            row._nudgeT = null;
+            row._dirty = false;
+            if (v != null) push(v);
+          }, 300);
         });
       });
       input.addEventListener("focus", function() {
@@ -2589,6 +2793,15 @@ nav.dock{bottom:calc(12px + var(--sab))!important}
         row._dirty = true;
       });
       input.addEventListener("blur", function() {
+        if (row._nudgeT) {
+          clearTimeout(row._nudgeT);
+          row._nudgeT = null;
+          var pv = row._pendingVal;
+          row._pendingVal = null;
+          row._dirty = false;
+          if (pv != null) push(pv);
+          return;
+        }
         row._dirty = false;
         if (input.value === row._initial) return;
         var v = integerInput(input.value, cfg.min, cfg.max);
@@ -2794,7 +3007,7 @@ nav.dock{bottom:calc(12px + var(--sab))!important}
         [tr("state.trip"), d.d_trip ? d.d_trip.replace(" ", " / ") + " mC" : "-"],
         [tr("state.tier"), d.d_spoof_tier || "-"],
         [tr("state.ufs"), d.ufs_life && d.ufs_life !== "-" ? d.ufs_life + (d.ufs_eol && d.ufs_eol !== "-" ? tr("state.blocks", { value: d.ufs_eol }) : "") : "-"],
-        [tr("state.conflicts"), d.conflict_n !== void 0 ? Number(d.conflict_n) > 0 ? d.conflict_n + tr("state.units", { value: d.conflicts || tr("state.check") }) : tr("state.empty") : "-"]
+        [meterLabels()[2], d.conflict_n !== void 0 ? Number(d.conflict_n) > 0 ? d.conflict_n + tr("state.units", { value: d.conflicts || tr("state.check") }) : tr("state.empty") : "-"]
       ]);
     }
   }
@@ -2847,25 +3060,23 @@ nav.dock{bottom:calc(12px + var(--sab))!important}
     var locked = requested && lockVerified(d);
     var canLock = up && isOd && d.zones === "module";
     if (!sw._pending) {
-      sw.checked = requested;
-      sw.disabled = !canLock;
+      if (sw.checked !== requested) sw.checked = requested;
+      if (sw.disabled !== !canLock) sw.disabled = !canLock;
     }
     card.classList.toggle("locked", locked);
     card.classList.toggle("dim", !canLock);
     if (badge) {
-      badge.textContent = locked ? tr("cooler.badgeLocked") : requested ? tr("cooler.badgePending") : !up ? tr("cooler.badgeOff") : isOd ? (d.zones === "module" ? tr("cooler.badgeDynamic") : tr("live.kernel")) : tr("cooler.badgeOdOnly");
-      badge.className = "cooler-badge" + (locked ? " on" : "");
+      const caption = locked ? tr("cooler.badgeLocked") : requested ? tr("cooler.badgePending") : !up ? tr("cooler.badgeOff") : isOd ? (d.zones === "module" ? tr("cooler.badgeDynamic") : tr("live.kernel")) : tr("cooler.badgeOdOnly");
+      if (badge.textContent !== caption) badge.textContent = caption;
+      const css = "cooler-badge" + (locked ? " on" : "");
+      if (badge.className !== css) badge.className = css;
     }
-    if (sub) {
-      if (locked) sub.textContent = tr("cooler.subLocked");
-      else if (requested) sub.textContent = tr("cooler.subPending");
-      else if (isOd) sub.textContent = tr("cooler.subDynamic");
-      else sub.textContent = tr("cooler.subOdOnly");
-    }
-    var odDesc = document.querySelector('#profRow button[data-k="overdrive"] .d');
-    if (odDesc) {
-      odDesc.textContent = locked ? tr("profile.odDescLocked") : tr("profile.odDescDynamic");
-    }
+    if (sub) setText("coolerSub", tr(locked ? "cooler.subLocked" : requested ? "cooler.subPending" :
+      isOd ? "cooler.subDynamic" : "cooler.subOdOnly"));
+    const odDesc = document.querySelector('#profRow button[data-k="overdrive"] .d');
+    const desc = tr(isOd ? (locked ? "profile.odDescLocked" : "profile.odDescDynamic") :
+      (d.cooler_optout === "1" ? "profile.odDescDynamic" : "profile.odDescDefault"));
+    if (odDesc && odDesc.textContent !== desc) odDesc.textContent = desc;
   }
   function renderMeters(d) {
     var c0 = parseInt(d.cur0, 10), c6 = parseInt(d.cur6, 10);
@@ -2885,20 +3096,22 @@ nav.dock{bottom:calc(12px + var(--sab))!important}
     var bGpu = document.getElementById("bGpu");
     if (bGpu) bGpu.style.width = Math.min(100, Math.max(0, gBusy)) + "%";
     var gpuTile = document.getElementById("gpuTile");
-    if (gpuTile) gpuTile.className = "tile" + (gBusy >= 92 ? " hot" : "");
+    var gpuCls = "tile" + (gBusy >= 92 ? " hot" : "");
+    if (gpuTile && gpuTile.className !== gpuCls) gpuTile.className = gpuCls;
 
-    var pw = d.pwr_w && d.pwr_w !== "-" ? parseFloat(d.pwr_w) : NaN;
-    var ma = parseInt(d.bat_ma, 10);
-    var netChg = !isNaN(ma) ? ma < 0 : String(d.bat_status || "") === "Charging";
-    setText("kPwr", isNaN(pw) ? "—" : (netChg ? "+" : "") + pw.toFixed(1) + "W");
+    var flow = batteryFlow(d), pw = flow.magnitude;
+    var flowing = flow.watts && pw > 0;
+    setText("powerDirection", flowing ? meterLabels()[flow.direction > 0 ? 1 : 0] : tr("battery.power"));
+    setText("kPwr", flow.watts ? flow.watts + "W" : "—");
     var mv = parseInt(d.bat_mv, 10);
     var vStr = isNaN(mv) ? "-" : (mv / 1000).toFixed(2) + "V";
     var pctStr = d.bat_pct && d.bat_pct !== "-" ? d.bat_pct + "%" : "-";
     setText("sPwr", pctStr + " · " + vStr);
     var bPwr = document.getElementById("bPwr");
-    if (bPwr) bPwr.style.width = (isNaN(pw) ? 0 : Math.min(100, Math.round(pw / 25 * 100))) + "%";
+    if (bPwr) bPwr.style.width = (!flow.watts ? 0 : Math.min(100, Math.round(pw / 25 * 100))) + "%";
     var pwrTile = document.getElementById("pwrTile");
-    if (pwrTile) pwrTile.className = "tile" + (!isNaN(mv) && mv < 3600 ? " bad" : !isNaN(pw) && pw >= 18 ? " hot" : "");
+    var pwrCls = "tile" + (!isNaN(mv) && mv < 3600 ? " bad" : !isNaN(pw) && pw >= 18 ? " hot" : flowing && flow.charging ? " chg" : "");
+    if (pwrTile && pwrTile.className !== pwrCls) pwrTile.className = pwrCls;
 
     var th = parseInt(d.t_hot, 10);
     setText("kTemp", isNaN(th) ? "-" : th + "°");
@@ -2937,17 +3150,56 @@ nav.dock{bottom:calc(12px + var(--sab))!important}
     }
     setText("ver", d.version || "");
     var up = d.state === "on";
-    if (!state.masterBusy) document.getElementById("swMaster").checked = up;
+    var master = document.getElementById("swMaster");
+    if (!state.masterBusy && master.checked !== up) master.checked = up;
     var {th,av} = renderMeters(d);
     renderCoolerLock(d, up, isOd);
     var tripC = parseInt(d.trip_c, 10) || 95;
     var tripS = parseInt(d.effective_trip_s || d.trip_s, 10) || 55;
     var ts = parseInt(d.t_skin, 10);
     renderVerdict(d, th, ts, tripC, tripS);
+    if (up) applyMasterGate(true);
     renderRows(d);
     const zones = renderThermal(d, up, th, ts, tripC, tripS);
     renderMemory(d, av);
     renderSystem(d, up, isOd, zones);
+    if (!up) applyMasterGate(false);
+  }
+  function applyMasterGate(up) {
+    ["pPerf", "pTherm", "pMem", "pSched"].forEach(function(id) {
+      var sec = document.getElementById(id);
+      if (!sec) return;
+      var ban = sec.querySelector(":scope > .pm-off-banner");
+      if (!ban) {
+        ban = el("div", "pm-off-banner", tr("master.offHint"));
+        sec.insertBefore(ban, sec.firstChild);
+      } else if (ban.textContent !== tr("master.offHint")) {
+        ban.textContent = tr("master.offHint");
+      }
+      if (ban.hidden !== !!up) ban.hidden = !!up;
+    });
+    var targets = document.querySelectorAll(
+      "#cpuCard input, #cpuCard select, #cpuCard .step button," +
+      "#gpuCard input, #gpuCard select, #gpuCard .step button," +
+      "#busCard input, #busCard select, #busCard .step button," +
+      "#pTherm input, #pTherm select, #pTherm .step button, #spoofSeg button, #btnClearTrip," +
+      "#memCard input, #memCard select, #memCard .step button," +
+      "#schedCard input, #schedCard select, #schedCard .step button," +
+      "#waltCard input, #waltCard select, #waltCard .step button," +
+      "#sysCard input, #sysCard select, #sysCard .step button"
+    );
+    for (var i = 0; i < targets.length; i++) {
+      var elN = targets[i];
+      if (!up) {
+        if (!elN.disabled) {
+          elN.setAttribute("data-off-lock", "1");
+          elN.disabled = true;
+        }
+      } else if (elN.getAttribute("data-off-lock") === "1") {
+        elN.removeAttribute("data-off-lock");
+        elN.disabled = false;
+      }
+    }
   }
 
   // frontend/effects/wave.js
@@ -3057,7 +3309,8 @@ nav.dock{bottom:calc(12px + var(--sab))!important}
       var t = i / 8, p = t * (0.9 + t * (1.06 - 0.96 * t)), r = far * 1.19 * p;
       var theta = (p - 0.5) * 0.43, u = r * Math.cos(theta), v = r * Math.sin(theta);
       edge += i * 12.5 + "%{clip-path:path('" + rimPath(x, y, u, v) + "')}";
-      var motion = CSS.registerProperty ? "--pm-spin:" + theta + "rad;--pm-zoom:" + r / 100 : "transform:translate3d(" + (x - 128) + "px," + (y - 128) + "px,0) rotate(" + theta + "rad) scale(" + r / 100 + ")";
+      // Animate the halo transform directly instead of interpolating two custom properties per frame.
+      var motion = "transform:translate3d(" + (x - 128) + "px," + (y - 128) + "px,0) rotate(" + theta + "rad) scale(" + r / 100 + ")";
       glow += i * 12.5 + "%{" + motion + "}";
     }
     var style = flowCache.style;
@@ -3319,77 +3572,689 @@ nav.dock{bottom:calc(12px + var(--sab))!important}
         if (e.matches) endThemeWave(state.wave);
       });
     }
-    state.resetBrand = (function() {
-      var button = document.getElementById("brandBtn");
-      var stage = button.querySelector(".brand-ripple-layer");
-      var flower = button.querySelector(".brand-rose-inner");
-      var title = document.querySelector("header .name");
-      var step = 0, frame = 0, expiry = 0, last = 0;
-      function stop() {
-        if (frame) cancelAnimationFrame(frame);
-        frame = 0;
-        stage.textContent = "";
-        flower.style.transform = "";
-        title.classList.remove("lit");
+    state.resetBrand = (function () {
+      const button = document.getElementById("brandBtn"),
+        main = document.querySelector(".wrap"),
+        root = document.documentElement;
+      const $ = (q) => document.querySelector(q),
+        stage = $("#pmRoseStage"),
+        rose = $("#pmRoseCanvas"),
+        veil = $("#pmRoseVeil"),
+        verse = $("#pmRoseVerse");
+      const reduce = matchMedia("(prefers-reduced-motion: reduce)"),
+        light = () =>
+          root.dataset.theme === "light" ||
+          (root.dataset.theme === "auto" && matchMedia("(prefers-color-scheme: light)").matches);
+      let W,
+        H,
+        roseReq,
+        r,
+        opening = false,
+        epoch = 0;
+      const { sin, cos, PI, exp, pow, min, max } = Math,
+        TAU = 2 * PI,
+        cl = (x) => min(1, max(0, x)),
+        s = (a, b, x) => {
+          x = cl((x - a) / (b - a));
+          return x * x * (3 - 2 * x);
+        };
+      let seed = 718;
+      const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+      let seeds, lights, drawOrder;
+      function size(c, w, h, d) {
+        if (c.width !== Math.round(w * d)) c.width = Math.round(w * d);
+        if (c.height !== Math.round(h * d)) c.height = Math.round(h * d);
+        c.style.width = w + "px";
+        c.style.height = h + "px";
+        c.getContext("2d").setTransform(c.width / w, 0, 0, c.height / h, 0, 0);
       }
-      function ring(delay, duration, extra) {
-        var node = document.createElement("span");
-        if (extra) node.className = "secondary";
-        stage.appendChild(node);
-        return function(elapsed) {
-          if (elapsed < delay || !node.parentNode) return;
-          var t = Math.min(1, (elapsed - delay) / duration);
-          if (t === 1) {
-            node.remove();
-            return;
+      function glow(c, x, y, w, h, col, alpha) {
+        if (alpha <= 0 || w <= 0 || h <= 0) return;
+        c.save();
+        c.translate(x, y);
+        c.scale(w, h);
+        let g = c.createRadialGradient(0, 0, 0, 0, 0, 1);
+        for (const [p, v] of [
+          [0, 1],
+          [0.18, 0.73],
+          [0.47, 0.31],
+          [0.75, 0.08],
+          [1, 0]
+        ])
+          g.addColorStop(p, "rgba(" + col + "," + cl(alpha) * v + ")");
+        c.fillStyle = g;
+        c.fillRect(-1, -1, 2, 2);
+        c.restore();
+      }
+      function star(c, x, y, a, q, ink) {
+        if (q < 0.01 || a < 0.01) return;
+        c.globalAlpha = cl(a);
+        c.fillStyle = ink;
+        c.beginPath();
+        c.moveTo(x - 3 * q, y);
+        c.lineTo(x - 0.48 * q, y - 0.44 * q);
+        c.lineTo(x, y - 4 * q);
+        c.lineTo(x + 0.43 * q, y - 0.44 * q);
+        c.lineTo(x + 3 * q, y);
+        c.lineTo(x + 0.43 * q, y + 0.44 * q);
+        c.lineTo(x, y + 4 * q);
+        c.lineTo(x - 0.48 * q, y + 0.44 * q);
+        c.fill();
+        c.globalAlpha = 1;
+      }
+      let pearl = false,
+        petals = [],
+        nextVerse = 1,
+        waitingForBloom = false,
+        advanceAt = Infinity,
+        finaleAt = -Infinity,
+        warm = false,
+        fallbackAt = -Infinity,
+        originX,
+        originY,
+        scale,
+        roseAt;
+      // Keep one cursor across logo taps, in-dialog changes and WebView restarts.
+      const verseKey = "pianoMaxNextVerse";
+      try {
+        const saved = Number(localStorage.getItem(verseKey));
+        if (Number.isInteger(saved) && saved >= 1 && saved <= 5) nextVerse = saved;
+      } catch (_) {}
+      function rememberVerse(number) {
+        nextVerse = (number % 5) + 1;
+        try {
+          localStorage.setItem(verseKey, String(nextVerse));
+        } catch (_) {} // The in-memory cursor also works without DOM storage.
+      }
+
+      function sample() {
+        petals.length = 0;
+        const groups = [[], [], []];
+        seeds = Array.from({ length: 420 }, () => Array.from({ length: 7 }, rand));
+        const img = button.querySelector(".brand-light-img"),
+          mask = document.createElement("canvas");
+        mask.width = mask.height = 256;
+        const b = mask.getContext("2d", { willReadFrequently: true });
+        b.drawImage(img, 0, 0);
+        const data = b.getImageData(0, 0, 256, 256).data;
+        for (let i = 0; i < 65536; i++) {
+          if (data[i * 4 + 3] < 90) continue;
+          const x = (i % 256) - 128,
+            y = Math.floor(i / 256) - 128,
+            angle = Math.atan2(y + 44, x - 6);
+          const p = [x, y, angle, rand(), rand(), rand(), rand(), Math.hypot(x - 6, y + 44)];
+          // Index by additive fill once, keeping each star attached to the original particle.
+          groups[p[5] > 0.925 ? 2 : p[3] > 0.33 ? 0 : 1].push(petals.length);
+          petals.push(p);
+        }
+        drawOrder = groups[0].concat(groups[1], groups[2]);
+        lights = new Float32Array(Math.ceil(petals.length / 19) * 4);
+      }
+      const stamps = new Map();
+      function haze(x, y, w, h, col, alpha) {
+        if (alpha < 0.003) return;
+        if (!stamps.has(col)) {
+          const img = document.createElement("canvas");
+          img.width = img.height = 96;
+          glow(img.getContext("2d"), 48, 48, 48, 48, col, 1);
+          stamps.set(col, img);
+        }
+        r.globalAlpha = cl(alpha);
+        r.drawImage(stamps.get(col), x - w, y - h, 2 * w, 2 * h);
+      }
+      let frostKey,
+        ready,
+        side,
+        mid,
+        ending = -1,
+        until = 0,
+        pulseAt = -10,
+        clock = 0,
+        exitOpacity = 1,
+        layerAlpha = 0,
+        glints,
+        base;
+      // Sample the page geometry once, at low resolution. Composite the glass once per opening.
+      function frost() {
+        const k = min(0.28, 416 / W),
+          c = document.createElement("canvas"),
+          g = c.getContext("2d");
+        c.width = Math.ceil(W * k);
+        c.height = Math.ceil(H * k);
+        g.scale(k, k);
+        g.fillStyle = light() ? "#eff1f5" : "#080910";
+        g.fillRect(0, 0, W, H);
+        for (const el of document.querySelectorAll(
+          ".wrap .tile, #profRow button, .wrap header .name, #pPerf h2, #themeBtn, .wrap .verdict, .wrap .card, #dockNav"
+        )) {
+          const b = el.getBoundingClientRect();
+          if (!b.width || b.top > H || b.bottom < 0) continue;
+          const on = el.classList.contains("on"),
+            card = el.matches(".tile,button,.card,.verdict,nav");
+          g.fillStyle = on
+            ? warm
+              ? "#ab3548"
+              : "#3269bd"
+            : card
+              ? light()
+                ? "#fff"
+                : "#232735"
+              : light()
+                ? "#bdc4d2"
+                : "#262c3b";
+          g.beginPath();
+          g.rect(b.x, b.y, b.width, card ? b.height : b.height * 0.48);
+          g.fill();
+          if (card && !on) {
+            g.fillStyle = light() ? "#c2c9d2" : "#515867";
+            g.fillRect(b.x + b.width * 0.27, b.y + b.height * 0.3, b.width * 0.46, b.height * 0.32);
           }
-          node.style.opacity = String(0.85 * (1 - t));
-          node.style.transform = "scale(" + (1 - 52 / 70 * Math.pow(1 - t, 3)) + ")";
+        }
+        const frostLayer = $("#pmRoseFrost");
+        frostLayer.width = c.width;
+        frostLayer.height = c.height;
+        const b = frostLayer.getContext("2d");
+        b.fillStyle = light() ? "#eff1f5" : "#080910";
+        b.fillRect(0, 0, c.width, c.height);
+        b.filter = "blur(" + max(3, k * 22) + "px)";
+        b.drawImage(c, 0, 0);
+        // Flatten the static colour wash into the already downsampled glass.
+        // Draw in CSS stacking order so only one texture needs to fade.
+        b.filter = "none";
+        const w = c.width,
+          h = c.height;
+        const fog = warm ? "203,49,72" : "128,168,237";
+        const lightTone = warm ? "255,160,135" : "177,219,252";
+        const shade = warm ? "43,16,31" : "14,23,42";
+        const rgba = (color, a) => "rgba(" + color + "," + a + ")";
+        function oval(x, y, rx, ry, color, a, center = 0, falloff = 0) {
+          b.save();
+          b.translate(x * w, y * h);
+          b.scale(rx * w, ry * h);
+          const paint = b.createRadialGradient(0, 0, 0, 0, 0, 1);
+          paint.addColorStop(0, rgba(color, a));
+          if (center) paint.addColorStop(center, rgba(color, falloff));
+          paint.addColorStop(1, rgba(color, 0));
+          b.fillStyle = paint;
+          b.fillRect(-1, -1, 2, 2);
+          b.restore();
+        }
+        const wash = b.createLinearGradient(0, 0, w, h);
+        if (pearl) {
+          const paper = warm ? "255,248,246" : "240,248,255";
+          wash.addColorStop(0, rgba(paper, 0.9));
+          wash.addColorStop(0.43, "#ffffffd9");
+          wash.addColorStop(1, rgba(paper, 0.9));
+        } else {
+          wash.addColorStop(0, "rgba(12,19,32,.41)");
+          wash.addColorStop(1, "rgba(10,13,22,.56)");
+        }
+        b.fillStyle = wash;
+        b.fillRect(0, 0, w, h);
+        if (pearl) {
+          oval(0.52, 0.75, 0.54, 0.775, "255,255,255", 0.79);
+          oval(0.5, 0.4, 0.45, 0.52, warm ? "255,134,155" : "113,158,224", 0.25);
+        } else {
+          oval(0.5, 0.67, 0.85, 0.24, shade, 0.36);
+          oval(0.86, 0.1, 0.554, 0.67, fog, 0.15);
+          oval(0.5, 0.45, 0.52, 0.72, shade, 0.87, 0.58, 0.52);
+          for (let k = 0; k < 2; k++) {
+            b.save();
+            b.globalAlpha = k ? 0.56 : 1;
+            b.translate(w / 2, h / 2);
+            b.rotate(((k ? 156 : -24) * PI) / 180);
+            b.scale(1.4, 1.4);
+            oval(0.41, 0.07, 0.304, 0.144, fog, 0.18);
+            oval(-0.33, 0, 0.426, 0.19, fog, 0.19);
+            oval(-0.3, -0.01, 0.42, 0.07, lightTone, 0.08);
+            b.restore();
+          }
+        }
+      }
+      function roseSize() {
+        W = document.documentElement.clientWidth;
+        H = innerHeight;
+        const key = [
+          W,
+          H,
+          pearl,
+          warm,
+          root.dataset.mode,
+          root.lang,
+          document.body.scrollTop,
+          document.querySelector("#dockNav .on")?.dataset.p,
+          $("#verdict").offsetHeight
+        ].join();
+        if (key !== frostKey) {
+          frost();
+          frostKey = key;
+        }
+        const logo = button.getBoundingClientRect();
+        originX = logo.x + logo.width / 2;
+        originY = logo.y + logo.height / 2;
+        scale = min(1.82, H / 448, W / 320);
+        stage.style.setProperty("--flower", scale * 215 + "px");
+        verse.style.setProperty("--shift", scale * 121 + "px");
+        side = 424;
+        mid = side / 2;
+        size(rose, side * scale, side * scale, min(1.38, max(1, devicePixelRatio)));
+      }
+      function prepare() {
+        glints = warm
+          ? ["#ff9593", "#ff384e", "#ff4150", "#ffceb3", "255,22,43"]
+          : ["#eff7ff", "#d4e4ff", "#c9d9fa", "#ffffff", "170,196,255"];
+        if (pearl) {
+          glints = warm
+            ? ["#f11e48", "#df1439", "#ad0937", "#fff8eb", "255,32,70"]
+            : ["#7397cc", "#f9fdff", "#6788bb", "#ffffff", "91,140,212"];
+        }
+        base = warm ? "255,35,57" : pearl ? "111,163,237" : "166,197,250";
+        for (let i = 0; i < petals.length; i++) {
+          const p = petals[i];
+          p[8] = glints[p[5] > 0.925 ? 3 : p[3] > (pearl && !warm ? 0.53 : 0.33) ? 1 : 2];
+        }
+      }
+      // The final line sends two soft ripples out of the flower without turning the stem.
+      function ripple(progress, ink, fade) {
+        if (progress < 0 || progress >= 1) return;
+        const radius = 16 + 85 * (1 - (1 - progress) ** 2);
+        const alpha = 0.48 * s(0, 0.19, progress) * (1 - s(0.19, 1, progress)) * fade;
+        r.beginPath();
+        r.arc(6, -42, radius, 0, TAU);
+        r.strokeStyle = ink;
+        r.lineWidth = 5;
+        r.globalAlpha = alpha * 0.12;
+        r.stroke();
+        r.lineWidth = 0.8;
+        r.globalAlpha = alpha;
+        r.stroke();
+      }
+      function bloom(t, exit = 0) {
+        const grow = 1 - (1 - cl(t / 1.17)) ** 3.3,
+          open = s(0, 0.81, t),
+          settle = s(0.2, 1.45, t);
+        const fade = 1 - s(0.27, 1, exit),
+          release = s(0, 0.99, exit);
+        const cx = originX + (W / 2 - originX) * grow + sin(grow * PI) * W * 0.029;
+        const cy = originY + (0.44 * H - originY) * grow - sin(grow * PI) * min(H * 0.11, 80);
+        const breathe = 0.014 * sin(t * 2.03) * settle;
+        const elapsed = t - finaleAt;
+        const ping = elapsed < 1.18
+          ? 1.3 * s(0, 0.38, elapsed) * (1 - s(0.38, 1.18, elapsed))
+          : exp(-(((t - pulseAt - 0.17) / 0.16) ** 2)),
+          flash = exp(-(((t - 1.4) / 0.29) ** 2));
+        const zoom = (0.148 + (scale - 0.148) * grow) * (1 + breathe + 0.016 * ping + 0.036 * release);
+        const burst = 0.84 * flash + 0.39 * ping;
+        const air = open * fade;
+        layerAlpha = s(0, 0.72, t) * (1 - s(0.15, 1, exit));
+        const opacity = layerAlpha.toFixed(4);
+        if (veil.style.opacity !== String(+opacity)) {
+          veil.style.opacity = opacity;
+          $("#pmRoseClose").style.opacity = opacity;
+        }
+        if (t < 1.25 || exit || verse.style.opacity !== "1") {
+          verse.style.opacity = s(0.62, 1.21, t) * (1 - s(0.02, 0.62, exit));
+          verse.style.transform = "translate3d(0," + (9 * (1 - s(0.62, 1.21, t)) - 6 * release) + "px,0)";
+        }
+        rose.style.transform =
+          "translate3d(" +
+          (cx - mid * scale) +
+          "px," +
+          (cy - mid * scale) +
+          "px,0) rotate(" +
+          (-0.19 * (1 - grow) + 0.016 * sin(t * 1.9)) +
+          "rad)";
+        r.clearRect(0, 0, side * scale, side * scale);
+        r.save();
+        r.translate(mid * scale, mid * scale);
+        r.scale(zoom, zoom);
+        r.globalCompositeOperation = pearl ? "source-over" : "lighter";
+        if (elapsed < 1.18) {
+          ripple(elapsed / 0.94, glints[0], fade);
+          ripple((elapsed - 0.19) / 0.99, glints[2], fade * 0.78);
+          r.globalAlpha = 1;
+        }
+        haze(6, -42, 168, 139, base, air * ((warm ? 0.25 : 0.16) + 0.2 * burst));
+        haze(2, -31, 62, 97, base, 0.1 * air);
+        for (let i = 0; i < 7; i++) {
+          const a = i * 2.4 + t * 0.36,
+            rad = 54 + (i % 3) * 13 + release * 56,
+            p = sin(i * 17 + t * 1.27);
+          r.beginPath();
+          for (let j = 0; j <= 58; j++) {
+            const q = j / 58,
+              theta = a + q * (1.86 + 0.55 * p),
+              d = rad * (0.59 + 0.72 * q + 0.11 * sin(4 * theta + t));
+            r.lineTo(6 + cos(theta) * d, -36 + sin(theta) * d * (0.64 + 0.13 * p) + q * q * (18 + 21 * p));
+          }
+          r.lineWidth = 0.56;
+          r.strokeStyle = pearl ? glints[2] : glints[1];
+          r.globalAlpha = air * (0.065 + (0.1 * (p + 1)) / 2) * (1 - release);
+          r.stroke();
+        }
+        for (let i = 0; i < 420; i++) {
+          const p = seeds[i],
+            ang = p[0] * TAU + t * (0.22 + 0.42 * p[5]),
+            rad = 33 + p[1] * p[1] * 153 + release * 96 * p[3] + (1 - grow) * 91;
+          const x = cos(ang) * rad + 6,
+            y = sin(ang) * rad * (0.48 + 0.36 * p[2]) - 32 + (i % 3 === 0 ? 42 : 0) - release * 65;
+          const lum =
+            air *
+            (0.2 + 0.78 * (0.5 + 0.5 * sin(t * 2.8 + p[6] * 39)) ** 3) *
+            (1 - 0.64 * p[1]) *
+            s(209, 158, max(Math.abs(x), Math.abs(y)));
+          if (i % 31 === 0) star(r, x, y, lum, p[4] * 0.78 + 0.24, glints[0]);
+          else {
+            r.fillStyle = glints[i % 3];
+            r.globalAlpha = lum;
+            r.fillRect(x, y, 0.55 + p[4] * 0.83, 0.55 + p[4] * 0.83);
+          }
+        }
+        // Batch soft lights for additive blending. Keep source-over order on white.
+        let count = 0;
+        const opacityIn = s(0, 0.23, t),
+          settled = t > 1.43 && exit === 0;
+        let ink;
+        for (let j = 0; j < petals.length; j++) {
+          const i = pearl ? j : drawOrder[j];
+          const p = petals[i],
+            a = p[3],
+            b = p[4],
+            c = p[5],
+            d = p[6];
+          const lift = settled ? 0 : 1 - s(0.06, 0.88 + b * 0.53, t),
+            leave = exit ? s(0.19 * b, 0.81 + 0.18 * c, exit) : 0;
+          const radial = lift * (36 + 114 * d) + leave * (37 + 123 * a);
+          const angle = p[2] + lift * 1.73 + leave * 1.34 + d * 0.46 - 0.23;
+          const x = p[0] + (radial ? cos(angle) * radial : 0) + 0.54 * sin(t * 2 + a * 16) + leave * 23;
+          const y =
+            p[1] + (radial ? sin(angle) * radial * 0.71 : 0) - leave * (55 + 59 * d) + 0.54 * cos(t * 2.4 + b * 23);
+          const power = (0.29 + 0.69 * a) * opacityIn * (1 - leave) * fade * (0.88 + 0.12 * sin(4.5 * t + 19 * d));
+          const q = (pearl ? 0.85 : 0.63) + 1.1 * c * c + 0.32 * burst;
+          r.globalAlpha = pearl ? min(1, power * 1.37) : power;
+          if (ink !== p[8]) {
+            ink = p[8];
+            r.fillStyle = ink;
+          }
+          r.fillRect(x - q * 0.5, y - q * 0.5, q, q);
+          if (i % 19 === 0) {
+            if (pearl) haze(x, y, 6 + q * 3, 5 + q * 2, glints[4], power * 0.34);
+            else {
+              lights[count++] = x;
+              lights[count++] = y;
+              lights[count++] = q;
+              lights[count++] = power;
+            }
+          }
+          if (i % 79 === 0) {
+            star(r, x, y, power, q * (0.66 + 0.43 * sin(3.3 * t + 18 * a)), glints[3]);
+            ink = null;
+          }
+        }
+        for (let i = 0; i < count; i += 4) {
+          const q = lights[i + 2];
+          haze(lights[i], lights[i + 1], 6 + q * 3, 5 + q * 2, glints[4], lights[i + 3] * 0.57);
+        }
+        if (pearl) r.globalCompositeOperation = "lighter";
+        haze(5, -48, 36, 24, base, burst * (pearl ? 0.19 : 0.87));
+        haze(5, -48, 27, 1.9, warm ? "255,190,164" : "200,229,255", burst * 0.86);
+        star(r, 5, -48, burst, 3.7, glints[3]);
+        r.restore();
+      }
+      function finish() {
+        if (stage.hidden) return;
+        cancelAnimationFrame(roseReq);
+        main.classList.remove("pm-rose-behind");
+        stage.hidden = true;
+        if (stage.open && stage.close) stage.close();
+        else stage.removeAttribute("open");
+        if (!stage.showModal) main.inert = false;
+        r.clearRect(0, 0, rose.width, rose.height);
+
+        waitingForBloom = false;
+        verse.replaceChildren();
+        button.focus({ preventScroll: true });
+      }
+      function dismiss() {
+        if (stage.hidden) return;
+        if (reduce.matches || state.reduced || clock < 0.015) return finish();
+        if (ending < 0) {
+          ending = performance.now();
+          exitOpacity = clock < 0.7 ? 0.29 : 0.54;
+        }
+      }
+      function frame(now) {
+        if (stage.hidden) return;
+        const t = (clock = max(0, (now - roseAt) * 0.001));
+        if (ending < 0 && now >= until) {
+          ending = now;
+          exitOpacity = 1.18;
+        }
+        const exit = ending < 0 ? 0 : cl((now - ending) / 1000 / exitOpacity);
+        if (exit >= 1) return finish();
+        bloom(t, exit);
+        // Count reading time from the first fully visible frame, not from the Logo tap.
+        if (waitingForBloom && ending < 0 && t >= 1.21) {
+          waitingForBloom = false;
+          if (nextVerse === 5) {
+            finaleAt = t;
+            lightSignature(verse.lastElementChild);
+          }
+          shown(nextVerse, now);
+        }
+        roseReq = requestAnimationFrame(frame);
+      }
+      function lightSignature(line) {
+        const text = line.textContent;
+        if (!text.startsWith("PianoMax")) return;
+        const name = document.createElement("b");
+        name.className = "rose-sign";
+        name.setAttribute("aria-hidden", "true");
+        name.dataset.title = name.textContent = "PianoMax";
+        line.setAttribute("aria-label", text);
+        line.replaceChildren(name, text.slice(name.textContent.length));
+      }
+      // Do not consume a verse that was dismissed during its entrance.
+      function shown(number, now) {
+        rememberVerse(number);
+        advanceAt = now + (number === 5 ? 1100 : 480);
+      }
+      function nextLine(fresh) {
+        const now = performance.now();
+        if (!fresh && (stage.hidden || ending >= 0 || now < advanceAt)) return;
+        const lineNumber = nextVerse;
+        const finale = lineNumber === 5;
+        const still = reduce.matches || state.reduced;
+        until = now + (fresh || finale ? 3850 : 3250);
+        const line = document.createElement("span");
+        const text = tr("easter.rose" + lineNumber);
+        line.textContent = text;
+        finaleAt = finale && !still && !fresh ? clock : -Infinity;
+        // Ignore early taps instead of queueing them up behind the animation.
+        advanceAt = Infinity;
+        waitingForBloom = fresh && !still;
+        if (!fresh && finale && !still) lightSignature(line);
+        if (still || fresh || !line.animate) {
+          verse.replaceChildren(line);
+          if (!waitingForBloom) {
+            rememberVerse(lineNumber);
+            advanceAt = now + (finale ? 1450 : 600);
+          }
+          return;
+        }
+        const old = verse.lastElementChild;
+        verse.append(line);
+        pulseAt = clock;
+        old.animate(
+          [
+            { opacity: getComputedStyle(old).opacity, transform: getComputedStyle(old).transform },
+            { opacity: 0, transform: "translateY(-7px)" }
+          ],
+          { duration: 185, fill: "forwards", easing: "ease-out" }
+        ).onfinish = () => old.remove();
+        const enter = line.animate(
+          [
+            { opacity: 0, transform: "translateY(7px)" },
+            { opacity: 1, transform: "translateY(0)" }
+          ],
+          { duration: 310, delay: 105, fill: "backwards", easing: "cubic-bezier(.22,.66,.25,1)" }
+        );
+        enter.onfinish = () => {
+          if (ending < 0 && verse.lastElementChild === line) shown(lineNumber, performance.now());
         };
       }
-      button.addEventListener("click", function() {
-        stop();
-        var start2 = performance.now();
-        step = start2 - last >= 3e3 ? 1 : step % 5 + 1;
-        last = start2;
-        clearTimeout(expiry);
-        expiry = setTimeout(function() {
-          step = 0;
-        }, 3e3);
-        var finale = step === 5;
-        toast(tr("easter.rose" + step), false, finale ? 3200 : 2600);
-        if (state.reduced || document.hidden || state.wave || motionQuery && motionQuery.matches) return;
-        var main = ring(0, 680, false), second = finale && ring(90, 860, true);
-        var duration = finale ? 720 : 540;
-        if (finale) title.classList.add("lit");
-        function draw(now) {
-          var elapsed = Math.max(0, now - start2);
-          var t = Math.min(1, elapsed / duration);
-          if (t < 1) {
-            var angle = finale ? 360 * (1 - Math.pow(1 - t, 3)) : (7 + 6 * step) * Math.exp(-3.4 * t) * Math.sin(2.5 * Math.PI * t);
-            var scale = finale ? 1 + 0.24 * Math.sin(Math.PI * t) : 1 - 0.11 * Math.exp(-3 * t) * Math.sin(t * 2 * Math.PI);
-            flower.style.transform = "rotate(" + angle + "deg) scale(" + scale + ")";
-          } else flower.style.transform = "";
-          main(elapsed);
-          if (second) second(elapsed);
-          if (elapsed >= 760) title.classList.remove("lit");
-          if (elapsed >= (finale ? 950 : 680)) {
-            stop();
+
+      function reset() {
+        epoch++;
+        opening = false;
+        fallbackAt = -Infinity;
+        finish();
+      }
+      function fallback() {
+        const now = performance.now();
+        if (now - fallbackAt < 600) return;
+        fallbackAt = now;
+        toast(tr("easter.rose" + nextVerse), false, nextVerse === 5 ? 3200 : 2600);
+        rememberVerse(nextVerse);
+      }
+      async function celebrate() {
+        if (opening || !stage.hidden || document.hidden || state.wave || main.inert) return;
+        const ticket = ++epoch;
+        opening = true;
+        try {
+          if (!ready) ready = button.querySelector(".brand-light-img").decode().then(sample);
+          await ready;
+          if (ticket !== epoch || document.hidden || state.wave || main.inert) return;
+          r = r || rose.getContext("2d");
+          if (!r || !petals.length) return fallback();
+          warm = profileKey(state.snapshot && state.snapshot.profile) === "overdrive";
+          pearl = light();
+          stage.classList.toggle("pearl", pearl);
+          stage.classList.toggle("warm", warm);
+          $("#pmRoseClose").setAttribute("aria-label", tr("common.close"));
+          $("#pmRoseNext").setAttribute("aria-label", root.lang.startsWith("zh") ? "下一句" : "Next");
+          roseSize();
+          prepare();
+          main.classList.add("pm-rose-behind");
+          stage.hidden = false;
+          if (stage.showModal) stage.showModal();
+          else stage.setAttribute("open", "");
+          if (!stage.showModal) main.inert = true;
+          $("#pmRoseNext").focus({ preventScroll: true });
+          ending = -1;
+          pulseAt = -10;
+          clock = 0;
+          nextLine(true);
+          if (reduce.matches || state.reduced) {
+            bloom(2);
             return;
           }
-          frame = requestAnimationFrame(draw);
+          veil.style.opacity = verse.style.opacity = $("#pmRoseClose").style.opacity = "0";
+          roseAt = performance.now();
+          roseReq = requestAnimationFrame(frame);
+        } catch (error) {
+          if (ticket !== epoch) return;
+          finish();
+          fallback();
+        } finally {
+          if (ticket === epoch) opening = false;
         }
-        frame = requestAnimationFrame(draw);
+      }
+      function warmRose() {
+        if (ready || !stage.hidden || document.hidden || state.reduced || reduce.matches) return;
+        ready = button.querySelector(".brand-light-img").decode().then(sample);
+        ready
+          .then(function () {
+            if (opening || !stage.hidden || document.hidden || state.wave || state.reduced) return;
+            r = rose.getContext("2d");
+            if (!r) return;
+            warm = root.dataset.mode === "overdrive";
+            pearl = light();
+            prepare();
+            // Prime the sprite atlas and initial canvas backing during idle time.
+            roseSize();
+            bloom(0.04);
+            r.clearRect(0, 0, rose.width, rose.height);
+          })
+          .catch(function () {
+            ready = null;
+          });
+      }
+      if (window.requestIdleCallback) requestIdleCallback(warmRose, { timeout: 1800 });
+      let tap,
+        lastTouch = -1000;
+      button.addEventListener(
+        "pointerdown",
+        function (e) {
+          if (e.isPrimary && e.pointerType === "touch") tap = { x: e.clientX, y: e.clientY, id: e.pointerId };
+        },
+        { passive: true }
+      );
+      button.addEventListener("pointercancel", () => {
+        tap = null;
       });
-      document.addEventListener("visibilitychange", function() {
+      button.addEventListener("pointerup", function (e) {
+        const t = tap;
+        tap = null;
+        if (
+          !t ||
+          t.id !== e.pointerId ||
+          Math.hypot(t.x - e.clientX, t.y - e.clientY) > 12 ||
+          !button.contains(document.elementFromPoint(e.clientX, e.clientY))
+        )
+          return;
+        lastTouch = performance.now();
+        celebrate();
+      });
+      button.addEventListener("click", function (e) {
+        if (e.detail && performance.now() - lastTouch < 650 && e.pointerType !== "mouse") return;
+        celebrate();
+      });
+      function advanceVerse(e) {
+        e.stopPropagation();
+        nextLine(false);
+      }
+      $("#pmRoseNext").addEventListener("click", advanceVerse);
+      verse.addEventListener("click", advanceVerse);
+      stage.addEventListener("cancel", (e) => {
+        e.preventDefault();
+        dismiss();
+      });
+      // A new press is intentional, even when the user immediately closes the rose.
+      stage.addEventListener("pointerdown", () => { lastTouch = -1000; }, { passive: true });
+      stage.addEventListener("click", function (e) {
+        if (!e.detail || performance.now() - lastTouch > 100) dismiss();
+      });
+      stage.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          dismiss();
+        }
+        if (e.key === "Tab") {
+          e.preventDefault();
+          $(document.activeElement === $("#pmRoseNext") ? "#pmRoseClose" : "#pmRoseNext").focus({
+            preventScroll: true
+          });
+        }
+      });
+      window.addEventListener("resize", () => {
+        if (!stage.hidden) {
+          roseSize();
+          if (reduce.matches || state.reduced) bloom(2);
+        }
+      });
+      document.addEventListener("visibilitychange", () => {
         if (document.hidden) {
-          stop();
-          clearTimeout(expiry);
-          step = 0;
+          reset();
+          tap = null;
+          // Release the large drawing surfaces while the app is in the background.
+          rose.width = rose.height = 1;
+          $("#pmRoseFrost").width = $("#pmRoseFrost").height = 1;
+          frostKey = null;
         }
       });
-      window.addEventListener("pagehide", stop);
-      return stop;
+      window.addEventListener("pagehide", reset);
+      return reset;
     })();
     themeButton.addEventListener("click", toggleTheme);
     (function() {
@@ -3547,11 +4412,16 @@ nav.dock{bottom:calc(12px + var(--sab))!important}
     var map = document.getElementById(mapId), disp = document.getElementById(dispId);
     if (!map || !disp || w <= 0 || h <= 0) return 0;
     var filter = map.parentNode;
-    filter.setAttribute("filterUnits", "userSpaceOnUse");
-    [filter, map].forEach(function(node) {
-      node.setAttribute("width", w);
-      node.setAttribute("height", h);
-    });
+    function setMap(image, url) {
+      var fx = image.parentNode;
+      fx.setAttribute("filterUnits", "userSpaceOnUse");
+      [fx, image].forEach(function(node) {
+        node.setAttribute("width", w);
+        node.setAttribute("height", h);
+      });
+      image.setAttribute("href", url);
+      image.setAttributeNS("http://www.w3.org/1999/xlink", "href", url);
+    }
     var canvas = document.createElement("canvas");
     var density = Math.min(2, window.devicePixelRatio || 1);
     if (cfg.thick) filter.querySelectorAll("feGaussianBlur").forEach(function(aa) {
@@ -3586,12 +4456,24 @@ nav.dock{bottom:calc(12px + var(--sab))!important}
       }
     }
     ctx.putImageData(field, 0, 0);
-    var url = canvas.toDataURL("image/png");
-    map.setAttribute("href", url);
-    map.setAttributeNS("http://www.w3.org/1999/xlink", "href", url);
+    setMap(map, canvas.toDataURL("image/png"));
     filter.querySelectorAll("feDisplacementMap").forEach(function(channel) {
       channel.setAttribute("scale", (2 * extent * Number(channel.getAttribute("data-ratio") || 1)).toFixed(3));
     });
+    if (cfg.thick) {
+      // Bake the edge mask into the displacement once. Keep the centre clear
+      // without blending a second copy of the backdrop on every scroll frame.
+      var scrollMap = document.getElementById(mapId + "Scroll");
+      var scrollFilter = scrollMap.parentNode;
+      for (var p = 0; p < buf.length; p += 4) {
+        var weight = buf[p + 2] / 255;
+        buf[p] = 127.5 + (buf[p] - 127.5) * weight;
+        buf[p + 1] = 127.5 + (buf[p + 1] - 127.5) * weight;
+      }
+      ctx.putImageData(field, 0, 0);
+      setMap(scrollMap, canvas.toDataURL("image/png"));
+      scrollFilter.querySelector("feDisplacementMap").setAttribute("scale", disp.getAttribute("scale"));
+    }
     return extent;
   }
 
@@ -3609,6 +4491,41 @@ nav.dock{bottom:calc(12px + var(--sab))!important}
     var activeIdx = Math.max(0, buttons.findIndex(function(b) {
       return b.classList.contains("on");
     }));
+    var scrollTimer = 0, spectrumAt = 0;
+    function restoreSpectrum() {
+      clearTimeout(scrollTimer);
+      scrollTimer = spectrumAt = 0;
+      nav.classList.remove("scrolling");
+    }
+    function restoreWhenIdle() {
+      const wait = spectrumAt - performance.now();
+      if (wait > 1 && !document.hidden) scrollTimer = setTimeout(restoreWhenIdle, wait);
+      else restoreSpectrum();
+    }
+    function trackScroll(ms) {
+      if (document.hidden || !state.glass || !nav.classList.contains("optical")) return;
+      if (!scrollTimer) nav.classList.add("scrolling");
+      spectrumAt = Math.max(spectrumAt, performance.now() + (typeof ms === "number" ? ms : 140));
+      if (!scrollTimer) scrollTimer = setTimeout(restoreWhenIdle, 140);
+    }
+    // Keep both displacement maps in motion, restore RGB dispersion after the last spring frame.
+    function motionGlass(e) {
+      if (!fastCanvas || state.reduced) return;
+      const target = e && e.target;
+      if (target && target.closest("#brandBtn,#pmRoseStage")) return;
+      trackScroll(target && target.closest("button,.sw") ? 460 : 140);
+    }
+    document.body.addEventListener("pointerdown", motionGlass, { passive: true, capture: true });
+    document.body.addEventListener("pointerup", motionGlass, { passive: true, capture: true });
+    // Prepare the cheap pass before the compositor takes over the gesture.
+    document.body.addEventListener("pointermove", function(e) {
+      if (!scrollTimer && e.pointerType === "touch" && !nav.contains(e.target) &&
+          Math.abs(e.movementY) > Math.abs(e.movementX)) trackScroll();
+    }, { passive: true });
+    document.body.addEventListener("scroll", trackScroll, { passive: true });
+    document.addEventListener("visibilitychange", restoreSpectrum);
+    // A profile write can finish well after touch-up. Cover its separate visual update too.
+    state.motionGlass = motionGlass;
     var lastDockW = 0, lastDockH = 0, lastSlotW = 0;
     var cached = { w: 0, h: 0, pad: 5, innerW: 0, slotW: 0, rect: null };
     var sPos = new PmSpring(0, 17.5, 0.78);
@@ -3649,6 +4566,7 @@ nav.dock{bottom:calc(12px + var(--sab))!important}
       }
     }
     function stepDock(dt) {
+      motionGlass();
       var steps = state.reduced ? 1 : Math.max(1, Math.ceil(dt * 240));
       var h = dt / steps;
       for (var i = 0; i < steps; i++) {
@@ -3696,7 +4614,7 @@ nav.dock{bottom:calc(12px + var(--sab))!important}
         } catch (e) {
         }
       }
-      var canRefract = !fastCanvas && state.glass && window.CSS && CSS.supports("backdrop-filter", "url(#pmDockFx)");
+      var canRefract = state.glass && window.CSS && CSS.supports("backdrop-filter", "url(#pmDockFx)");
       if (canRefract && (rect.width !== lastDockW || rect.height !== lastDockH || pillH !== lastPillH || lastScale !== window.devicePixelRatio)) {
         try {
           if (!pmBakeOptics(rect.width, rect.height, "pmDockMap", "pmDockDisp", { rim: 0.91, travel: 1.33, zoom: 0.018, thick: true }) || !pmBakeOptics(slotW, pillH, "pmLensMap", "pmLensDisp", { rim: 0.93, travel: 1.23, zoom: 0.055, thick: true })) throw Error("optics");
@@ -3727,16 +4645,18 @@ nav.dock{bottom:calc(12px + var(--sab))!important}
     }
     var tabScroll = {}, ready = false, enterTimer;
     function activateTab(idx, bounce) {
+      if (ready) motionGlass();
       idx = Math.max(0, Math.min(buttons.length - 1, idx));
       var prevIdx = activeIdx;
       tabScroll[prevIdx] = document.body.scrollTop;
       activeIdx = idx;
       var b = buttons[idx];
       buttons.forEach(function(x, i) {
+        if (ready && i !== idx && i !== prevIdx) return;
         x.setAttribute("aria-selected", i === idx ? "true" : "false");
         x.classList.toggle("on", i === idx);
         x.tabIndex = i === idx ? 0 : -1;
-        x.setAttribute("aria-controls", x.dataset.p);
+        if (!ready) x.setAttribute("aria-controls", x.dataset.p);
       });
       if (prevIdx !== idx || !ready) {
         var target = document.getElementById(b.dataset.p);
@@ -3941,6 +4861,19 @@ nav.dock{bottom:calc(12px + var(--sab))!important}
         if (r.errno || /Error:|Exception|unable to resolve/i.test(r.stdout + r.stderr)) toast(tr("feedback.noFolder"), true);
       });
     };
+    var shareBtn = document.getElementById("shareLogBtn");
+    if (shareBtn) {
+      shareBtn.onclick = function() {
+        if (!reportPath) return;
+        try {
+          if (window.pmApp && typeof window.pmApp.shareFile === "function") {
+            if (!window.pmApp.shareFile(reportPath)) toast(tr("feedback.noFolder"), true);
+            return;
+          }
+        } catch (e) {}
+        toast(tr("feedback.noFolder"), true);
+      };
+    }
     document.getElementById("copyMail").onclick = function() {
       copyContact(reportEmail);
     };
@@ -3972,7 +4905,13 @@ nav.dock{bottom:calc(12px + var(--sab))!important}
       setText("feedbackSaved", tr("feedback.mailSaved"));
     }
     setText("feedbackFile", reportPath);
-    document.getElementById("openDownloads").hidden = !/^\/(sdcard|storage\/emulated\/0)\/Download\//.test(reportPath);
+    var inDownloads = /^\/(sdcard|storage\/emulated\/0)\/Download\//.test(reportPath);
+    document.getElementById("openDownloads").hidden = !inDownloads;
+    var shareBtn = document.getElementById("shareLogBtn");
+    if (shareBtn) {
+      var canShare = inDownloads && !!(window.pmApp && typeof window.pmApp.shareFile === "function");
+      shareBtn.hidden = !canShare;
+    }
     var btn = document.getElementById("btnExportLog");
     btn.disabled = reportBusy;
     btn.textContent = reportBusy ? tr("feedback.busy") : ready ? tr("feedback.again") : tr("log.export");
@@ -4848,6 +5787,49 @@ nav.dock{bottom:calc(12px + var(--sab))!important}
     pmLanguages.start();
     pmBindPress();
     pmBindSwitches();
+    // Interactive tiles: jump to corresponding detail card.
+    [["cpuTile", "pPerf", "cpuCard"], ["gpuTile", "pPerf", "gpuCard"], ["pwrTile", "pTherm", "tempCard"], ["tTile", "pTherm", "tempCard"]].forEach(function(spec) {
+      var t = document.getElementById(spec[0]);
+      if (!t) return;
+      t.addEventListener("click", function() {
+        var navBtn = document.querySelector('#dockNav [data-p="' + spec[1] + '"]');
+        if (navBtn) navBtn.click();
+        setTimeout(function() {
+          var target = document.getElementById(spec[2]);
+          if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 60);
+      });
+    });
+    // Native Android back gesture hook for single-page navigation.
+    window.__pmHandleBack = function() {
+      var roseStage = document.getElementById("pmRoseStage");
+      if (roseStage && !roseStage.hidden) {
+        document.getElementById("pmRoseClose").click();
+        return true;
+      }
+      var infoOv = document.getElementById("infoOverlay");
+      if (infoOv && !infoOv.hidden) { closeInfo(); return true; }
+      var langSheet = document.getElementById("languageSheet");
+      if (langSheet && !langSheet.hidden) {
+        var closeBtn = document.getElementById("languageClose");
+        if (closeBtn) closeBtn.click();
+        return true;
+      }
+      var logBox = document.getElementById("logBox");
+      var pSys = document.getElementById("pSys");
+      if (logBox && !logBox.hidden && pSys && !pSys.hidden) {
+        var btnLog = document.getElementById("btnLog");
+        if (btnLog) btnLog.click();
+        return true;
+      }
+      var activeTab = document.querySelector('#dockNav button.on');
+      if (activeTab && activeTab.dataset.p !== "pPerf") {
+        var homeBtn = document.querySelector('#dockNav button[data-p="pPerf"]');
+        if (homeBtn) homeBtn.click();
+        return true;
+      }
+      return false;
+    };
     // Some Android hosts overlay the IME without a visualViewport resize.
     var vv = window.visualViewport, focusTimer;
     function placeField() {

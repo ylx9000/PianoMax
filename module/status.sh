@@ -30,6 +30,9 @@ elif [ -f "$PM_OFF" ]; then kv state off
 else kv state on; fi
 S=""
 IFS= read -r S 2>/dev/null < "$PM_STATE"
+if [ -z "$S" ] && [ "$PM_RUN_DIR" != "$PM_DIR" ]; then
+    IFS= read -r S 2>/dev/null < "$PM_DIR/.state"
+fi
 case "$S" in
     "") kv hold "starting" ;;
     *)  kv hold "${S%%'|'*}" ;;
@@ -45,6 +48,13 @@ if [ -f "$PM_DIR/.restore_pending" ]; then kv restore_pending 1; else kv restore
 pm_thresholds
 kv nolimit "$NOLIMIT"
 if pm_cooler_lock_on; then kv cooler_lock 1; else kv cooler_lock 0; fi
+if [ -f "$PM_DIR/.cooler_optout" ]; then kv cooler_optout 1; else kv cooler_optout 0; fi
+_ext444=0
+if [ -f "$PM_LOG" ]; then
+    _ext444=$(tail -n 300 "$PM_LOG" 2>/dev/null | grep -c 'policy_retry.*restored_mode=444' 2>/dev/null) || _ext444=0
+fi
+case "$_ext444" in ''|*[!0-9]*) _ext444=0 ;; esac
+kv ext_lock_444 "$_ext444"
 pm_get _flag "$PM_CPUIDLE" && [ "$_flag" = 1 ] && kv cpuidle 1 || kv cpuidle 0
 pm_get _flag "$PM_JOYOSE" && [ "$_flag" = 1 ] && kv joyose 1 || kv joyose 0
 pm_get _sc "$TM/sconfig"; kv sconfig "${_sc:--}"
@@ -177,6 +187,7 @@ fi
 V_CPU=$PM_CPU_PEAK; V_GPU=$PM_GPU_PEAK
 ZTOT=0; ZD=0; SPOOF_N=0
 ZOWN=0
+_tpmic=-1; _socd=-1
 for z in /sys/class/thermal/thermal_zone*; do
     [ -d "$z" ] || continue
     ZTOT=$((ZTOT + 1))
@@ -188,6 +199,12 @@ for z in /sys/class/thermal/thermal_zone*; do
         ZD=$((ZD + 1))
         [ ! -f "$PM_SAVED$z/mode" ] || ZOWN=$((ZOWN + 1))
     fi
+    _ty=""; IFS= read -r _ty 2>/dev/null < "$z/type" || continue
+    case "$_ty" in
+        pm8550_tz) _tv=$(pm_cat "$z/temp"); pm_num "$_tv" && [ "$_tv" -gt 0 ] && _tpmic=$((_tv / 1000)) ;;
+        pmih010x_tz) [ "$_tpmic" -lt 0 ] && _tv=$(pm_cat "$z/temp") && pm_num "$_tv" && [ "$_tv" -gt 0 ] && _tpmic=$((_tv / 1000)) ;;
+        socd) _tv=$(pm_cat "$z/temp"); pm_num "$_tv" && [ "$_tv" -ge 0 ] && [ "$_tv" -le 100 ] && _socd=$_tv ;;
+    esac
 done
 BATT_T=""
 IFS= read -r BATT_T 2>/dev/null < /sys/class/power_supply/battery/temp
@@ -226,15 +243,6 @@ kv pwr_w "${_pw:--}"
 _gb=$(pm_cat "$GPU/gpu_busy_percentage" | tr -d ' %')
 case "$_gb" in ''|*[!0-9]*) _gb=0 ;; esac
 kv gpu_busy "$_gb"
-_tpmic=-1; _socd=-1
-for _tz in /sys/class/thermal/thermal_zone*; do
-    _ty=""; IFS= read -r _ty 2>/dev/null < "$_tz/type" || continue
-    case "$_ty" in
-        pm8550_tz) _tv=$(pm_cat "$_tz/temp"); pm_num "$_tv" && [ "$_tv" -gt 0 ] && _tpmic=$((_tv / 1000)) ;;
-        pmih010x_tz) [ "$_tpmic" -lt 0 ] && _tv=$(pm_cat "$_tz/temp") && pm_num "$_tv" && [ "$_tv" -gt 0 ] && _tpmic=$((_tv / 1000)) ;;
-        socd) _tv=$(pm_cat "$_tz/temp"); pm_num "$_tv" && [ "$_tv" -ge 0 ] && [ "$_tv" -le 100 ] && _socd=$_tv ;;
-    esac
-done
 [ "$_tpmic" -ge 0 ] && kv t_pmic "$_tpmic" || kv t_pmic "-"
 [ "$_socd" -ge 0 ] && kv socd_val "$_socd" || kv socd_val "-"
 _hww=ok
@@ -325,7 +333,19 @@ _t=""; IFS= read -r _t 2>/dev/null < "$PM_DIR/.trip"; kv d_trip "${_t:--}"
 _t=""; IFS= read -r _t 2>/dev/null < "$PM_DIR/.spoof"; kv d_spoof_tier "${_t:--}"
 _rfr=""
 IFS= read -r _rfr 2>/dev/null < "$PM_DIR/.refresh_cache"
-if [ -z "$_rfr" ] || [ "$MODE" != snapshot ]; then
+_rfr_fresh=0
+if [ -n "$_rfr" ]; then
+    if [ "$MODE" = snapshot ]; then
+        _rfr_fresh=1
+    else
+        _rfr_mt=$(_pm_mtime "$PM_DIR/.refresh_cache")
+        _rfr_now=$(date +%s 2>/dev/null)
+        if pm_num "$_rfr_mt" && pm_num "$_rfr_now" && [ $((_rfr_now - _rfr_mt)) -ge 0 ] && [ $((_rfr_now - _rfr_mt)) -lt 30 ]; then
+            _rfr_fresh=1
+        fi
+    fi
+fi
+if [ "$_rfr_fresh" != 1 ]; then
     # Android returns literal "null" for an unset refresh rate. Cache that
     # result too, but never cache a failed binder command.
     if _rfr=$(pm_settings_get secure user_refresh_rate); then

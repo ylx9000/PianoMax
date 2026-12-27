@@ -90,12 +90,17 @@ jobs:
             fi
             LIVE=$(mktemp -d)
             gh release download "$TAG" --pattern "PianoMax-${TAG}.zip" --dir "$LIVE"
-            if ! cmp -s "$ASSET" "$LIVE/PianoMax-${TAG}.zip"; then
-              echo "::error::已有同名资产与当前构建不同，停止发布并保留原文件"
-              exit 1
+            if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+              node tools/make-release-body.mjs "$TAG" --asset "$LIVE/PianoMax-${TAG}.zip" --out "$BODY"
+              gh release edit "$TAG" --title "PianoMax $TAG" --notes-file "$BODY" --latest
+            else
+              if ! cmp -s "$ASSET" "$LIVE/PianoMax-${TAG}.zip"; then
+                echo "::error::已有同名资产与当前构建不同，停止发布并保留原文件"
+                exit 1
+              fi
+              node tools/make-release-body.mjs "$TAG" --asset "$ASSET" --out "$BODY"
+              gh release edit "$TAG" --title "PianoMax $TAG" --notes-file "$BODY" --latest
             fi
-            node tools/make-release-body.mjs "$TAG" --asset "$ASSET" --out "$BODY"
-            gh release edit "$TAG" --title "PianoMax $TAG" --notes-file "$BODY" --latest
           else
             node tools/make-release-body.mjs "$TAG" --asset "$ASSET" --out "$BODY"
             gh release create "$TAG" "$ASSET" --title "PianoMax $TAG" --notes-file "$BODY" --latest --verify-tag

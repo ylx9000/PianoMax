@@ -677,7 +677,7 @@ func runDaemon() int {
 				}
 				writeJSON(w, http.StatusOK, apiResp{Errno: 0, Stdout: "ok:cleared"})
 				return
-			case "restore":
+			case "restore", "off":
 				daemonOpMu.Lock()
 				resetRunGlobals()
 				out, rc := runDaemonOff()
@@ -685,12 +685,27 @@ func runDaemon() int {
 				daemonOpMu.Unlock()
 				writeJSON(w, http.StatusOK, apiResp{Errno: rc, Stdout: out, Snap: snap})
 				return
-			case "set", "on", "off", "apply", "toggle", "clear_trip", "compact", "diag", "mail_log", "mail", "export_log", "export_summary":
+			case "toggle":
+				daemonOpMu.Lock()
+				if !fileExists(PMOff) {
+					resetRunGlobals()
+					out, rc := runDaemonOff()
+					snap := collectStatus("full")
+					daemonOpMu.Unlock()
+					writeJSON(w, http.StatusOK, apiResp{Errno: rc, Stdout: out, Snap: snap})
+					return
+				}
+				defer daemonOpMu.Unlock()
+				rc, out, errStr := runControlScript(30*time.Second, []string{"on"})
+				resp := apiResp{Errno: rc, Stdout: out, Stderr: errStr, Snap: collectStatus("full")}
+				writeJSON(w, http.StatusOK, resp)
+				return
+			case "set", "on", "apply", "clear_trip", "compact", "diag", "mail_log", "mail", "export_log", "export_summary":
 				timeout := 30 * time.Second
 				if op == "mail_log" || op == "mail" {
 					timeout = 45 * time.Second
 				}
-				if isWriteControlCmd(op) || op == "diag" || op == "export_log" || op == "export_summary" {
+				if isWriteControlCmd(op) {
 					daemonOpMu.Lock()
 					defer daemonOpMu.Unlock()
 				}

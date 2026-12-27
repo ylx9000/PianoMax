@@ -356,7 +356,7 @@ if [ -d "$PM_SAVED" ]; then
     rm -f "$PM_SAVED/.conflicts_static" "$PM_DIR/.restore_list"
 fi
 [ "$_rs_own_batch" = 1 ] && pm_policy_batch_end || true
-rm -f "$PM_DIR/.refresh_cache" "$PM_DIR/.override" "$PM_STATE" "$PM_STATE.tmp" "$PM_DIR/.failures" "$PM_DIR/.skips" "$PM_DIR/.boot_probe" "$PM_DIR/.bgsync_state"
+rm -f "$PM_DIR/.refresh_cache" "$PM_DIR/.override" "$PM_STATE" "$PM_STATE.tmp" "$PM_HEARTBEAT" "$PM_DIR/.state" "$PM_DIR/.state.tmp" "$PM_DIR/.heartbeat" "$PM_DIR/.failures" "$PM_DIR/.skips" "$PM_DIR/.boot_probe" "$PM_DIR/.bgsync_state"
 if [ "$PM_FAILS" -ne 0 ]; then
     touch "$PM_DIR/.restore_pending"
     pm_loge "restore_failed: failures=$PM_FAILS"

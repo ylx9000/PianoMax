@@ -1144,5 +1144,96 @@ class Runtime(unittest.TestCase):
         snap = self.root / ('dev/.pianomax-values' + up.as_posix())
         self.assertFalse(snap.exists())
 
+    def test_export_reads_proc_sys_and_redacts_cleanly(self):
+        self.put('proc/sys/vm/min_free_kbytes', '32768')
+        self.put('proc/sys/walt/sched_upmigrate', '25')
+        self.put('module/pianomax.log', '01-01 00:00:00 N ui test version=S-1.2.3.4 host=192.168.1.50,10.0.0.1 cpuctl.top-app.cpu.uclamp.min=max\n')
+        exp = Path(self.run_sh('webroot/control.sh', 'export_log')[3:])
+        txt = exp.read_text()
+        self.assertIn('vm.min_free_kbytes=32768', txt)
+        self.assertIn('walt.sched_upmigrate=25', txt)
+        self.assertIn('cpuctl.top-app.cpu.uclamp.min=max', txt)
+        self.assertNotIn('top-<pkg>', txt)
+        self.assertIn('version=S-1.2.3.4', txt)
+        self.assertNotIn('192.168.1.50', txt)
+        self.assertIn('host=<ip>,<ip>', txt)
+        self.assertIn('.cooler_lock=', txt)
+        self.assertIn('.bgsync_state=', txt)
+
+    def start_profile(self, key):
+        # The minimal fixture omits optional device nodes. Check the applied state as well.
+        self.assertRegex(self.run_sh('profile.sh', key), r'^(ok:on|warn:partial:[0-9]+)$')
+        self.wait_for('.state', 'on|')
+        self.assertEqual((self.mod/'.profile').read_text().strip(),
+                         {'balanced': '均衡', 'performance': '性能'}[key])
+
+    def test_set_ddr_llcc_raises_bus_caps(self):
+        for dom, lo, hi in [('DDR', 547000, 4761000), ('LLCC', 350000, 1211000)]:
+            base = f'sys/devices/system/cpu/bus_dcvs/{dom}/soc:qcom,memlat:{dom.lower()}:prime/'
+            self.put(base+'min_freq', lo)
+            self.put(base+'max_freq', hi)
+        self.start_profile('balanced')
+        ddr_min = self.root / 'sys/devices/system/cpu/bus_dcvs/DDR/soc:qcom,memlat:ddr:prime/min_freq'
+        ddr_max = self.root / 'sys/devices/system/cpu/bus_dcvs/DDR/soc:qcom,memlat:ddr:prime/max_freq'
+        llcc_min = self.root / 'sys/devices/system/cpu/bus_dcvs/LLCC/soc:qcom,memlat:llcc:prime/min_freq'
+        llcc_max = self.root / 'sys/devices/system/cpu/bus_dcvs/LLCC/soc:qcom,memlat:llcc:prime/max_freq'
+        self.assertEqual(ddr_max.read_text().strip(), '3187000')
+        self.assertEqual(llcc_max.read_text().strip(), '933000')
+        self.assertEqual(self.run_sh('webroot/control.sh', 'set', 'ddr', '4761000'), 'ok:4761000')
+        self.assertEqual(self.run_sh('webroot/control.sh', 'set', 'llcc', '1211000'), 'ok:1211000')
+        self.assertEqual(ddr_max.read_text().strip(), '4761000')
+        self.assertEqual(ddr_min.read_text().strip(), '4761000')
+        self.assertEqual(llcc_max.read_text().strip(), '1211000')
+        self.assertEqual(llcc_min.read_text().strip(), '1211000')
+
+    def test_zones_off_from_overdrive_unseals_and_clears_nolimit(self):
+        self.run_sh('profile.sh', 'overdrive')
+        self.wait_for('.state', 'nolimit|')
+        sconfig = self.put('sys/devices/virtual/thermal/thermal_message/sconfig', 0)
+        sconfig.chmod(0o444)
+        od_mode = self.root / ('dev/.pianomax-values/od_modes' + sconfig.as_posix())
+        od_mode.parent.mkdir(parents=True, exist_ok=True)
+        od_mode.write_text('664\n')
+        self.assertEqual(self.run_sh('webroot/control.sh', 'set', 'zones', 'off'), 'ok:off')
+        self.assertFalse((self.mod / '.nolimit').exists())
+        self.assertFalse(od_mode.exists())
+        self.assertEqual(sconfig.stat().st_mode & 0o777, 0o664)
+
+    def test_control_set_bumps_switch_gen(self):
+        self.start_profile('balanced')
+        gen_file = self.mod / '.switch_gen'
+        bg_file = self.mod / '.bgsync_state'
+        gen_file.write_text('5\n')
+        bg_file.write_text('pending:5\n')
+        self.assertEqual(self.run_sh('webroot/control.sh', 'set', 'gpu_lvl', '2'), 'ok:2')
+        self.assertEqual(gen_file.read_text().strip(), '6')
+        self.assertFalse(bg_file.exists())
+
+    def test_cooler_lock_resets_custom_gpu_lvl(self):
+        self.put('module/.cooler_optout', '')
+        self.prepare_cooler()
+        self.assertEqual(self.run_sh('webroot/control.sh', 'set', 'gpu_lvl', '2'), 'ok:2')
+        self.assertEqual((self.mod / '.gpu').read_text().strip(), '2')
+        self.assertEqual(self.run_sh('webroot/control.sh', 'set', 'cooler_lock', '1'), 'ok:1')
+        self.assertEqual((self.mod / '.gpu').read_text().strip(), '0')
+        self.assertEqual((self.root / 'sys/class/kgsl/kgsl-3d0/max_pwrlevel').read_text().strip(), '0')
+        self.assertFalse((self.root / 'data/adb/modules/.pianomax_off').exists())
+
+    def test_status_exposes_cooler_optout_and_ext_lock_444(self):
+        self.start_profile('balanced')
+        self.put('module/.cooler_optout', '')
+        self.put('module/pianomax.log', '12-27 11:29:41 D guard policy_retry path=/sys/x rc=0 restored_mode=444\n')
+        st = self.run_sh('status.sh', 'full')
+        self.assertIn('cooler_optout=1', st.splitlines())
+        self.assertIn('ext_lock_444=1', st.splitlines())
+
+    def test_hot_allows_conservative_changes_without_stage(self):
+        self.start_profile('performance')
+        # Simulate hot cpu zone without guard having entered .stage yet.
+        self.put('sys/class/thermal/thermal_zone1/temp', '112000')
+        self.assertEqual(self.run_sh('webroot/control.sh', 'set', 'cpu_max0', '2400000'), 'ok:2400000')
+        self.assertEqual(self.run_sh('webroot/control.sh', 'set', 'cpuidle', '0'), 'ok:0')
+        self.assertEqual(self.run_sh('webroot/control.sh', 'set', 'cpu_max0', '3321600', ok=False), 'err:cooling')
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

@@ -426,5 +426,10 @@
   "cooler.title": "Cooler Full-Lock",
   "common.close": "Close",
   "common.cancel": "Cancel",
-  "error.coolerRestored": "Cooler change failed. Restored original settings and switched off."
+  "error.coolerRestored": "Cooler change failed. Restored original settings and switched off.",
+  "verdict.extLock444": "External 0444 lock ({count}x)",
+  "verdict.multiIssues": "Multiple issues detected",
+  "feedback.share": "Share log file",
+  "master.offHint": "Master switch is off. Turn it on to tune parameters live (presets can still be pre-selected).",
+  "profile.odDescDefault": "3.53/4.32G · 4761 · Full lock default"
 }
