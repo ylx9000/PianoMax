@@ -31,20 +31,24 @@ Open PianoMax from the launcher or KernelSU WebUI. Choose Power Saver, Balanced,
 
 <div align="center">
 
-[![Download Latest](https://img.shields.io/badge/Download-PianoMax--v1.0.0--rc.2.1.zip-2ea44f?style=for-the-badge&logo=github)](https://github.com/ylx9000/PianoMax/releases/download/v1.0.0-rc.2.1/PianoMax-v1.0.0-rc.2.1.zip)
+[![Download Latest](https://img.shields.io/badge/Download-PianoMax--v1.0.0--rc.2.2.zip-2ea44f?style=for-the-badge&logo=github)](https://github.com/ylx9000/PianoMax/releases/download/v1.0.0-rc.2.2/PianoMax-v1.0.0-rc.2.2.zip)
 
 </div>
 
 ```text
-KernelSU / APatch / Magisk Manager → Modules → Install from storage → select PianoMax-v1.0.0-rc.2.1.zip → Reboot
+KernelSU / APatch / Magisk Manager → Modules → Install from storage → select PianoMax-v1.0.0-rc.2.2.zip → Reboot
 ```
 
 | Scenario | Behavior |
 | --- | --- |
 | Fresh install | Starts on Balanced and installs `com.pianomax.app` via stdin streaming (`pm install -S`) after boot |
-| Upgrade | Stops the old daemon and restores prior state during install, preserving profile and explicit opt-outs (`.nolimit_optout`, `.cooler_optout`, thermal ownership). Keeps enabled state if previously on; aborts when a broken install has pending unrecovered state |
+| Upgrade | On the same ROM, keeps the profile, valid thermal selection and explicit opt-outs (`.nolimit_optout`, `.cooler_optout`). Power Save always uses system thermal control. A missing or invalid selection falls back to system control. An interrupted configuration resets to Balanced. If restoration fails, installation stops and retains the backup. |
 | System OTA change | Pre-unlocks thermal files before boot, restores stock state, rebuilds Balanced, and stays off pending review |
-| Module uninstall | Verifies thermal ownership and backup integrity before restoring files and symlinks; removes `com.pianomax.app`, re-enables Joyose, and verifies settings readback once boot completes. On failure or timeout, preserves `/data/adb/.pianomax/` and records `uninstall_incomplete` |
+| Module uninstall | Verifies thermal ownership and backup integrity before restoring files and symlinks; removes the companion app, checks the owner’s installed packages, re-enables Joyose, and verifies settings readback once boot completes. On failure or timeout, preserves `/data/adb/.pianomax/` and records `uninstall_incomplete` |
+
+Tapping the active profile again preserves its custom thermal selection. Switching profiles loads the destination preset. System thermal control leaves full lock and no-throttling off.
+
+Section 10 in diagnostics lists up to 128 optional skips from the last apply, with a count, reason and node. `absent` and `cached` indicate missing nodes and previously blocked writes. `snapshot` and `mode` identify backup failures. `unlock` and `write` indicate permission or write problems.
 
 **Install updates over the existing module.** If you just uninstalled a previous version, the installer waits up to 15 seconds for cleanup. If `Previous cleanup pending` persists, retry five minutes after boot. If you see `Previous uninstall incomplete` or the retry fails, keep the backups and markers in `/data/adb/.pianomax/` and report the installation log and previous version.
 
@@ -80,7 +84,7 @@ Open from the `com.pianomax.app` icon or the KernelSU module card. The **Perform
 
 Key UI features:
 - **Live tiles** show CPU and GPU clocks, temperatures, and net battery power. A positive value means charging. A negative value means the battery is discharging, even if a cable is connected.
-- **Diagnostics** flag low voltage, high temperatures, clock ceiling mismatches and repeated write attempts. The module list offers leads for troubleshooting. A match alone cannot confirm a conflict.
+- **Diagnostics** flag low voltage, high temperatures, clock ceiling mismatches and repeated write attempts. System shows the configured cap, back-off target, effective cap and current clock for the little and prime clusters, in that order. Lower clocks are normal under light load.
 - **Cooler Full-Lock card**: 5-state badge (`Locked` / `Dynamic` / `Pending` / `Overdrive Only` / `Off`), node preflight and readback check, and a 150 ms button re-enable cooldown after each request completes.
 - **Rose** opens only from the small logo at the top left. Tap the flower or caption to advance through five lines, then return to the first. Tap outside or use the close button to dismiss.
 - **Languages** include Simplified Chinese, Traditional Chinese, English, Classical Chinese and Pirate Speak, with an option to follow the system.
@@ -142,11 +146,11 @@ su -c "sh /data/adb/modules/pianomax/tune.sh off"
 
 ## Using Alongside Other Modules
 
-**Use PianoMax as the sole performance and thermal governor.** Competing daemons overwrite the same sysfs nodes continuously. If another tool locks cpufreq nodes to `0444` and enforces lower ceilings (for example `scene-daemon` or third-party tuning scripts), the guard log reports repeated permission retries and mismatch warnings, and Overdrive Full-Lock will fluctuate. Built-in conflict scanning checks `system/vendor/odm` thermal files, tuning/permission-lock patterns in module scripts, and known tuning/thermal module names; treat results as diagnostic leads.
+**Use PianoMax as the sole performance and thermal governor.** Competing daemons overwrite the same sysfs nodes continuously. If another tool locks cpufreq nodes to `0444` and enforces lower ceilings, the guard log reports repeated permission retries and mismatch warnings, and Overdrive Full-Lock will fluctuate. Built-in conflict scanning checks `system/vendor/odm` thermal files, tuning/permission-lock patterns in module scripts, and known tuning/thermal module names; treat results as diagnostic leads.
 
 | Module category | Typical behavior | Common symptom |
 | --- | --- | --- |
-| Performance daemons / permission lockers (e.g. `scene-daemon`) | Writes `scaling_max_freq` / `cpu_limits`, or locks cpufreq nodes to `0444` | Clocks oscillate, Overdrive drops below peak, logs show permission retries |
+| Performance daemons / permission lockers | Writes `scaling_max_freq` / `cpu_limits`, or locks cpufreq nodes to `0444` | Clocks oscillate, Overdrive drops below peak, logs show permission retries |
 | Thermal disablers / removers (e.g. `RemoveThermal`) | Replaces or strips thermal tables, disables battery/charging/BCL zones | Abnormal `decrypt.txt` or policy conflicts; externally disabled zones are not restored by PianoMax |
 | `mi_thermald` killers | Stops or stubs `mi_thermald` | Reload confirmation fails and guard restores stock |
 | GPU / scheduler / memory tuners | Writes overlapping `max_pwrlevel`, `walt`, `uclamp`, or `/proc/sys/vm` nodes | Live values disagree with configured targets and depend on boot order |
@@ -189,7 +193,7 @@ If coexistence is required, disable all frequency, thermal, and permission-lock 
 ### Switching, Async Sync & Restore Order
 
 1. **Switching & async sync**: Reads `presets.txt` and snaps clocks to available frequency steps. Performance, Extreme, and Overdrive share one unified high-control thermal table (`thermal/overdrive/thermal-normal.conf`) so switches within the group skip `mi_thermald` restarts. Slow thermal reloads and service controls run in generation-guarded background tasks; immediate edits advance the generation and clear stale pending indicators so older background jobs cannot overwrite newer settings. KernelSU WebUI uses a private job queue under `/dev/.pianomax-ui`.
-2. **Read-only sealing & scene discovery**: Under `nolimit=1`, `cpu_limits`, `thermal_pwrlevel`, `sconfig`, `temp_state`, and `market_download_limit` have their original modes saved and are set to `0444`; leaving `nolimit`, disabling software thermal control, or restoring unseals them back to their original modes. Scene files under `/data/vendor/thermal/config/` are discovered dynamically (skipping map files; **47** observed on HyperOS 3 including `thermal-boost.conf`), tracked in `manifest.v2` (SHA-256), and locked with `chattr +i`.
+2. **Read-only sealing & thermal profile discovery**: Under `nolimit=1`, `cpu_limits`, `thermal_pwrlevel`, `sconfig`, `temp_state`, and `market_download_limit` have their original modes saved and are set to `0444`; leaving `nolimit`, disabling software thermal control, or restoring unseals them back to their original modes. Thermal profiles under `/data/vendor/thermal/config/` are discovered dynamically (skipping map files; **47** observed on HyperOS 3 including `thermal-boost.conf`), tracked in `manifest.v2` (SHA-256), and locked with `chattr +i`.
 3. **Restore order**: Boot snapshots live under `/dev/.pianomax-values/` (failed optional writes leave no snapshot). Order: unseal read-only thermal nodes → clear spoofing → start parallel thermal revert → release `sched_boost` vote → restore GPU levels and WALT `upmigrate`/`downmigrate` (lowers `downmigrate` before lowering `upmigrate` to avoid `-EINVAL`) → restore governor and `core_ctl` → restore services and `scaling_min_freq` → wait for thermal reload → restore `bus_dcvs max_freq` and `scaling_max_freq`. Readback tolerates transient `perf2-hal` and touch-boost fluctuations.
 
 ### WALT, Vendor Controls, Memory & Protections
@@ -218,7 +222,11 @@ Battery, charging, BCL, PMIC, skin, `ddr`, and `socd` are excluded. `spoof off` 
 
 ### GPU Latch Clearing & 10-Section Diagnostics
 
-The GPU `cooling_device` index is located dynamically by `type=gpu` and cached. Under module control, the guard clears `cur_state` and `thermal_pwrlevel` and writes `max_pwrlevel`/`min_pwrlevel` in legal order. `piano_diag.sh` runs a 10-section read-only sweep covering module presence, guard lock, thermal ownership (`thermal_message`, both `msm_performance` paths, `qcom_lpm`, HAL services, `pause-cpu*`), frequency caps, spoof residue, tripwire coverage, log summary (including external `0444` lock warnings), state drift, conflict scan, and UFS/ZRAM health.
+The GPU `cooling_device` index is located dynamically by `type=gpu` and cached. Under module control, the guard clears `cur_state` and `thermal_pwrlevel` and writes `max_pwrlevel`/`min_pwrlevel` in legal order. `piano_diag.sh` runs a 10-section read-only sweep covering module presence, guard lock, thermal ownership (`thermal_message`, both `msm_performance` paths, `qcom_lpm`, HAL services, `pause-cpu*`), frequency caps, spoof residue, tripwire coverage, log summary, state drift, tuning candidates and UFS/ZRAM health.
+
+Section 4 checks both CPU clusters together against the back-off target when active, or the configured cap otherwise. Section 7 keeps past clamp events separate. Section 9 lists tuning candidates and checks for read-only CPU frequency nodes or an enabled core controller with a read-only minimum set to its maximum. A module name, running process or file mode alone cannot identify the writer. Both caps must match this boot’s latest SS-CPU entries without exceeding their targets for the diagnostic to report a system policy match.
+
+For an empty legacy cleanup marker, retry at least five minutes after boot. The installer waits 15 seconds, checks for a running worker, verifies the package inventory and checks saved settings. It reads back each restored setting. Thermal backups, failure markers and unrecognized settings block takeover. Keep the installation log and the backup directory intact.
 
 ### Building & Testing
 
@@ -229,7 +237,7 @@ cd go-src && go test -v ./... && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go vet ./
 node tools/build-apk.mjs --verify-only
 node tools/ci-check.mjs
 python3 tests/runtime.py
-node tools/release-gate.mjs v1.0.0-rc.2.1
+node tools/release-gate.mjs v1.0.0-rc.2.2
 ```
 
 ### Layout
@@ -242,7 +250,7 @@ PianoMax/
 ├── go-src/                        # pm-fast Go source and unit tests
 ├── apk-src/                       # com.pianomax.app companion app source
 ├── module/
-│   ├── module.prop                # Module metadata (v1.0.0-rc.2.1 / versionCode=19)
+│   ├── module.prop                # Module metadata (v1.0.0-rc.2.2 / versionCode=20)
 │   ├── banner.png / launcher.png  # Card banner and companion app icon
 │   ├── presets.txt                # Single source of truth for five presets
 │   ├── customize.sh               # Install checks, daemon stop & upgrade auto-restore
@@ -256,7 +264,7 @@ PianoMax/
 │   ├── lib/                       # apply / common / export / mail / safety / thermal / ui-job
 │   ├── thermal/                   # Encrypted thermal tables (unified overdrive/thermal-normal.conf)
 │   └── webroot/                   # PrismGlass 5-tab WebUI, control.sh & 5 locales (433 keys)
-├── tests/runtime.py               # Isolated backend integration tests (82 cases)
+├── tests/runtime.py               # Isolated backend integration tests (115 cases)
 ├── tools/                         # Build, locale, check & release scripts
 ├── release/                       # RELEASE-NOTES-*.md
 └── docs/                          # Demo media and localized WebUI screenshots

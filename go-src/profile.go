@@ -100,6 +100,76 @@ func saveProfileFiles(p preset, c0, c6, ddr, llcc string) error {
 	return nil
 }
 
+func isCPUVote(p string) bool {
+	switch filepath.Dir(p) {
+	case "/sys/module/migt/parameters":
+		return filepath.Base(p) == "migt_freq" || filepath.Base(p) == "migt_ceiling_freq"
+	case "/sys/kernel/msm_performance/parameters", "/sys/module/msm_performance/parameters":
+		return filepath.Base(p) == "cpu_min_freq" || filepath.Base(p) == "cpu_max_freq"
+	}
+	return false
+}
+
+func unlimitedVote(v string) bool {
+	return v == "2147483647" || v == "4294967295"
+}
+
+// The getter ends the list with a space which the setter rejects. Validate all
+// eight pairs before writing. Never reassert a transient floor or replace a
+// newer HAL vote. Use the same idle thresholds as pmRemember.
+func cpuVoteTarget(node, saved, live string) (string, bool) {
+	parse := func(s string) ([]string, bool) {
+		fields := strings.Fields(s)
+		if len(fields) != 8 || strings.ContainsAny(s, "\r\n") {
+			return nil, false
+		}
+		for i, pair := range fields {
+			cpu, v, ok := strings.Cut(pair, ":")
+			if !ok || cpu != strconv.Itoa(i) || !isDigits(v) || len(v) > 10 {
+				return nil, false
+			}
+			n, err := strconv.ParseUint(v, 10, 32)
+			if err != nil || strconv.FormatUint(n, 10) != v || (node == "cpu_min_freq" && n > 10000000) {
+				return nil, false
+			}
+		}
+		return fields, true
+	}
+	want, ok := parse(saved)
+	now, valid := parse(live)
+	if !ok || !valid {
+		return "", false
+	}
+	for i, pair := range want {
+		switch node {
+		case "cpu_min_freq":
+			n, _ := strconv.Atoi(pair[2:])
+			if now[i][2:] != "0" || (i < 6 && n > 1152000) || (i >= 6 && n > 1401600) {
+				want[i] = now[i]
+			}
+		case "cpu_max_freq":
+			if !unlimitedVote(now[i][2:]) || unlimitedVote(pair[2:]) {
+				want[i] = now[i]
+			}
+		case "migt_freq", "migt_ceiling_freq":
+			// The module writes zero to both MIGT knobs, not UINT_MAX.
+			if now[i][2:] != "0" {
+				want[i] = now[i]
+			}
+		default:
+			return "", false
+		}
+	}
+	return strings.Join(want, " "), true
+}
+
+func snapMatches(vote bool, live, want string) bool {
+	if vote {
+		live = strings.Join(strings.Fields(live), " ")
+	}
+	return live == want
+}
+
 func restoreOneSnap(p string) bool {
 	saved := PMSaved + p
 	if !fileExists(saved) {
@@ -123,7 +193,20 @@ func restoreOneSnap(p string) bool {
 	}
 	mf := PMSaved + "/modes" + p
 	valueOK := true
-	if cur, ok := readTrim(p); !ok || cur != val {
+	vote := isCPUVote(p)
+	cur, readable := readTrim(p)
+	if vote {
+		target, valid := cpuVoteTarget(filepath.Base(p), val, cur)
+		if !valid {
+			pmLogE("snap_restore_invalid: " + p)
+			return false
+		}
+		if target != strings.TrimSpace(val) {
+			pmLogN("cpu_vote_adjusted: " + p + " target=" + target)
+		}
+		val = target
+	}
+	if !readable || !snapMatches(vote, cur, val) {
 		if p == "/proc/sys/walt/sched_upmigrate" || p == "/proc/sys/walt/sched_group_upmigrate" {
 			dnPath := strings.Replace(p, "upmigrate", "downmigrate", 1)
 			uFields := strings.Fields(val)
@@ -146,10 +229,8 @@ func restoreOneSnap(p string) bool {
 		if !pmWriteNode(p, val) {
 			pmLogE(fmt.Sprintf("snap_restore_fail: %s want=%s", p, val))
 			valueOK = false
-		} else if cur2, ok2 := readTrim(p); !ok2 || cur2 != val {
-			if p == "/sys/kernel/msm_performance/parameters/cpu_min_freq" || p == "/sys/kernel/msm_performance/parameters/cpu_max_freq" {
-				pmLogW(fmt.Sprintf("snap_restore_boosted: %s want=%s got=%s (perf hal)", p, val, cur2))
-			} else if strings.HasPrefix(p, "/proc/sys/walt/sched_") && strings.Contains(p, "migrate") {
+		} else if cur2, ok2 := readTrim(p); !ok2 || !snapMatches(vote, cur2, val) {
+			if strings.HasPrefix(p, "/proc/sys/walt/sched_") && strings.Contains(p, "migrate") {
 				pmLogW(fmt.Sprintf("snap_restore_dynamic: %s want=%s got=%s", p, val, cur2))
 			} else if strings.HasSuffix(p, "/scaling_min_freq") || strings.HasSuffix(p, "/scaling_max_freq") {
 				// SM8750P freq_qos / input_boost / mi_thermald reload may briefly hold or delay the readback.
@@ -222,8 +303,12 @@ func restoreOneSnap(p string) bool {
 	if !valueOK {
 		return false
 	}
-	_ = os.Remove(mf)
-	_ = os.Remove(saved)
+	for _, file := range []string{mf, saved} {
+		if err := os.Remove(file); err != nil && !os.IsNotExist(err) {
+			pmLogE(fmt.Sprintf("snap_cleanup_fail: %s err=%v", file, err))
+			return false
+		}
+	}
 	return true
 }
 
@@ -749,7 +834,7 @@ func cpuLimitsWr(a, b string) {
 	relock := false
 	if ok && !isOwnerWritable(clPath) {
 		if os.Chmod(clPath, 0o664) != nil {
-			pmSkips++
+			recordSkip("unlock", clPath, 1)
 			if pmClNote != origMode {
 				pmLogD(fmt.Sprintf("cpu_limits: unlock failed mode=%s; checking cpufreq caps", origMode))
 				pmClNote = origMode
@@ -774,7 +859,7 @@ func cpuLimitsWr(a, b string) {
 		}
 	}
 	if errs > 0 {
-		pmSkips += errs
+		recordSkip("write", clPath, errs)
 		pmLogD(fmt.Sprintf("cpu_limits: skipped=%d/8 mode=%s", errs, origMode))
 	}
 }
@@ -1588,6 +1673,7 @@ func restoreKernelNodes(keepTargets bool, syncServices bool) bool {
 	}
 	_ = os.Remove(filepath.Join(PMDir, ".failures"))
 	_ = os.Remove(filepath.Join(PMDir, ".skips"))
+	_ = os.Remove(filepath.Join(PMDir, ".skip_details"))
 	_ = os.Remove(filepath.Join(PMDir, ".boot_probe"))
 	return ok
 }
@@ -1793,7 +1879,8 @@ func runProfileSwitch(key string, withSnap, waitBG bool) (string, int) {
 	defer pmPolicyBatchEnd()
 
 	restorePending := fileExists(filepath.Join(PMDir, ".restore_pending"))
-	if !restorePending && !fileExists(PMOff) && key == "overdrive" && readTrimSpace(PMProfile) == "狂暴" && pmGuardHealthy() && !fileExists(PMStage) && !fileExists(filepath.Join(PMDir, ".tripped")) && !fileExists(filepath.Join(PMDir, ".applying")) && !fileExists(filepath.Join(PMDir, ".ota_detected")) {
+	keepSelection := readTrimSpace(PMProfile) == p.name && (key == "overdrive" || readTrimSpace(PMZones) != p.zones)
+	if keepSelection && !restorePending && !fileExists(PMOff) && configValidGo() && pmGuardHealthy() && !fileExists(PMStage) && !fileExists(filepath.Join(PMDir, ".tripped")) && !fileExists(filepath.Join(PMDir, ".applying")) && !fileExists(filepath.Join(PMDir, ".ota_detected")) {
 		// A repeated tap must preserve thermal opt-outs, zones and the independent cooler lock.
 		result := "ok:unchanged"
 		if withSnap {
@@ -1838,6 +1925,7 @@ func runProfileSwitch(key string, withSnap, waitBG bool) (string, int) {
 
 	pmFails = 0
 	pmSkips = 0
+	skipRows = nil
 	pmClNote = ""
 
 	bgAction := ""
@@ -2081,6 +2169,10 @@ func runProfileSwitch(key string, withSnap, waitBG bool) (string, int) {
 		return "err:restore_failed", 1
 	}
 	pmLogN(fmt.Sprintf("apply_done: failures=%d skipped=%d nolimit=%d", pmFails, pmSkips, boolInt(nolimit)))
+	details := filepath.Join(PMDir, ".skip_details")
+	if pmSkips == 0 || writeAtomic(details, strings.Join(skipRows, "\n")) != nil {
+		_ = os.Remove(details)
+	}
 	_ = writeAtomic(filepath.Join(PMDir, ".skips"), strconv.Itoa(pmSkips))
 	_ = writeAtomic(filepath.Join(PMDir, ".failures"), strconv.Itoa(pmFails))
 

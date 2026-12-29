@@ -110,7 +110,9 @@ case "$1" in
         snap_bus_var "$BUS/LLCC" "$llcc"; llcc=$PM_SNAP_VAL
 
         pm_enter profile "$k"
-        if [ "$k" = overdrive ] && [ "$(pm_cat "$PM_PROFILE")" = 狂暴 ] &&
+        if [ "$(pm_cat "$PM_PROFILE")" = "$name" ] &&
+           { [ "$k" = overdrive ] || [ "$(pm_cat "$PM_ZONES")" != "$zn" ]; } &&
+           [ ! -f "$PM_STAGE" ] && [ ! -f "$PM_DIR/.tripped" ] &&
            [ ! -f "$PM_OFF" ] && pm_config_valid && pm_guard_healthy; then
             echo ok:unchanged
             exit 0

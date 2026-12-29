@@ -438,6 +438,28 @@ pm_write_cap() {
     pm_write_node "$1" "$2" || return 1
     pm_get _cap_got "$1" && pm_range "$_cap_got" 1 10000000
 }
+# One guard pass. Abort at the first failed cluster so restoration owns all
+# subsequent writes and the second cluster cannot recreate a stale snapshot.
+pm_guard_kernel_caps() {
+    for _gk_pol in 0 6; do
+        if [ "$_gk_pol" = 0 ]; then
+            _gk_live=$1; _gk_goal=$2
+        else
+            _gk_live=$3; _gk_goal=$4
+        fi
+        [ "$_gk_live" -gt "$_gk_goal" ] || continue
+        _gk_dir="$CFG/policy$_gk_pol"
+        _gk_min=$(pm_cat "$_gk_dir/scaling_min_freq")
+        if pm_num "$_gk_min" && [ "$_gk_min" -gt "$_gk_goal" ]; then
+            pm_wr_opt "$_gk_dir/scaling_min_freq" "$_gk_goal"
+        fi
+        if ! pm_write_cap "$_gk_dir/scaling_max_freq" "$_gk_goal"; then
+            pm_logw "cap_failed: policy=$_gk_pol before=$_gk_live target=$_gk_goal min=$_gk_min readback=$(pm_cat "$_gk_dir/scaling_max_freq")"
+            return 1
+        fi
+    done
+    return 0
+}
 pm_restore_cap() {
     _cap_saved="$PM_SAVED/${1#/}"
     [ -s "$_cap_saved" ] || return 0
@@ -470,6 +492,8 @@ pm_setting() {
     pm_settings_put "$1" "$2" "$3" && [ "$(pm_settings_get "$1" "$2")" = "$3" ]
 }
 pm_restore_settings() {
+    # An immediate reboot can interrupt Android's settings persistence.
+    # On removal retain both originals for the post-boot verification pass.
     for _save in "$PM_PERSIST"/secure.* "$PM_PERSIST"/global.* "$PM_PERSIST"/system.*; do
         [ -s "$_save" ] || continue
         _key=${_save##*/}
@@ -478,7 +502,7 @@ pm_restore_settings() {
         pm_get _val "$_save" || { PM_FAILS=$((PM_FAILS+1)); continue; }
         _cur=$(pm_settings_get "$_ns" "$_key")
         if [ "$_cur" = "$_val" ]; then
-            rm -f "$_save"
+            [ -f "$PM_DIR/remove" ] || rm -f "$_save"
             continue
         fi
         if [ "$_val" = null ]; then
@@ -488,7 +512,7 @@ pm_restore_settings() {
         fi
         _got=$(pm_settings_get "$_ns" "$_key")
         if [ "$_got" = "$_val" ]; then
-            rm -f "$_save"
+            [ -f "$PM_DIR/remove" ] || rm -f "$_save"
         else
             command -v pm_loge >/dev/null 2>&1 && pm_loge "setting_restore_fail: ns=$_ns key=$_key want=$_val got=${_got:-none}"
             PM_FAILS=$((PM_FAILS+1))

@@ -117,13 +117,14 @@ else
         sleep 30
         [ -f "$PM_DIR/guard.sh" ] || exit 0
         [ -f "$PM_DIR/disable" ] && exit 0
+        [ -f "$PM_DIR/update" ] && continue
         if [ -x "$PM_DIR/bin/pm-fast" ] && ! pgrep -f 'pm-fast daemon' >/dev/null 2>&1; then
             pm_logw "watchdog: pm-fast daemon gone, restarting"
             "$PM_DIR/bin/pm-fast" daemon </dev/null >/dev/null 2>&1 &
         fi
         [ -f "$PM_OFF" ] && continue
-        if pm_guard_up && ! pm_guard_healthy >/dev/null 2>&1 && ! pm_writer_active; then
-            pm_logw "watchdog: guard gone, restarting"
+        if pm_watchdog_needed; then
+            pm_logw "watchdog: guard missing or heartbeat stale, restarting"
             pm_guard_start >/dev/null 2>&1
         fi
     done

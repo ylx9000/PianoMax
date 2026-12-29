@@ -6,6 +6,7 @@
 [ -n "${PM_DIR:-}" ] || PM_DIR=$(cd "$(dirname "$0")" 2>/dev/null && pwd)
 OK=0; WARN=0; FAIL=0
 
+say_info() { echo "[INFO] $1"; }
 say_ok()   { echo "[ OK ] $1"; OK=$((OK+1)); }
 say_warn() { echo "[WARN] $1"; WARN=$((WARN+1)); }
 say_fail() { echo "[FAIL] $1"; FAIL=$((FAIL+1)); }
@@ -153,35 +154,58 @@ else
     echo "  decrypt.txt: missing"
 fi
 
+# Match the most recent decision for EACH cluster, only from this boot.
+# A value in a policy table alone is not evidence of a live cap.
+pm_match_system_caps() {
+    [ "$THERM" = running ] && [ ! -f "$PM_DIR/.thermal_mode" ] &&
+        [ ! -f "$PM_STAGE" ] && [ "$(pm_cat "$PM_DIR/.zones")" = kernel ] || return 1
+    [ "$A0" -le "$TG0" ] && [ "$A6" -le "$TG6" ] || return 1
+    [ -r /data/vendor/thermal/thermal.dump ] || return 1
+    _events=$(tail -n 512 /data/vendor/thermal/thermal.dump 2>/dev/null | awk -v a="$A0" -v b="$A6" '
+        /\[SS-CPU0\]/ { t0=substr($0,1,14); m0=index($0,"[cpu0 " a "]") }
+        /\[SS-CPU6\]/ { t6=substr($0,1,14); m6=index($0,"[cpu6 " b "]") }
+        END { if (m0 && m6) print t0 "," t6 }')
+    [ -n "$_events" ] || return 1
+    read -r _up _idle < /proc/uptime || return 1
+    _now=$(date +%s); _year=$(date +%Y)
+    for _when in "${_events%,*}" "${_events#*,}"; do
+        _ts=$(date -d "$_year-$_when" +%s 2>/dev/null) || return 1
+        pm_num "$_ts" && [ "$_ts" -le "$_now" ] && [ "$((_now-_ts))" -le "${_up%%.*}" ] || return 1
+    done
+}
+
 hdr "4. ceiling effectiveness"
 CFG=/sys/devices/system/cpu/cpufreq
 A0=$(cat "$CFG/policy0/scaling_max_freq" 2>/dev/null)
 A6=$(cat "$CFG/policy6/scaling_max_freq" 2>/dev/null)
 C0=$(cat "$CFG/policy0/scaling_cur_freq" 2>/dev/null)
 C6=$(cat "$CFG/policy6/scaling_cur_freq" 2>/dev/null)
-echo "  policy0 max=$A0 cur=$C0 / policy6 max=$A6 cur=$C6"
-pm_range "$A0" 1 10000000 || say_fail "policy0 scaling_max unreadable"
-pm_range "$A6" 1 10000000 || say_fail "policy6 scaling_max unreadable"
-HW0=$(cat "$CFG/policy0/cpuinfo_max_freq" 2>/dev/null)
-HW6=$(cat "$CFG/policy6/cpuinfo_max_freq" 2>/dev/null)
-echo "  hw tops: $HW0 / $HW6"
-if [ -n "$A0" ] && [ -n "$HW0" ] && [ "$A0" -lt "$HW0" ] && [ ! -f "$PM_DIR/.thermal_mode" ] && [ ! -f "$PM_OFF" ] && [ ! -f "$PM_DIR/disable" ]; then
-    TG0=$(cat "$PM_DIR/.target" 2>/dev/null | cut -d' ' -f1)
-    if [ "$A0" = "$TG0" ]; then
-        say_ok "little matches configured target $A0 kHz (preset/slider)"
-    else
-        say_warn "ceiling below hw top without an owned table -- daemon or someone else is clamping"
+TG0=$(pm_base0); TG6=$(pm_base6)
+STV=$(pm_cat "$PM_STAGE")
+echo "  kHz (policy0/policy6): base=$TG0/$TG6 max=$A0/$A6 cur=$C0/$C6"
+echo "  hw tops: $(pm_cat "$CFG/policy0/cpuinfo_max_freq") / $(pm_cat "$CFG/policy6/cpuinfo_max_freq")"
+_valid=1
+pm_range "$A0" 1 10000000 || { say_fail "policy0 scaling_max unreadable"; _valid=0; }
+pm_range "$A6" 1 10000000 || { say_fail "policy6 scaling_max unreadable"; _valid=0; }
+if [ -f "$PM_OFF" ] || [ -f "$PM_DIR/disable" ]; then
+    say_info "module off, skipping CPU target comparison"
+elif [ -f "$PM_DIR/.applying" ] || [ -f "$PM_DIR/.restore_pending" ]; then
+    say_info "apply/restore pending, recheck CPU limits afterwards"
+elif [ "$_valid" = 1 ]; then
+    _goal0=$TG0; _goal6=$TG6; _owner="configured target"
+    if [ -f "$PM_STAGE" ]; then
+        _goal0=${STV%% *}; _goal6=${STV#* }; _owner="module back-off"
+        [ "$STV" = "$_goal0 $_goal6" ] || _goal6=""
     fi
-fi
-if [ -n "$A6" ] && [ -n "$HW6" ] && [ "$A6" -lt "$HW6" ] && [ ! -f "$PM_OFF" ] && [ ! -f "$PM_DIR/disable" ]; then
-    STV=$(cat "$PM_DIR/.stage" 2>/dev/null)
-    ST6=$(echo $STV | cut -d' ' -f2)
-    TG6=$(cat "$PM_DIR/.target" 2>/dev/null | cut -d' ' -f2)
-    case "$A6" in
-        "$ST6") say_warn "prime clamped to $A6 kHz by OUR back-off (stage: $STV) -- not a fault, cools down automatically" ;;
-        "$TG6") say_ok "prime matches configured target $A6 kHz (preset/slider)" ;;
-        *)      say_warn "prime clamped to $A6 kHz (target=${TG6:-none}, stage=${STV:-none}) -- mi_thermald or cloud control is enforcing" ;;
-    esac
+    if ! pm_range "$_goal0" 1 10000000 || ! pm_range "$_goal6" 1 10000000; then
+        say_warn "invalid CPU target ($_owner), comparison skipped"
+    elif [ "$A0/$A6" = "$_goal0/$_goal6" ]; then
+        say_ok "CPU ceiling matches $_owner ($A0/$A6 kHz)"
+    elif pm_match_system_caps; then
+        say_info "CPU caps match HyperOS thermal.dump SS-CPU0/SS-CPU6 this boot: $A0/$A6 kHz ($_events)"
+    else
+        say_warn "CPU ceiling mismatch: $_owner=$_goal0/$_goal6 max=$A0/$A6 kHz; source unconfirmed"
+    fi
 fi
 DIAGPID=${LOCKPID:-$(echo $GPIDS | cut -d' ' -f1)}
 CG=""
@@ -306,16 +330,24 @@ if [ -f "$LOGF" ]; then
             END { print e+0 }' "$LOGF")
         if [ "$_pending_errors" = 0 ] && [ ! -f "$PM_DIR/.restore_pending" ] &&
            { [ "$(pm_cat "$PM_DIR/.failures")" = 0 ] || [ -f "$PM_OFF" ]; }; then
-            say_warn "$NE historical error(s) superseded by a later verified apply/restore. Review below."
+            say_info "$NE historical error(s) superseded by a later verified apply/restore. Review below."
         else
             say_fail "$NE error lines in module log, $_pending_errors not superseded"
         fi
         awk '$3 == "E"' "$LOGF" | tail -3 | sed 's/^/    last E: /'
     fi
-    [ "$NW" = "0" ] && say_ok "no warning-level lines" || { say_warn "$NW warning lines"; awk '$3 == "W"' "$LOGF" | tail -3 | sed 's/^/    last W: /'; }
+    if [ "$NW" = 0 ]; then
+        say_ok "no warning-level lines"
+    else
+        _clamps=$(awk '$3=="W" && $5=="apply_cpu" && $6=="transient_clamp" {n++} END {print n+0}' "$LOGF")
+        [ "$_clamps" = 0 ] || say_info "transient_clamp history: $_clamps (see section 4 for live ceilings)"
+        _other=$((NW - _clamps))
+        [ "$_other" -le 0 ] || say_warn "$_other other warning line(s) in log; review timestamps"
+        awk '$3 == "W"' "$LOGF" | tail -3 | sed 's/^/    last W: /'
+    fi
     _pr444=$(grep -c 'policy_retry.*restored_mode=444' "$LOGF" 2>/dev/null) || _pr444=0
-    if [ "${_pr444:-0}" -gt 0 ]; then
-        say_warn "external 0444 lock detected on CPU/GPU policy nodes ($_pr444 retries) -- check third-party tuning modules"
+    if [ "$_pr444" -gt 0 ]; then
+        say_info "historical 0444 policy retries: $_pr444 (see section 9 for live modes)"
     fi
 else
     say_warn "no log file yet (fresh install?)"
@@ -342,19 +374,50 @@ if [ -n "$LINE" ] && [ -f "$PM_DIR/.target" ]; then
 else
     say_warn ".profile or .target missing (fresh install?)"
 fi
-[ -f "$PM_DIR/.stage" ] && say_warn ".stage present: $(cat "$PM_DIR/.stage") (active back-off)"
+[ -z "$STV" ] || say_info "back-off checkpoint: $STV"
 
 hdr "9. conflict module scan"
 _cf_out=$(pm_scan_conflicts 2>/dev/null)
 if [ -z "$_cf_out" ]; then
-    say_ok "no conflicting active modules detected"
+    say_ok "no tuning candidates found"
 else
     while IFS='|' read -r _cid _creason; do
-        [ -n "$_cid" ] && say_warn "potential conflict: $_cid ($_creason)"
+        [ -n "$_cid" ] && say_info "tuning candidate: $_cid ($_creason)"
     done <<PM_ITEMS
 $_cf_out
 PM_ITEMS
 fi
+
+# Script signatures and process presence do not identify the current writer.
+_core_fixed=""; _ro=""
+for _cpu in 0 6; do
+    _ctl="/sys/devices/system/cpu/cpu$_cpu/core_ctl"
+    if [ -d "$_ctl" ]; then
+        _en=$(pm_cat "$_ctl/enable")
+        _min=$(pm_cat "$_ctl/min_cpus"); _max=$(pm_cat "$_ctl/max_cpus")
+        _active=$(pm_cat "$_ctl/active_cpus")
+        _mode=$(stat -c %a "$_ctl/min_cpus" 2>/dev/null)
+        echo "  cpu$_cpu min=$_min max=$_max active=$_active enable=$_en min_mode=$_mode"
+        if [ "$_en" = 1 ] && pm_range "$_min" 1 8 && [ "$_min" = "$_max" ] && [ "$_mode" = 444 ]; then
+            _core_fixed="$_core_fixed cpu$_cpu"
+        fi
+    fi
+    for _node in scaling_min_freq scaling_max_freq; do
+        _mode=$(stat -c %a "$CFG/policy$_cpu/$_node" 2>/dev/null)
+        [ "$_mode" != 444 ] || _ro="$_ro policy$_cpu/$_node"
+    done
+done
+if [ -n "$_core_fixed" ]; then
+    _src="writer unknown"
+    _net=/data/adb/modules/NETIF_CPUS
+    if [ -f "$_net/service.sh" ] && [ ! -e "$_net/disable" ] && [ ! -e "$_net/remove" ] &&
+       pidof netif_cpus >/dev/null 2>&1 && grep -q 'core_ctl/max_cpus' "$_net/service.sh" &&
+       grep -q 'chmod a-w .*min_cpus' "$_net/service.sh"; then
+        _src="matches active NETIF_CPUS service.sh (core count, not frequency)"
+    fi
+    say_warn "core_ctl min=max with read-only min_cpus (0444):$_core_fixed; $_src"
+fi
+[ -z "$_ro" ] || say_warn "read-only CPU policy (0444):$_ro; writer unknown"
 
 hdr "10. storage & zram health"
 pm_storage_values
@@ -372,7 +435,14 @@ else
     echo "  zram0: absent"
 fi
 if [ -s "$PM_UPMIG" ]; then echo "  custom upmigrate=$(pm_cat "$PM_UPMIG")"; fi
-if [ -s "$PM_DIR/.skips" ]; then echo "  optional skips (last apply): $(pm_cat "$PM_DIR/.skips")"; fi
+if [ -s "$PM_DIR/.skips" ]; then
+    _n_skip=$(pm_cat "$PM_DIR/.skips")
+    echo "  optional skips (last apply): $_n_skip"
+    if [ "$_n_skip" != 0 ] && [ -s "$PM_DIR/.skip_details" ]; then
+        echo "  count / reason / node (first 128 records)"
+        awk 'NF>=3 && NR<=128 {print "    " $0}' "$PM_DIR/.skip_details"
+    fi
+fi
 if [ -d "$PM_SAVED/relock" ] && [ -n "$(find "$PM_SAVED/relock" -type f | head -n 1)" ]; then
     say_fail "policy mode rollback pending"
 fi

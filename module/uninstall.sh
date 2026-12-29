@@ -14,31 +14,65 @@ pm_finish_uninstall() {
             pm list packages -e --user 0 com.xiaomi.joyose | grep -qx 'package:com.xiaomi.joyose' &&
             rm -f "$P/joyose_disabled"
     fi
+    # Apply first, then re-read the whole group after Android settles.
+    # Writing one refresh key can change a sibling via SettingsProvider.
+    have_settings=0
     for sf in "$P"/secure.* "$P"/system.* "$P"/global.*; do
         [ -f "$sf" ] || continue
+        [ ! -L "$sf" ] || return 1
+        have_settings=1
         bn=${sf##*/}
         ns=${bn%%.*}
         key=${bn#*.}
-        val=$(cat "$sf") || continue
-        [ -n "$val" ] || continue
+        val=$(cat "$sf") || return 1
+        [ -n "$val" ] || return 1
+        [ "$val" != __UNSET__ ] || val=null
+        got=$(settings get "$ns" "$key" 2>/dev/null) || return 1
+        [ "$got" != "$val" ] || continue
         case "$val" in
-            null|__UNSET__) val=null; settings delete "$ns" "$key" >/dev/null 2>&1 || continue ;;
-            *) settings put "$ns" "$key" "$val" >/dev/null 2>&1 || continue ;;
+            null) settings delete "$ns" "$key" >/dev/null 2>&1 || return 1 ;;
+            *) settings put "$ns" "$key" "$val" >/dev/null 2>&1 || return 1 ;;
         esac
-        got=$(settings get "$ns" "$key" 2>/dev/null) && [ "$got" = "$val" ] && rm -f "$sf"
     done
-    if pm path com.pianomax.app >/dev/null 2>&1; then
-        pm uninstall com.pianomax.app >/dev/null 2>&1 || return 1
-        pm path com.pianomax.app >/dev/null 2>&1 && return 1
+    if [ "$have_settings" = 1 ]; then
+        sleep 1
+        for sf in "$P"/secure.* "$P"/system.* "$P"/global.*; do
+            [ -f "$sf" ] || continue
+            bn=${sf##*/}
+            val=$(cat "$sf") || return 1
+            [ "$val" != __UNSET__ ] || val=null
+            got=$(settings get "${bn%%.*}" "${bn#*.}" 2>/dev/null) || return 1
+            [ "$got" = "$val" ] || { echo "settings readback failed: $bn" >&2; return 1; }
+        done
     fi
-    for sf in "$P"/secure.* "$P"/system.* "$P"/global.* "$P/joyose_disabled"; do
-        [ ! -e "$sf" ] || return 1
+    if [ "$2" != recover ] && pm path com.pianomax.app >/dev/null 2>&1; then
+        pm uninstall com.pianomax.app >/dev/null 2>&1 || return 1
+    fi
+    # A failed pm path alone cannot distinguish absence from a Binder error.
+    packages=$(pm list packages --user 0 2>/dev/null) || return 1
+    printf '%s\n' "$packages" | grep -qx 'package:android' || return 1
+    if printf '%s\n' "$packages" | grep -qx 'package:com\.pianomax\.app'; then return 1; fi
+    [ ! -e "$P/joyose_disabled" ] || return 1
+    for sf in "$P"/secure.* "$P"/system.* "$P"/global.*; do
+        [ -e "$sf" ] || continue
+        [ -f "$sf" ] && [ ! -L "$sf" ] && rm -f "$sf" || return 1
     done
     return 0
 }
 
+# The installer runs only the verified preferences pass, never app removal.
+if [ "$1" = --recover-settings ]; then
+    [ "$2" = /data/adb/.pianomax ] || exit 1
+    pm_finish_uninstall "$2" recover
+    exit $?
+fi
+
 if [ "$1" = --late ]; then
     P=$2
+    umask 077
+    [ ! -L "$P/uninstall_worker" ] || exit 1
+    printf '%s\n' "$$" > "$P/uninstall_worker" || exit 1
+    echo "late: waiting for Android"
     i=0
     while [ "$i" -lt 300 ]; do
         [ -f "$P/uninstall_pending" ] || exit 0
@@ -50,16 +84,20 @@ if [ "$1" = --late ]; then
         [ "$(getprop sys.boot_completed)" = 1 ] && pm path android >/dev/null 2>&1 || continue
         if pm_finish_uninstall "$P"; then
             # Never erase a failure from the earlier file restore phase.
+            rm -f "$P/uninstall_worker"
+            [ -e "$P/uninstall_incomplete" ] || rm -f "$P/uninstall.log"
             rm -f "$P/uninstall_pending"
             rmdir "$P" 2>/dev/null || true
             exit 0
         fi
+        echo "late: readback incomplete at t=$i"
     done
     [ -f "$P/uninstall_pending" ] || exit 0
     if [ ! -e "$P/uninstall_incomplete" ]; then
         echo "late_timeout" > "$P/uninstall_incomplete" || exit 1
     fi
-    rm -f "$P/uninstall_pending"
+    echo "late: timeout"
+    rm -f "$P/uninstall_worker" "$P/uninstall_pending"
     exit 1
 fi
 
@@ -116,7 +154,9 @@ else
     _boot_id=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)
     printf 'boot=%s\n' "$_boot_id" > "$PM_PERSIST/uninstall_pending" || exit 1
     _late=$(cat "$PM_DIR/uninstall.sh") || exit 1
-    nohup /system/bin/sh -c "$_late" sh --late "$PM_PERSIST" </dev/null >/dev/null 2>&1 &
+    umask 077
+    [ ! -L "$PM_PERSIST/uninstall.log" ] || exit 1
+    nohup /system/bin/sh -c "$_late" sh --late "$PM_PERSIST" </dev/null >"$PM_PERSIST/uninstall.log" 2>&1 &
 fi
 if [ -n "$_pm_failed" ]; then
     echo "PianoMax: incomplete $_pm_failed restore, kept recovery files in $PM_PERSIST" >&2

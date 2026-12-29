@@ -804,17 +804,35 @@ func pmWr(p, val string) bool {
 	return false
 }
 
+// Only the last apply is retained. Do not write per-node diagnostics on the hot path.
+var skipRows []string
+
+func recordSkip(reason, node string, count int) {
+	pmSkips += count
+	if len(skipRows) < 128 {
+		skipRows = append(skipRows, fmt.Sprintf("%d %s %s", count, reason, node))
+	}
+}
+
 func pmWrOpt(p, val string) bool {
 	if !fileExists(p) {
-		pmSkips++
+		recordSkip("absent", p, 1)
 		return true
 	}
 	if pmSkipHas(p) {
-		pmSkips++
+		recordSkip("cached", p, 1)
 		return true
 	}
-	if cur, ok := readTrim(p); ok && cur == val {
-		return true
+	if cur, ok := readTrim(p); ok {
+		if isCPUVote(p) {
+			cur = strings.TrimSpace(cur)
+			if filepath.Base(p) == "cpu_max_freq" {
+				cur = strings.ReplaceAll(cur, ":2147483647", ":4294967295")
+			}
+		}
+		if cur == val {
+			return true
+		}
 	}
 	had := fileNonEmpty(PMSaved + p)
 	if pmRemember(p) && pmWriteNode(p, val) {
@@ -824,7 +842,7 @@ func pmWrOpt(p, val string) bool {
 		_ = os.Remove(PMSaved + p)
 	}
 	pmSkipAdd(p)
-	pmSkips++
+	recordSkip("write", p, 1)
 	pmLogD(fmt.Sprintf("wr_opt: skipped %s value=%s", p, val))
 	return true
 }
@@ -834,25 +852,25 @@ func pmPinOpt(p, val string) bool {
 		return pmWrOpt(p, val)
 	}
 	if !fileExists(p) {
-		pmSkips++
+		recordSkip("absent", p, 1)
 		return true
 	}
 	if pmSkipHas(p) {
-		pmSkips++
+		recordSkip("cached", p, 1)
 		return true
 	}
 	had := fileNonEmpty(PMSaved + p)
 	mf := PMSaved + "/modes" + p
 	hadM := fileNonEmpty(mf)
 	if hadM {
-		if cur, ok := readTrim(p); ok && cur == val {
+		if cur, ok := readTrim(p); ok && snapMatches(isCPUVote(p), cur, val) {
 			if m, ok2 := statModeOctal(p); ok2 && m == "444" {
 				return true
 			}
 		}
 	}
 	if !pmRemember(p) {
-		pmSkips++
+		recordSkip("snapshot", p, 1)
 		return true
 	}
 	origMode := ""
@@ -862,7 +880,7 @@ func pmPinOpt(p, val string) bool {
 			if !had {
 				_ = os.Remove(PMSaved + p)
 			}
-			pmSkips++
+			recordSkip("mode", p, 1)
 			pmLogW("pin_opt: no permission snapshot for " + p)
 			return true
 		}
@@ -871,7 +889,7 @@ func pmPinOpt(p, val string) bool {
 			if !had {
 				_ = os.Remove(PMSaved + p)
 			}
-			pmSkips++
+			recordSkip("mode", p, 1)
 			pmLogW("pin_opt: no permission snapshot for " + p)
 			return true
 		}
@@ -891,7 +909,7 @@ func pmPinOpt(p, val string) bool {
 		_ = os.Remove(PMSaved + p)
 	}
 	pmSkipAdd(p)
-	pmSkips++
+	recordSkip("write", p, 1)
 	pmLogD(fmt.Sprintf("pin_opt: skipped %s value=%s", p, val))
 	return true
 }
@@ -1039,6 +1057,12 @@ func pmSetting(ns, key, val string) bool {
 
 func pmRestoreSettings() bool {
 	okAll := true
+	// The uninstall worker rechecks these values after Android has restarted.
+	retire := func(path string) {
+		if !fileExists(filepath.Join(PMDir, "remove")) {
+			_ = os.Remove(path)
+		}
+	}
 	ents, err := os.ReadDir(PMPersist)
 	if err != nil {
 		return true
@@ -1062,7 +1086,7 @@ func pmRestoreSettings() bool {
 		}
 		cur, _ := pmSettingsGet(ns, key)
 		if cur == val {
-			_ = os.Remove(save)
+			retire(save)
 			continue
 		}
 		if val == "null" {
@@ -1072,7 +1096,7 @@ func pmRestoreSettings() bool {
 		}
 		got, _ := pmSettingsGet(ns, key)
 		if got == val {
-			_ = os.Remove(save)
+			retire(save)
 		} else {
 			pmLogE(fmt.Sprintf("setting_restore_fail: ns=%s key=%s want=%s got=%s", ns, key, val, got))
 			pmFails++

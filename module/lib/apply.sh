@@ -256,7 +256,7 @@ pm_cpu_limits_wr() {
             if chmod 664 "$_cl_path" 2>/dev/null; then
                 _cl_relock=1
             else
-                PM_SKIPS=$((PM_SKIPS+1))
+                pm_record_skip unlock "$_cl_path" 1
                 if [ "$PM_CL_NOTICE" != "mode=$_cl_mode" ]; then
                     pm_logd "cpu_limits: unlock failed mode=$_cl_mode; checking cpufreq caps"
                     PM_CL_NOTICE="mode=$_cl_mode"
@@ -271,7 +271,7 @@ pm_cpu_limits_wr() {
     done
     [ "$_cl_relock" = 1 ] && chmod "$_cl_mode" "$_cl_path" 2>/dev/null || true
     if [ "$_cl_err" -gt 0 ]; then
-        PM_SKIPS=$((PM_SKIPS+_cl_err))
+        pm_record_skip write "$_cl_path" "$_cl_err"
         pm_logd "cpu_limits: skipped=$_cl_err/8 mode=$_cl_mode"
     fi
     return 0
@@ -1143,6 +1143,7 @@ pm_reconcile() {
 _pm_apply_all_body() {
     PM_FAILS=0
     PM_SKIPS=0
+    PM_SKIP_ROWS=""
     PM_CL_NOTICE=""
     if ! pm_state_rebuild; then
         pm_loge "apply_abort: state_rebuild failed"
@@ -1247,6 +1248,9 @@ _pm_apply_all_body() {
     fi
     rm -f "$PM_DIR/.refresh_cache"
     pm_logn "apply_done: failures=$PM_FAILS skipped=$PM_SKIPS nolimit=$NOLIMIT"
+    if [ "$PM_SKIPS" = 0 ] || ! pm_atomic "$PM_DIR/.skip_details" "$PM_SKIP_ROWS"; then
+        rm -f "$PM_DIR/.skip_details"
+    fi
     pm_atomic "$PM_DIR/.skips" "$PM_SKIPS" || return 1
     pm_atomic "$PM_DIR/.failures" "$PM_FAILS"
 }

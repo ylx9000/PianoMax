@@ -110,6 +110,175 @@ class Runtime(unittest.TestCase):
         self.run_sh('tune.sh','on')
         self.wait_for('.state','nolimit|')
 
+    def upgrade_policy(self, name, zone, expected, *, off=False, marker=None, rom=None):
+        old='data/adb/modules/pianomax/'
+        self.put(old+'module.prop','id=pianomax')
+        self.put(old+'.profile',name)
+        if zone is not None: self.put(old+'.zones',zone)
+        if marker: self.put(old+marker,'')
+        if rom: self.put(old+'.last_rom',rom)
+        if off: self.put('data/adb/modules/.pianomax_off','')
+        self.put(old+'bin/pm-fast','#!/bin/sh\nexit 0').chmod(0o755)
+        self.install()
+        for step in ('staged','rebuilt','stable'):
+            if step!='staged': self.run_sh(None,'pm_state_rebuild')
+            self.assertEqual((self.mod/'.zones').read_text().strip(),expected,step)
+        if expected=='kernel':
+            for f in ('.cooler_lock','.nolimit','.min_target','.joyose','.cpuidle'):
+                self.assertFalse((self.mod/f).exists(),f)
+        if off:self.assertTrue((self.root/'data/adb/modules/.pianomax_off').exists())
+
+
+    def test_guard_cap_failure_stops_before_policy6(self):
+        # Both limits drifted. A failed write on policy0 must not be followed by
+        # any policy6 writes, including lowering its minimum, even on a long boot.
+        self.put(self.cpu+'6/scaling_min_freq',3513600)
+        out=self.run_sh(None, """
+        pm_write_cap() { echo "cap=$1"; return 1; }
+        pm_wr_opt() { echo "min=$1"; }
+        pm_guard_kernel_caps 2918400 2400000 3513600 2841600 || echo trip
+        """)
+        self.assertEqual(out.splitlines(),['cap='+str(self.root/self.cpu)+'0/scaling_max_freq','trip'])
+        self.assertIn('cap_failed policy=0 before=2918400 target=2400000',self.log())
+
+    def test_guard_cap_second_failure_and_no_boost(self):
+        out=self.run_sh(None, """
+        pm_write_cap() { echo "$2"; case "$1" in */policy0/*) return 0;; *) return 1;; esac; }
+        pm_guard_kernel_caps 2918400 2400000 3513600 2841600 || echo trip
+        pm_guard_kernel_caps 2000000 2400000 1800000 2841600 || echo trip
+        """)
+        self.assertEqual(out.splitlines(),['2400000','2841600','trip'])
+        self.assertIn('cap_failed policy=6 before=3513600 target=2841600',self.log())
+
+    def test_guard_cap_retry_restore_after_conflict(self):
+        # Inject write rejection only in the copied module. The normal guard,
+        # restore, snapshots and explicit off path all run in the fixture.
+        lib=self.mod/'lib/common.sh'
+        src=lib.read_text()
+        self.assertEqual(src.count('pm_write_node() {'),1)
+        lib.write_text(src.replace('pm_write_node() {', """pm_write_node() {
+    if [ -e "$FIXTURE/block" ]; then
+        case "$1" in
+            "$CFG"/policy[06]/scaling_max_freq|"$GPU"/min_pwrlevel) return 1 ;;
+        esac
+    fi"""))
+        self.run_sh('profile.sh','balanced')
+        self.wait_for('.state','on|')
+        gpu='sys/class/kgsl/kgsl-3d0/min_pwrlevel'
+        self.run_sh(None,'pm_remember "$GPU/min_pwrlevel"')
+        gate=self.put('block',1)
+        self.put(gpu,13)
+        self.put(self.cpu+'0/scaling_max_freq',3321600)
+        self.put(self.cpu+'6/scaling_max_freq',4089600)
+        self.wait_for('.state','tripped cap_failed|')
+        self.assertEqual(self.log().count('trip reason=cap_failed'),1,self.log())
+        self.assertEqual(self.log().count('restore_start '),1,self.log())
+        self.assertEqual(self.run_sh('tune.sh','off',ok=False),'err:restore_failed')
+        self.assertTrue((self.mod/'.restore_pending').exists())
+        nodes=[self.cpu+'0/scaling_max_freq',self.cpu+'6/scaling_max_freq',gpu]
+        saved=[self.root/('dev/.pianomax-values'+str(self.root/n)) for n in nodes]
+        self.assertEqual([p.read_text().strip() for p in saved],['3532800','4320000','12'])
+        gate.unlink()
+        self.assertEqual(self.run_sh('tune.sh','off'),'ok:off')
+        self.assertEqual([(self.root/n).read_text().strip() for n in nodes],['3532800','4320000','12'])
+        self.assertFalse(any(p.exists() for p in saved))
+        self.assertFalse((self.mod/'.restore_pending').exists())
+
+    def test_upgrade_policy_save_kernel(self):
+        self.upgrade_policy('省电','kernel','kernel')
+        self.assertEqual((self.mod/'.profile').read_text().strip(),'省电')
+
+    def test_upgrade_policy_balanced_kernel(self):
+        self.upgrade_policy('均衡','kernel','kernel')
+        self.assertEqual((self.mod/'.profile').read_text().strip(),'均衡')
+
+    def test_upgrade_policy_balanced_module(self):
+        self.upgrade_policy('均衡','module','module')
+        self.assertEqual((self.mod/'.profile').read_text().strip(),'均衡')
+        self.run_sh('tune.sh','apply')
+        self.assertEqual((self.mod/'.zones').read_text().strip(),'module')
+        self.assertEqual((self.root/self.table).read_bytes()!=b'user\n', True)
+
+    def test_upgrade_policy_perf_kernel(self):
+        self.upgrade_policy('性能','kernel','kernel')
+        self.assertEqual((self.mod/'.profile').read_text().strip(),'性能')
+        self.run_sh('tune.sh','apply')
+        self.assertEqual((self.mod/'.zones').read_text().strip(),'kernel')
+        self.assertEqual((self.root/self.table).read_bytes()!=b'user\n', False)
+
+    def test_upgrade_policy_perf_module(self):
+        self.upgrade_policy('性能','module','module')
+        self.assertEqual((self.mod/'.profile').read_text().strip(),'性能')
+
+    def test_upgrade_policy_extreme_kernel(self):
+        self.upgrade_policy('极限','kernel','kernel')
+        self.assertEqual((self.mod/'.profile').read_text().strip(),'极限')
+        self.run_sh('tune.sh','apply')
+        self.assertEqual((self.mod/'.zones').read_text().strip(),'kernel')
+        self.assertEqual((self.root/self.table).read_bytes()!=b'user\n', False)
+
+    def test_upgrade_policy_extreme_module(self):
+        self.upgrade_policy('极限','module','module')
+        self.assertEqual((self.mod/'.profile').read_text().strip(),'极限')
+
+    def test_upgrade_policy_od_kernel(self):
+        self.upgrade_policy('狂暴','kernel','kernel')
+        self.assertEqual((self.mod/'.profile').read_text().strip(),'狂暴')
+
+    def test_upgrade_policy_od_module(self):
+        self.upgrade_policy('狂暴','module','module')
+        self.assertEqual((self.mod/'.profile').read_text().strip(),'狂暴')
+
+    def test_upgrade_policy_invalid(self):
+        self.upgrade_policy('极限','module\nother','kernel')
+
+    def test_upgrade_policy_powersave_rejects_module(self):
+        self.upgrade_policy('省电','module','kernel')
+
+    def test_upgrade_policy_interrupted(self):
+        self.upgrade_policy('极限','module','kernel',marker='.config_pending')
+        self.assertEqual((self.mod/'.profile').read_text().strip(),'均衡')
+
+    def test_upgrade_policy_ota(self):
+        self.upgrade_policy('性能','module','kernel',rom='previous')
+        self.assertTrue((self.mod/'.ota_detected').exists())
+        self.assertTrue((self.root/'data/adb/modules/.pianomax_off').exists())
+        self.assertEqual((self.mod/'.profile').read_text().strip(),'均衡')
+
+    def test_upgrade_policy_off(self):
+        self.upgrade_policy('极限','kernel','kernel',off=True)
+
+    def test_upgrade_policy_forced_reset(self):
+        self.upgrade_policy('均衡','module','module')
+        self.run_sh(None,'pm_state_rebuild balanced')
+        self.assertEqual((self.mod/'.zones').read_text().strip(),'kernel')
+
+    def test_upgrade_policy_missing(self):
+        self.upgrade_policy('狂暴',None,'kernel')
+
+    def test_optional_skip_breakdown(self):
+        out=self.run_sh(None,'pm_wr_opt /missing_x 0; pm_pin_opt /missing_y 1; echo "$PM_SKIPS"; echo "$PM_SKIP_ROWS"')
+        self.assertEqual(out.splitlines(),['2','1 absent /missing_x','1 absent /missing_y'])
+
+    def test_watchdog_slow_resume_and_stalled_pid(self):
+        self.put('module/.zones','kernel')
+        cmd="""
+        pm_guard_pid() { echo 123; }
+        pm_writer_active() { return 1; }
+        sleep() { n=$((n+1)); }
+        pm_heartbeat_fresh() { [ "$n" -ge "$tick" ]; }
+        run_case() { n=0; if pm_watchdog_needed; then echo restart-$n; else echo keep-$n; fi; }
+        tick=0; run_case
+        tick=4; run_case
+        tick=7; run_case
+        echo module > "$PM_ZONES"; run_case
+        pm_guard_pid() { return 1; }
+        run_case
+        touch update; run_case
+        rm -f update; touch .restore_pending; run_case
+        """
+        self.assertEqual(self.run_sh(None,cmd).splitlines(),['keep-0','keep-4','restart-5','restart-0','restart-0','keep-0','keep-0'])
+
     def test_staged_upgrade_overdrive(self):
         old='data/adb/modules/pianomax/'
         self.put(old+'module.prop','id=pianomax')
@@ -135,6 +304,62 @@ class Runtime(unittest.TestCase):
             self.assertEqual(self.run_sh('tune.sh','off'),'ok:off')
         self.run_sh('profile.sh','overdrive')
         self.assertEqual((self.mod/'.nolimit').read_text().strip(),'0')
+
+    def test_upgrade_uses_bundled_msm_recovery(self):
+        d='data/adb/modules/pianomax/'
+        self.put(d+'module.prop','id=pianomax')
+        self.put(d+'.profile','均衡')
+        self.put(d+'.restore_pending','')
+        self.put('dev/.pianomax-values/sys/kernel/msm_performance/parameters/cpu_min_freq','legacy')
+        self.put(d+'restore.sh','touch "$FIXTURE/old_called"')
+        self.put('module/bin/pm-fast','#!/bin/sh\n[ "$PM_DIR" = "$FIXTURE/data/adb/modules/pianomax" ] && [ "$1" = restore ] && touch "$FIXTURE/new_called"').chmod(0o755)
+        self.install()
+        self.assertTrue((self.root/'new_called').exists())
+        self.assertFalse((self.root/'old_called').exists())
+        self.put('module/bin/pm-fast','#!/bin/sh\nexit 1').chmod(0o755)
+        self.assertIn('Auto-restore failed',self.install(ok=False))
+        self.assertFalse((self.root/'old_called').exists())
+        self.assertTrue((self.root/d/'.restore_pending').exists())
+
+    def test_msm_snapshot_round_trip_and_stale_boost(self):
+        zero=' '.join(f'{i}:0' for i in range(8))
+        high=' '.join(f'{i}:{3532800 if i<6 else 4204800}' for i in range(8))
+        limit=' '.join(f'{i}:2147483647' for i in range(8))
+        low=' '.join(f'{i}:{556800 if i<6 else 1017600}' for i in range(8))
+        for tree in ('kernel','module'):
+            for key,saved,cur,want in [('min',high,zero,zero),('min',low,zero,low),
+                                       ('min',zero,high,high),('max',high,limit,high),('max',limit,high,high)]:
+                p=f'sys/{tree}/msm_performance/parameters/cpu_{key}_freq'
+                live=self.put(p,cur+' ')
+                snap=self.put('dev/.pianomax-values'+live.as_posix(),saved+' ')
+                self.assertEqual(self.run_sh('tune.sh','off'),'ok:off')
+                self.assertFalse(snap.exists())
+                self.assertEqual(live.read_text(),want+(' ' if want==cur else '')+'\n')
+
+    def test_migt_pair_restore_including_permissions(self):
+        zero=' '.join(f'{i}:0' for i in range(8))
+        old=' '.join(f'{i}:1209600' for i in range(8))
+        for name in ('migt_freq','migt_ceiling_freq'):
+            p='sys/module/migt/parameters/'+name
+            live=self.put(p,zero+' ')
+            live.chmod(0o444)
+            snap=self.put('dev/.pianomax-values'+live.as_posix(),old+' ')
+            mode=self.put('dev/.pianomax-values/modes'+live.as_posix(),'777')
+            self.assertEqual(self.run_sh('tune.sh','off'),'ok:off')
+            self.assertEqual(live.read_text(),old+'\n')
+            self.assertEqual(live.stat().st_mode & 0o777,0o777)
+            self.assertFalse(snap.exists() or mode.exists())
+
+    def test_msm_malformed_snapshot_stays_pending(self):
+        n='sys/kernel/msm_performance/parameters/cpu_min_freq'
+        v=' '.join(f'{i}:0' for i in range(8))
+        live=self.put(n,v+' ')
+        for bad in (v[:-4],v.replace('7:0','1:0'),v+'x',v+'\n'+v):
+            snap=self.put('dev/.pianomax-values'+live.as_posix(),bad)
+            self.assertEqual(self.run_sh('tune.sh','off',ok=False),'err:restore_failed')
+            self.assertEqual(snap.read_text(),bad+'\n')
+            self.assertEqual(live.read_text(),v+' \n')
+            self.assertTrue((self.mod/'.restore_pending').is_file())
 
     def test_upgrade_cannot_discard_pending_restore(self):
         old='data/adb/modules/pianomax/'
@@ -410,6 +635,69 @@ class Runtime(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, (out, err, self.log()))
         self.assertEqual(out.strip(), 'ok:off')
 
+    def test_diag_live_limits_and_history(self):
+        self.install()
+        self.put(self.cpu+'0/scaling_max_freq',2745600)
+        self.put(self.cpu+'6/scaling_max_freq',3072000)
+        event='12-28 00:25:11 W ui apply_cpu transient_clamp want=2918400/3801600 got=2745600/3072000'
+        self.put('module/pianomax.log',event)
+        out=self.run_sh('piano_diag.sh',ok=False)
+        self.assertEqual(out.count('[WARN] CPU ceiling mismatch'),1)
+        self.assertIn('base=2918400/3801600',out)
+        self.assertIn('max=2745600/3072000',out)
+        self.assertIn('cur=123456/123456',out)
+        self.assertIn('source unconfirmed',out)
+        self.assertIn('[INFO] transient_clamp history: 1',out)
+        self.assertNotIn('[WARN] 1 warning lines',out)
+        self.put('module/.stage','2745600 3072000')
+        self.put('module/pianomax.log',event+'\n12-28 00:26:00 W guard sensor_failure')
+        out=self.run_sh('piano_diag.sh',ok=False)
+        self.assertIn('matches module back-off',out)
+        self.assertNotIn('CPU ceiling mismatch',out)
+        self.assertIn('[WARN] 1 other warning',out)
+        self.put(self.cpu+'6/scaling_max_freq',4320000)
+        out=self.run_sh('piano_diag.sh',ok=False)
+        self.assertIn('CPU ceiling mismatch',out)
+        self.assertNotIn('matches module back-off',out)
+        self.put('data/adb/modules/.pianomax_off','1')
+        self.assertNotIn('CPU ceiling mismatch',self.run_sh('piano_diag.sh',ok=False))
+
+    def test_diag_core_ctl_evidence(self):
+        self.install()
+        core='sys/devices/system/cpu/cpu0/core_ctl/'
+        self.put(core+'enable',1)
+        self.put(core+'max_cpus',6)
+        node=self.put(core+'min_cpus',6)
+        node.chmod(0o444)
+        self.put(self.cpu+'6/scaling_max_freq',3801600).chmod(0o444)
+        out=self.run_sh('piano_diag.sh',ok=False)
+        self.assertIn('[WARN] core_ctl',out)
+        self.assertIn('cpu0 min=6 max=6',out)
+        self.assertIn('[WARN] read-only CPU policy',out)
+        self.put(core+'enable',0)
+        self.assertNotIn('[WARN] core_ctl',self.run_sh('piano_diag.sh',ok=False))
+
+    def test_uninstall_requires_package_inventory(self):
+        p=self.cleanup_fixture()
+        for result in ('exit 1','echo Error','echo package:android; echo package:com.pianomax.app'):
+            self.stub('pm','case "$1" in path) [ "$2" = android ];; list) '+result+';; esac')
+            self.run_sh('uninstall.sh',ok=False)
+            self.assertEqual((p/'uninstall_incomplete').read_text().strip(),'settings_or_apk')
+        self.stub('pm','case "$1" in path) [ "$2" = android ];; list) echo package:android;; esac')
+        self.run_sh('uninstall.sh')
+        self.assertFalse((p/'uninstall_incomplete').exists())
+
+    def test_late_package_inventory_recovers(self):
+        p=self.cleanup_fixture()
+        self.stub('pm', """case "$1" in
+          path) [ "$2" = android ];;
+          list) if [ ! -e "$FIXTURE/seen" ]; then touch "$FIXTURE/seen"; exit 1; fi
+                echo package:android;;
+        esac""")
+        self.run_sh('uninstall.sh','--late',str(p))
+        self.assertEqual((self.root/'waits').read_text().splitlines(),['1','1'])
+        self.assertFalse((p/'uninstall_pending').exists())
+
     def test_control_log_diag_and_export_txt(self):
         self.run_sh('profile.sh', 'overdrive')
         self.wait_for('.state', 'nolimit|')
@@ -503,8 +791,8 @@ class Runtime(unittest.TestCase):
         self.put('sys/block/zram0/mm_stat', f'{1200 * 1048576} {400 * 1048576} 0 0 0 0 0 0')
         self.put('sys/block/zram0/backing_dev', 'none')
         diag_out = self.run_sh('piano_diag.sh', ok=False)
-        self.assertIn('[WARN] potential conflict: other_perf', diag_out)
-        self.assertIn('[WARN] potential conflict: core_ctl_mod', diag_out)
+        self.assertIn('[INFO] tuning candidate: other_perf', diag_out)
+        self.assertIn('[INFO] tuning candidate: core_ctl_mod', diag_out)
         self.assertNotIn('disabled_mod', diag_out)
         self.assertIn('ufs: life_used=10%-20% eol_reserved=<80%', diag_out)
         self.assertIn('zram0: algo=lz4 disk=4096 MB orig=1200 MB compr=400 MB ratio=3.00x', diag_out)
@@ -991,7 +1279,7 @@ class Runtime(unittest.TestCase):
                     self.assertEqual(dest.read_bytes(),initial)
 
     def test_uninstall_settings_require_readback(self):
-        self.stub('pm','[ "$1" = path ] && [ "$2" = android ]')
+        self.stub('pm','case "$1" in list) echo package:android;; path) [ "$2" = android ];; *) exit 1;; esac')
         self.stub('getprop','case "$1" in ro.product.device) echo piano;; sys.boot_completed) echo 1;; esac')
         f = self.put('data/adb/.pianomax/secure.user_refresh_rate',90)
         pending = self.root/'data/adb/.pianomax/uninstall_pending'
@@ -1091,7 +1379,7 @@ class Runtime(unittest.TestCase):
         p=self.root/'data/adb/.pianomax'
         marker=self.put('data/adb/.pianomax/uninstall_pending','1')
         saved=self.put('data/adb/.pianomax/secure.user_refresh_rate','90')
-        self.stub('pm','[ "$1" = path ] && [ "$2" = android ]')
+        self.stub('pm','case "$1" in list) echo package:android;; path) [ "$2" = android ];; *) exit 1;; esac')
         self.stub('getprop','echo 1')
         self.stub('sleep','exit 0')
         self.stub('settings','if [ "$1" = get ]; then if [ -f "$FIXTURE/retried" ]; then echo 90; else touch "$FIXTURE/retried"; echo 144; fi; fi')
@@ -1104,7 +1392,7 @@ class Runtime(unittest.TestCase):
         p=self.root/'data/adb/.pianomax'
         marker=self.put('data/adb/.pianomax/uninstall_pending','1')
         saved=self.put('data/adb/.pianomax/secure.user_refresh_rate','90')
-        self.stub('pm','[ "$1" = path ] && [ "$2" = android ]')
+        self.stub('pm','case "$1" in list) echo package:android;; path) [ "$2" = android ];; *) exit 1;; esac')
         self.stub('getprop','echo 1')
         self.stub('sleep','exit 0')
         self.stub('settings','if [ "$1" = get ]; then echo 144; fi')
@@ -1267,6 +1555,7 @@ fi''')
     def test_unknown_and_current_boot_markers_time_out_intact(self):
         p = self.cleanup_fixture()
         m = p/'uninstall_pending'
+        self.stub('pgrep','exit 0')
         for val in ('', 'boot=broken', 'boot=11111111-1111-4111-8111-111111111111'):
             m.write_text(val)
             self.assertIn('Previous cleanup pending', self.install(ok=False))
@@ -1274,6 +1563,60 @@ fi''')
             self.assertEqual((self.root/'waits').read_text().splitlines(),['1']*15)
             (self.root/'waits').unlink()
         self.assertFalse((self.mod/'.profile').exists())
+
+    def test_known_previous_boot_snapshots_are_verified(self):
+        p=self.cleanup_fixture()
+        for key,val in [('secure.user_refresh_rate','120'),('secure.miui_refresh_rate','120'),
+                        ('secure.speed_mode_enable','0'),('system.min_refresh_rate','null'),
+                        ('system.peak_refresh_rate','120.0'),('global.watchdog_timeout_millis','60000')]:
+            self.put('data/adb/.pianomax/'+key,val)
+        self.install()
+        self.assertFalse((p/'uninstall_pending').exists())
+        self.assertEqual((self.root/'miui_refresh_rate').read_text().strip(),'120')
+        self.assertEqual((self.root/'watchdog_timeout_millis').read_text().strip(),'60000')
+        self.assertFalse((self.root/'min_refresh_rate').exists())
+
+    def test_failed_recovery_is_retryable(self):
+        p=self.cleanup_fixture()
+        snap=self.put('data/adb/.pianomax/secure.user_refresh_rate','120')
+        self.stub('settings','if [ "$1" = get ]; then echo 90; fi')
+        self.assertIn('校验失败',self.install(ok=False))
+        self.assertTrue(snap.exists())
+        self.assertTrue((p/'uninstall_pending').exists())
+        self.assertTrue((p/'uninstall.log').exists())
+        self.stub('settings','echo 120')
+        self.install()
+        self.assertFalse((p/'uninstall_pending').exists())
+        self.assertFalse((p/'uninstall.log').exists())
+
+    def test_remove_rechecks_both_refresh_settings_after_reboot(self):
+        p=self.cleanup_fixture()
+        # Route cmd settings through the same stateful fake as the late worker.
+        self.stub('cmd','[ "$1" = settings ] || exit 1; shift; exec settings "$@"')
+        (self.mod/'remove').touch()
+        for k in ('user_refresh_rate','miui_refresh_rate'):
+            self.put('data/adb/.pianomax/secure.'+k,120)
+            self.put(k,90)
+        self.run_sh(None, 'pm_restore_settings')
+        for k in ('user_refresh_rate','miui_refresh_rate'):
+            self.assertEqual((self.root/k).read_text().strip(),'120')
+            self.assertTrue((p/('secure.'+k)).exists())
+        self.put('miui_refresh_rate',90)
+        self.run_sh('uninstall.sh','--late',str(p))
+        self.assertEqual((self.root/'miui_refresh_rate').read_text().strip(),'120')
+        self.assertFalse((p/'uninstall_pending').exists())
+        self.assertFalse(list(p.glob('secure.*')))
+
+    def test_current_boot_requires_dead_worker(self):
+        p=self.cleanup_fixture()
+        (p/'uninstall_pending').write_text('boot=11111111-1111-4111-8111-111111111111')
+        self.put('data/adb/.pianomax/uninstall_worker','1')
+        self.stub('pgrep','exit 1')
+        self.assertIn('Previous cleanup pending',self.install(ok=False))
+        self.put('data/adb/.pianomax/uninstall_worker','99999999')
+        self.install()
+        self.assertFalse((p/'uninstall_worker').exists())
+        self.assertFalse((p/'uninstall_pending').exists())
 
     def test_verified_previous_boot_marker_is_retired(self):
         p = self.cleanup_fixture()

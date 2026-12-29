@@ -159,6 +159,9 @@ trip() {
     STAGE=3
     COOL_SINCE=""
     REASON=$1
+    RESTORE_TRIES=0
+    RESTORE_EXHAUSTED=0
+    RESTORE_NEXT=$((TICK + 30))
     pm_atomic "$PM_DIR/.tripped" "$REASON" || touch "$PM_DIR/.tripped"
     pm_logw "trip: reason=$REASON tc=$TC cpu_peak=${PM_CPU_PEAK:-0} gpu_peak=${PM_GPU_PEAK:-0} ddr_peak=${PM_DDR_PEAK:-0} ts=$TS tz=${PM_TMAX_ZONE:-?}"
     sh "$PM_DIR/restore.sh" >/dev/null || touch "$PM_DIR/.restore_pending"
@@ -460,18 +463,11 @@ while pm_guard_up; do
                         pm_wr_opt "$CFG/policy6/scaling_governor" "$_gwant"
                     fi
                 else
-                    _cm0=$(pm_cat "$CFG/policy0/scaling_min_freq")
-                    _cm6=$(pm_cat "$CFG/policy6/scaling_min_freq")
-                    if [ "$c0" -gt "$a" ]; then
-                        if pm_num "$_cm0" && [ "$_cm0" -gt "$a" ]; then pm_wr_opt "$CFG/policy0/scaling_min_freq" "$a"; fi
-                        pm_write_cap "$CFG/policy0/scaling_max_freq" "$a" || trip cap_failed
-                    fi
-                    if [ "$c6" -gt "$b" ]; then
-                        if pm_num "$_cm6" && [ "$_cm6" -gt "$b" ]; then pm_wr_opt "$CFG/policy6/scaling_min_freq" "$b"; fi
-                        pm_write_cap "$CFG/policy6/scaling_max_freq" "$b" || trip cap_failed
-                    fi
+                    pm_guard_kernel_caps "$c0" "$a" "$c6" "$b" || trip cap_failed
                 fi
-                pm_logd "cpu_repin: mode=$ZONES_KERNEL max=${c0}/${c6}->${a}/${b} stage=$STAGE" ;;
+                if [ "$STAGE" -lt 3 ]; then
+                    pm_logd "cpu_repin: mode=$ZONES_KERNEL max=${c0}/${c6}->${a}/${b} stage=$STAGE"
+                fi ;;
             gpu_repin)
                 pm_gpu_clear_latch
                 _gwant_l=$(pm_gpu_level)

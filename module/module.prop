@@ -1,7 +1,10 @@
 id=pianomax
 name=PianoMax
-version=v1.0.0-rc.2.1
-versionCode=19
+version=v1.0.0-rc.2.2
+versionCode=20
+companionVersionCode=19
+companionVersionName=1.0.0-rc.2.1
+companionSha256=b4773c8a6829aa99a12a4fd20bb0c36c5613a1d94ebe7d8f2533d6d28fa1e434
 author=夜
 description=小米平板 8 Pro（piano / SM8750P）五档调度、狂暴默认全锁与可选动态模式，内置 pm-fast 本地守护、伴生桌面应用与 KernelSU WebUI。
 actionIcon=launcher.png

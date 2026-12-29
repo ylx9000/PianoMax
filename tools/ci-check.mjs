@@ -12,6 +12,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { inflateRawSync } from "node:zlib";
 import path from "node:path";
+import { companionVersion } from "./companion-version.mjs";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -177,16 +178,17 @@ function checkBuild() {
   if (!existsSync(apkPath)) bad("缺少 module/manager.apk");
   else {
     try {
-      const apkEntries = inspectZip(readFileSync(apkPath)).map((e) => e.name);
+      const apk = readFileSync(apkPath);
+      const apkEntries = inspectZip(apk).map((e) => e.name);
       for (const req of ["AndroidManifest.xml", "classes.dex", "META-INF/PIANOMAX.RSA"]) {
         if (!apkEntries.includes(req)) bad("module/manager.apk 缺少条目: " + req);
       }
-      const propCode = (prop.match(/^versionCode=(.*)$/m) || [])[1];
+      const { code: appCode, name: appName } = companionVersion(prop, apk);
       const am = existsSync(apkManifestPath) ? readFileSync(apkManifestPath, "utf8") : "";
       const amCode = (am.match(/android:versionCode="([^"]+)"/) || [])[1];
       const amVer = (am.match(/android:versionName="([^"]+)"/) || [])[1];
-      if (!amCode || String(amCode) !== String(propCode)) bad("apk-src versionCode (" + amCode + ") != module.prop (" + propCode + ")");
-      else if (amVer !== ver.replace(/^v/, "")) bad("apk-src versionName (" + amVer + ") != module.prop (" + ver.replace(/^v/, "") + ")");
+      if (!amCode || String(amCode) !== String(appCode)) bad("apk-src versionCode (" + amCode + ") != module.prop (" + appCode + ")");
+      else if (amVer !== appName) bad("apk-src versionName (" + amVer + ") != module.prop (" + appName + ")");
       else ok("manager.apk 结构与版本号校验通过（" + amVer + " / " + amCode + "）");
       // Also verify binary manager.apk metadata via aapt2 when Android SDK is available.
       const sdkCands = [
@@ -208,8 +210,8 @@ function checkBuild() {
         const badging = execFileSync(aapt2Bin, ["dump", "badging", apkPath], { encoding: "utf8" });
         const bCode = (badging.match(/versionCode='([^']+)'/) || [])[1];
         const bName = (badging.match(/versionName='([^']+)'/) || [])[1];
-        if (String(bCode) !== String(propCode) || bName !== ver.replace(/^v/, "")) {
-          bad("manager.apk 二进制版本 (" + bName + " / " + bCode + ") != module.prop (" + ver.replace(/^v/, "") + " / " + propCode + ")");
+        if (String(bCode) !== String(appCode) || bName !== appName) {
+          bad("manager.apk 二进制版本 (" + bName + " / " + bCode + ") != module.prop (" + appName + " / " + appCode + ")");
         } else ok("manager.apk 二进制 aapt2 校验通过（" + bName + " / " + bCode + "）");
       }
     } catch (e) { bad("module/manager.apk 解析失败: " + e.message); }

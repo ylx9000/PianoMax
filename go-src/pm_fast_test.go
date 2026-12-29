@@ -8,6 +8,48 @@ import (
 	"time"
 )
 
+func TestCPUVoteRestore(t *testing.T) {
+	for _, dir := range []string{"/sys/kernel/msm_performance/parameters/", "/sys/module/msm_performance/parameters/"} {
+		if !isCPUVote(dir+"cpu_min_freq") || !isCPUVote(dir+"cpu_max_freq") || isCPUVote(dir+"other") {
+			t.Fatal(dir)
+		}
+	}
+	if isCPUVote("/other/cpu_max_freq") || !isCPUVote("/sys/module/migt/parameters/migt_freq") || !isCPUVote("/sys/module/migt/parameters/migt_ceiling_freq") {
+		t.Fatal("unrelated path")
+	}
+	zero := "0:0 1:0 2:0 3:0 4:0 5:0 6:0 7:0"
+	boost := "0:3532800 1:3532800 2:3532800 3:3532800 4:3532800 5:3532800 6:4204800 7:4204800 "
+	idle := "0:556800 1:0 2:0 3:0 4:0 5:0 6:1017600 7:0"
+	max := "0:2147483647 1:2147483647 2:2147483647 3:2147483647 4:2147483647 5:2147483647 6:2147483647 7:2147483647"
+	for _, tc := range []struct {
+		node              string
+		saved, live, want string
+	}{
+		{"migt_freq", idle + " ", zero + " ", idle},
+		{"migt_ceiling_freq", boost, zero + " ", strings.TrimSpace(boost)},
+		{"migt_freq", zero, idle + " ", idle},
+		{"cpu_min_freq", boost, zero + " ", zero},
+		{"cpu_min_freq", idle + " ", zero + " ", idle},
+		{"cpu_min_freq", zero, boost, strings.TrimSpace(boost)},
+		{"cpu_max_freq", idle + " ", max + " ", idle},
+		{"cpu_max_freq", max + " ", idle + " ", idle},
+		{"cpu_max_freq", max + " ", max + " ", max},
+		{"cpu_max_freq", strings.ReplaceAll(max, "2147483647", "4294967295"), max, max},
+	} {
+		if got, ok := cpuVoteTarget(tc.node, tc.saved, tc.live); !ok || got != tc.want {
+			t.Errorf("got %q ok=%v want %q", got, ok, tc.want)
+		}
+	}
+	for _, bad := range []string{"", zero[:23], zero + " 8:1", zero + "0", zero + "x", zero + "\n" + zero, "0:4294967296" + zero[3:], "1:0" + zero[3:]} {
+		if _, ok := cpuVoteTarget("cpu_max_freq", bad, max); ok {
+			t.Errorf("accepted bad snapshot %q", bad)
+		}
+		if _, ok := cpuVoteTarget("cpu_max_freq", max, bad); ok {
+			t.Errorf("accepted bad live value %q", bad)
+		}
+	}
+}
+
 func TestTierRankAndCoolingBypass(t *testing.T) {
 	if !(tierRank("powersave") < tierRank("balanced") &&
 		tierRank("balanced") < tierRank("performance") &&
@@ -401,4 +443,17 @@ func indexOf(s, sub string) int {
 		}
 	}
 	return -1
+}
+
+func TestSkipBreakdown(t *testing.T) {
+	oldCount, oldRows := pmSkips, skipRows
+	defer func() { pmSkips, skipRows = oldCount, oldRows }()
+	pmSkips, skipRows = 0, nil
+	recordSkip("write", "/node", 3)
+	for i := 0; i < 200; i++ {
+		recordSkip("absent", "/other", 1)
+	}
+	if pmSkips != 203 || len(skipRows) != 128 || skipRows[0] != "3 write /node" {
+		t.Fatal(pmSkips, len(skipRows))
+	}
 }

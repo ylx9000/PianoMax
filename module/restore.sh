@@ -15,6 +15,11 @@ _rs_keep_targets=${PM_KEEP_TARGET_SNAPS:-0}
 PM_FAILS=0
 pm_logn "restore_start: pending=$([ -f "$PM_DIR/.restore_pending" ] && echo 1 || echo 0) saved=$([ -d "$PM_SAVED" ] && echo 1 || echo 0) keep_targets=$_rs_keep_targets"
 
+pm_snap_matches() {
+    pm_get _cur "$1" || return 1
+    pm_value_matches "$1" "$_cur" "$2"
+}
+
 restore_mode() {
     _om=""
     pm_get _om "$2" || return 1
@@ -161,6 +166,15 @@ PM_UMF
             pm_loge "restore_failed: $path"; PM_FAILS=$((PM_FAILS+1))
             continue
         fi
+        if pm_cpu_vote "$path"; then
+            if ! _vote=$(pm_vote_target "$path" "$saved"); then
+                pm_loge "snap_restore_invalid: $path"
+                PM_FAILS=$((PM_FAILS+1))
+                continue
+            fi
+            [ "$_vote" = "${val% }" ] || pm_logn "cpu_vote_adjusted: $path target=$_vote"
+            val=$_vote
+        fi
         case "$path" in
             "$CFG"/policy*/scaling_min_freq)
                 if ! { pm_get _top "${path%/*}/scaling_max_freq" && pm_num "$_top" && pm_range "$val" 1 "$_top"; }; then
@@ -180,7 +194,7 @@ PM_UMF
         _mode_file="$PM_SAVED/modes$path"
         _value_ok=1
         _cur=""
-        if ! pm_get _cur "$path" || [ "$_cur" != "$val" ]; then
+        if ! pm_snap_matches "$path" "$val"; then
             case "$path" in
                 /proc/sys/walt/sched_boost)
                     # Legacy snapshot only. Replaying the aggregate may add
@@ -205,10 +219,8 @@ PM_UMF
                 pm_loge "restore_failed: $path want=$val cur=$_cur"
                 PM_FAILS=$((PM_FAILS+1))
                 _value_ok=0
-            elif ! pm_get _cur "$path" || [ "$_cur" != "$val" ]; then
+            elif ! pm_snap_matches "$path" "$val"; then
                 case "$path" in
-                    /sys/kernel/msm_performance/parameters/cpu_min_freq|/sys/kernel/msm_performance/parameters/cpu_max_freq)
-                        pm_logw "snap_restore_boosted: $path want=$val cur=$_cur (perf hal)" ;;
                     /proc/sys/walt/sched_upmigrate|/proc/sys/walt/sched_downmigrate|/proc/sys/walt/sched_group_upmigrate|/proc/sys/walt/sched_group_downmigrate)
                         pm_logw "snap_restore_dynamic: $path want=$val cur=$_cur" ;;
                     "$CFG"/policy*/scaling_min_freq)
@@ -356,7 +368,7 @@ if [ -d "$PM_SAVED" ]; then
     rm -f "$PM_SAVED/.conflicts_static" "$PM_DIR/.restore_list"
 fi
 [ "$_rs_own_batch" = 1 ] && pm_policy_batch_end || true
-rm -f "$PM_DIR/.refresh_cache" "$PM_DIR/.override" "$PM_STATE" "$PM_STATE.tmp" "$PM_HEARTBEAT" "$PM_DIR/.state" "$PM_DIR/.state.tmp" "$PM_DIR/.heartbeat" "$PM_DIR/.failures" "$PM_DIR/.skips" "$PM_DIR/.boot_probe" "$PM_DIR/.bgsync_state"
+rm -f "$PM_DIR/.refresh_cache" "$PM_DIR/.override" "$PM_STATE" "$PM_STATE.tmp" "$PM_HEARTBEAT" "$PM_DIR/.state" "$PM_DIR/.state.tmp" "$PM_DIR/.heartbeat" "$PM_DIR/.failures" "$PM_DIR/.skips" "$PM_DIR/.skip_details" "$PM_DIR/.boot_probe" "$PM_DIR/.bgsync_state"
 if [ "$PM_FAILS" -ne 0 ]; then
     touch "$PM_DIR/.restore_pending"
     pm_loge "restore_failed: failures=$PM_FAILS"

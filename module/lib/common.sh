@@ -223,6 +223,48 @@ pm_policy_batch_end() {
     return "$_pb_rc"
 }
 
+# Keep this in sync with cpuVoteTarget. This driver prints a final
+# space but rejects it on write. Preserve live votes and avoid stale boosts.
+pm_cpu_vote() {
+    case "$1" in
+        /sys/module/migt/parameters/migt_freq|/sys/module/migt/parameters/migt_ceiling_freq|\
+        /sys/kernel/msm_performance/parameters/cpu_min_freq|/sys/kernel/msm_performance/parameters/cpu_max_freq|\
+        /sys/module/msm_performance/parameters/cpu_min_freq|/sys/module/msm_performance/parameters/cpu_max_freq) return 0 ;;
+    esac
+    return 1
+}
+
+pm_value_matches() {
+    [ "$2" = "$3" ] && return 0
+    pm_cpu_vote "$1" && [ "${2% }" = "$3" ]
+}
+
+pm_vote_target() {
+    awk -v node="${1##*/}" '
+        NF != 8 || FNR != 1 { bad=1; exit 1 }
+        {
+            for (i = 1; i <= 8; i++) {
+                if ($i !~ /^[0-7]:(0|[1-9][0-9]*)$/ || substr($i,1,1) != i-1) exit 1
+                v = substr($i,3)
+                if (length(v) > 10 || v+0 > 4294967295 || (node == "cpu_min_freq" && v+0 > 10000000)) exit 1
+                if (NR == 1) old[i] = v
+                else {
+                    if (node == "cpu_min_freq") {
+                        if (v != 0 || old[i]+0 > (i <= 6 ? 1152000 : 1401600)) old[i] = v
+                    } else if (node == "migt_freq" || node == "migt_ceiling_freq") {
+                        if (v != 0) old[i] = v
+                    } else if ((v != 2147483647 && v != 4294967295) ||
+                               old[i] == 2147483647 || old[i] == 4294967295) old[i] = v
+                }
+            }
+        }
+        END {
+            if (bad || NR != 2) exit 1
+            for (i = 1; i <= 8; i++) printf "%s%d:%s", (i > 1 ? " " : ""), i-1, old[i]
+        }
+    ' "$2" "$1"
+}
+
 pm_write_node() {
     [ -e "$1" ] || return 1
     if [ "$_PM_POLICY_BATCH_ACTIVE" = 1 ]; then
@@ -263,6 +305,14 @@ pm_write_node() {
 
 PM_FAILS=0
 PM_SKIPS=0
+PM_SKIP_ROWS=""
+pm_record_skip() {
+    PM_SKIPS=$((PM_SKIPS + $3))
+    if [ "$PM_SKIPS" -le 128 ]; then
+        PM_SKIP_ROWS="$PM_SKIP_ROWS$3 $1 $2
+"
+    fi
+}
 pm_wr() {
     [ -e "$1" ] || { PM_FAILS=$((PM_FAILS + 1)); pm_loge "wr_miss: node absent $1"; return 1; }
     if pm_get _wr_cur "$1" && [ "$_wr_cur" = "$2" ]; then return 0; fi
@@ -271,15 +321,26 @@ pm_wr() {
 }
 
 pm_wr_opt() {
-    [ -e "$1" ] || { PM_SKIPS=$((PM_SKIPS + 1)); return 0; }
-    if pm_skip_cache_has "$1"; then PM_SKIPS=$((PM_SKIPS + 1)); return 0; fi
-    if pm_get _wro_cur "$1" && [ "$_wro_cur" = "$2" ]; then return 0; fi
+    [ -e "$1" ] || { pm_record_skip absent "$1" 1; return 0; }
+    if pm_skip_cache_has "$1"; then pm_record_skip cached "$1" 1; return 0; fi
+    if pm_get _wro_cur "$1"; then
+        if pm_cpu_vote "$1"; then
+            _wro_cur=${_wro_cur% }
+            # The kernel can report INT_MAX after an unlimited UINT_MAX vote.
+            case "$1" in
+                */cpu_max_freq)
+                    [ "$_wro_cur" != "0:2147483647 1:2147483647 2:2147483647 3:2147483647 4:2147483647 5:2147483647 6:2147483647 7:2147483647" ] ||
+                        _wro_cur="0:4294967295 1:4294967295 2:4294967295 3:4294967295 4:4294967295 5:4294967295 6:4294967295 7:4294967295" ;;
+            esac
+        fi
+        [ "$_wro_cur" != "$2" ] || return 0
+    fi
     _pm_had=0
     [ -s "$PM_SAVED/${1#/}" ] && _pm_had=1
     if pm_remember "$1" && pm_write_node "$1" "$2"; then return 0; fi
     [ "$_pm_had" = 1 ] || rm -f "$PM_SAVED/${1#/}"
     pm_skip_cache_add "$1"
-    PM_SKIPS=$((PM_SKIPS + 1))
+    pm_record_skip write "$1" 1
     pm_logd "wr_opt: skipped $1 value=$2"
     return 0
 }
@@ -288,22 +349,22 @@ pm_pin_opt() {
     # Sysctl permissions can be kernel-owned. Snapshot the value only,
     # without trying to pin the mode or forcing a read-only node writable.
     case "$1" in /proc/sys/*) pm_wr_opt "$1" "$2"; return $? ;; esac
-    [ -e "$1" ] || { PM_SKIPS=$((PM_SKIPS + 1)); return 0; }
-    if pm_skip_cache_has "$1"; then PM_SKIPS=$((PM_SKIPS + 1)); return 0; fi
+    [ -e "$1" ] || { pm_record_skip absent "$1" 1; return 0; }
+    if pm_skip_cache_has "$1"; then pm_record_skip cached "$1" 1; return 0; fi
     _pm_had=0; [ -s "$PM_SAVED/${1#/}" ] && _pm_had=1
     _pm_mf="$PM_SAVED/modes/${1#/}"
     _pm_hadm=0; [ -s "$_pm_mf" ] && _pm_hadm=1
-    if [ "$_pm_hadm" = 1 ] && pm_get _po_cur "$1" && [ "$_po_cur" = "$2" ] &&
+    if [ "$_pm_hadm" = 1 ] && pm_get _po_cur "$1" && pm_value_matches "$1" "$_po_cur" "$2" &&
        [ "$(stat -c %a "$1" 2>/dev/null)" = 444 ]; then
         return 0
     fi
     _pm_m=""
-    pm_remember "$1" || { PM_SKIPS=$((PM_SKIPS + 1)); return 0; }
+    pm_remember "$1" || { pm_record_skip snapshot "$1" 1; return 0; }
     if [ "$_pm_hadm" = 0 ]; then
         _pm_m=$(stat -c %a "$1" 2>/dev/null)
         if ! { pm_num "$_pm_m" && { [ -d "${_pm_mf%/*}" ] || mkdir -p "${_pm_mf%/*}"; } && printf '%s\n' "$_pm_m" > "$_pm_mf"; }; then
             [ "$_pm_had" = 1 ] || rm -f "$PM_SAVED/${1#/}"
-            PM_SKIPS=$((PM_SKIPS+1))
+            pm_record_skip mode "$1" 1
             pm_logw "pin_opt: no permission snapshot for $1"
             return 0
         fi
@@ -319,7 +380,7 @@ pm_pin_opt() {
     fi
     [ "$_pm_had" = 1 ] || rm -f "$PM_SAVED/${1#/}"
     pm_skip_cache_add "$1"
-    PM_SKIPS=$((PM_SKIPS + 1))
+    pm_record_skip write "$1" 1
     pm_logd "pin_opt: skipped $1 value=$2"
     return 0
 }
@@ -336,12 +397,12 @@ pm_pin_batch() {
     while IFS='|' read -r _pb_p _pb_v; do
         [ -n "$_pb_p" ] || continue
         case "$_pb_p" in /proc/sys/*) pm_wr_opt "$_pb_p" "$_pb_v"; continue ;; esac
-        [ -e "$_pb_p" ] || { PM_SKIPS=$((PM_SKIPS + 1)); continue; }
-        if pm_skip_cache_has "$_pb_p"; then PM_SKIPS=$((PM_SKIPS + 1)); continue; fi
+        [ -e "$_pb_p" ] || { pm_record_skip absent "$_pb_p" 1; continue; }
+        if pm_skip_cache_has "$_pb_p"; then pm_record_skip cached "$_pb_p" 1; continue; fi
         _pb_mf="$PM_SAVED/modes/${_pb_p#/}"
         if [ -s "$_pb_mf" ]; then
             _pb_hadm_set="$_pb_hadm_set$_pb_p "
-            if pm_get _pb_cur "$_pb_p" && [ "$_pb_cur" = "$_pb_v" ]; then
+            if pm_get _pb_cur "$_pb_p" && pm_value_matches "$_pb_p" "$_pb_cur" "$_pb_v"; then
                 _pb_maybe_skip="${_pb_maybe_skip}${_pb_p}|${_pb_v}
 "
                 _pb_maybe_paths="$_pb_maybe_paths $_pb_p"
@@ -412,12 +473,12 @@ PM_PBS
                     _mf="$PM_SAVED/modes/${_pb_p#/}"
                     [ -d "${_mf%/*}" ] || mkdir -p "${_mf%/*}" 2>/dev/null
                     printf '%s\n' "$_orig_m" > "$_mf" 2>/dev/null || {
-                        PM_SKIPS=$((PM_SKIPS + 1))
+                        pm_record_skip mode "$_pb_p" 1
                         pm_logw "pin_opt: no permission snapshot for $_pb_p"
                         continue
                     }
                 else
-                    PM_SKIPS=$((PM_SKIPS + 1))
+                    pm_record_skip mode "$_pb_p" 1
                     pm_logw "pin_opt: no permission snapshot for $_pb_p"
                     continue
                 fi ;;
@@ -462,7 +523,7 @@ PM_PBW
                 *) rm -f "$PM_SAVED/${_pb_p#/}" ;;
             esac
             pm_skip_cache_add "$_pb_p"
-            PM_SKIPS=$((PM_SKIPS + 1))
+            pm_record_skip write "$_pb_p" 1
             pm_logd "pin_opt: skipped $_pb_p value=$_pb_v"
         done <<PM_PBF
 $_pb_fail
@@ -526,16 +587,18 @@ pm_state_rebuild() {
        [ ! -f "$PM_DIR/.config_pending" ]; then
         pm_config_valid && return 0
     fi
+    # Forced resets and interrupted transactions cannot inherit a module table.
+    _rb_zone=$(pm_cat "$PM_ZONES")
     _rb=""
     IFS= read -r _rb 2>/dev/null < "$PM_PROFILE"
-    if [ "$1" = balanced ] || [ -f "$PM_DIR/.config_pending" ]; then _rb=均衡; fi
+    if [ "$1" = balanced ] || [ -f "$PM_DIR/.config_pending" ]; then _rb=均衡; _rb_zone=kernel; fi
     case "$_rb" in
         省电) _rbk=powersave ;;
         均衡) _rbk=balanced ;;
         性能) _rbk=performance ;;
         极限) _rbk=extreme ;;
         狂暴) _rbk=overdrive ;;
-        *) _rbk=balanced ;;
+        *) _rbk=balanced; _rb_zone=kernel ;;
     esac
     _rbl=""
     [ -s "$PM_DIR/presets.txt" ] && \
@@ -547,11 +610,16 @@ pm_state_rebuild() {
     if pm_step_down_var "$CFG/policy0" "$2" 100; then _rb_c0=$PM_STEP_VAL; fi
     if pm_step_down_var "$CFG/policy6" "$3" 100; then _rb_c6=$PM_STEP_VAL; fi
     set -- "$1" "$_rb_c0" "$_rb_c6" "$4" "$5" "$6" "$7" "$8" "$9"
-    if [ "$_rbk" = overdrive ] && [ "$(pm_cat "$PM_ZONES")" = kernel ]; then
-        set -- "$1" "$2" "$3" "$4" "$5" "$6" "$7" "$8" kernel
-    fi
+    case "$_rbk:$_rb_zone" in
+        balanced:module|performance:module|extreme:module|overdrive:module)
+            pm_rom_supported || _rb_zone=kernel ;;
+        *) _rb_zone=kernel ;;
+    esac
+    set -- "$1" "$2" "$3" "$4" "$5" "$6" "$7" "$8" "$_rb_zone"
     pm_save_profile "$@" || return 1
-    if [ "$_rbk" = overdrive ]; then
+    if [ "$_rb_zone" = kernel ]; then
+        rm -f "$PM_NOLIMIT" "$PM_COOLER_LOCK" "$PM_CPUIDLE" "$PM_JOYOSE" "$PM_MIN_TARGET" "$PM_GPU_MINP" || return 1
+    elif [ "$_rbk" = overdrive ]; then
         if [ -f "$PM_DIR/.nolimit_optout" ] || [ "$(pm_cat "$PM_NOLIMIT")" = 0 ]; then
             pm_atomic "$PM_NOLIMIT" 0 || return 1
         else
@@ -580,7 +648,7 @@ pm_state_rebuild() {
         rm -f "$PM_NOLIMIT" "$PM_COOLER_LOCK" "$PM_CPUIDLE" "$PM_JOYOSE" "$PM_MIN_TARGET" "$PM_GPU_MINP"
     fi
     rm -f "$PM_DIR/.gov"
-    pm_logn "state_rebuild: from preset $_rbk"
+    pm_logn "state_rebuild: from preset $_rbk zones=$_rb_zone"
     return 0
 }
 
@@ -859,6 +927,27 @@ pm_guard_up() {
     return 0
 }
 
+# A suspended device advances /proc/uptime but its sleeping guard cannot tick.
+# Only grant a live PID on kernel policy one sampling interval to catch up.
+pm_watchdog_needed() {
+    pm_guard_up && [ ! -f "$PM_DIR/update" ] && [ ! -f "$PM_DIR/.applying" ] &&
+        [ ! -f "$PM_DIR/.restore_pending" ] && ! pm_writer_active || return 1
+    pm_guard_pid >/dev/null 2>&1 || return 0
+    pm_heartbeat_fresh && return 1
+    if [ "$(pm_cat "$PM_ZONES")" = kernel ]; then
+        _wd_left=5
+        while [ "$_wd_left" -gt 0 ]; do
+            sleep 1
+            pm_guard_up && [ ! -f "$PM_DIR/update" ] && [ ! -f "$PM_DIR/.applying" ] &&
+                [ ! -f "$PM_DIR/.restore_pending" ] && ! pm_writer_active || return 1
+            pm_guard_pid >/dev/null 2>&1 || return 0
+            pm_heartbeat_fresh && return 1
+            _wd_left=$((_wd_left - 1))
+        done
+    fi
+    return 0
+}
+
 pm_guard_start() {
     pm_guard_up || return 1
     if pm_guard_pid >/dev/null 2>&1; then
@@ -948,7 +1037,7 @@ pm_scan_conflicts() {
        { [ -d "$_sc_root/scene_swap_controller" ] &&
          [ ! -f "$_sc_root/scene_swap_controller/disable" ] &&
          [ ! -f "$_sc_root/scene_swap_controller/remove" ]; }; then
-        echo "scene-daemon|possible scheduler conflict; check node permissions"
+        echo "scene-daemon|process or controller detected; check live node permissions"
     fi
     return 0
 }

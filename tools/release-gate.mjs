@@ -8,6 +8,7 @@
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
+import { companionVersion } from "./companion-version.mjs";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -57,10 +58,10 @@ try {
   const am = readFileSync(path.join(root, "apk-src/AndroidManifest.xml"), "utf8");
   const amVer = (am.match(/android:versionName="([^"]+)"/) || [])[1];
   const amCode = (am.match(/android:versionCode="([^"]+)"/) || [])[1];
-  const wantAmVer = tag.replace(/^v/, "");
-  if (amVer === wantAmVer && String(amCode) === String(propCode)) ok("AndroidManifest.xml == " + wantAmVer + " / " + amCode);
-  else bad("AndroidManifest.xml 是 " + amVer + " / " + amCode + "，期望 " + wantAmVer + " / " + propCode);
-} catch { bad("读取 apk-src/AndroidManifest.xml 失败"); }
+  const expected = companionVersion(prop, readFileSync(path.join(root, "module/manager.apk")));
+  if (amVer === expected.name && amCode === expected.code) ok("AndroidManifest.xml == " + amVer + " / " + amCode);
+  else bad("AndroidManifest.xml 是 " + amVer + " / " + amCode + "，期望 " + expected.name + " / " + expected.code);
+} catch (e) { bad("伴生应用校验失败 " + e.message); }
 
 function resolveRepo() {
   if (process.env.GITHUB_REPOSITORY) return process.env.GITHUB_REPOSITORY.trim();
